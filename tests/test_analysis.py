@@ -1,9 +1,27 @@
 import unittest
 import pandas as pd
 import numpy as np
-from src.analysis import calculate_sma
+from src.analysis import calculate_sma, get_technical_signal
 
 class TestAnalysis(unittest.TestCase):
+
+    def test_get_technical_signal(self):
+        """Test the technical signal generation."""
+        # Test BUY signal
+        buy_df = pd.DataFrame({'Close': [100, 110], 'SMA_20': [100, 105]})
+        self.assertEqual(get_technical_signal(buy_df), 'BUY')
+
+        # Test SELL signal
+        sell_df = pd.DataFrame({'Close': [100, 100], 'SMA_20': [100, 105]})
+        self.assertEqual(get_technical_signal(sell_df), 'SELL')
+
+        # Test NEUTRAL signal (equal)
+        neutral_df = pd.DataFrame({'Close': [100, 105], 'SMA_20': [100, 105]})
+        self.assertEqual(get_technical_signal(neutral_df), 'NEUTRAL')
+
+        # Test NEUTRAL signal (NaN)
+        nan_df = pd.DataFrame({'Close': [100, 110], 'SMA_20': [np.nan, np.nan]})
+        self.assertEqual(get_technical_signal(nan_df), 'NEUTRAL')
 
     def setUp(self):
         """Set up a sample DataFrame for testing."""

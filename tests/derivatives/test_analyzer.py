@@ -1,8 +1,26 @@
 import unittest
 import pandas as pd
-from src.derivatives.analyzer import analyze_derivatives_data
+from src.derivatives.analyzer import analyze_derivatives_data, get_derivatives_signal
 
 class TestDerivativesAnalyzer(unittest.TestCase):
+
+    def test_get_derivatives_signal(self):
+        """Test the derivatives signal generation."""
+        # Test SELL signal (crowded longs)
+        sell_metrics = {'avg_funding_rate': 0.0015, 'oi_percent_change': 15}
+        self.assertEqual(get_derivatives_signal(sell_metrics), 'SELL')
+
+        # Test BUY signal (crowded shorts)
+        buy_metrics = {'avg_funding_rate': -0.0015, 'oi_percent_change': 15}
+        self.assertEqual(get_derivatives_signal(buy_metrics), 'BUY')
+
+        # Test NEUTRAL signal (low funding)
+        neutral_fr_metrics = {'avg_funding_rate': 0.0005, 'oi_percent_change': 15}
+        self.assertEqual(get_derivatives_signal(neutral_fr_metrics), 'NEUTRAL')
+
+        # Test NEUTRAL signal (low OI change)
+        neutral_oi_metrics = {'avg_funding_rate': 0.0015, 'oi_percent_change': 5}
+        self.assertEqual(get_derivatives_signal(neutral_oi_metrics), 'NEUTRAL')
 
     def setUp(self):
         """Set up sample data for testing."""

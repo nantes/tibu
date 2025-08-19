@@ -1,8 +1,21 @@
 import unittest
 from unittest.mock import patch
-from src.narrative.analyzer import analyze_narratives
+from src.narrative.analyzer import analyze_narratives, get_narrative_signal
 
 class TestNarrativeAnalyzer(unittest.TestCase):
+
+    def test_get_narrative_signal(self):
+        """Test the narrative signal generation."""
+        # Test BUY signal (one narrative is >50% dominant)
+        buy_narratives = {'RWA': 2500, 'AI': 1500, 'DePIN': 500} # RWA is 2500/4500 = 55.5%
+        self.assertEqual(get_narrative_signal(buy_narratives), 'BUY')
+
+        # Test NEUTRAL signal (no single narrative is dominant)
+        neutral_narratives = {'RWA': 2000, 'AI': 1500, 'DePIN': 1000} # RWA is 2000/4500 = 44.4%
+        self.assertEqual(get_narrative_signal(neutral_narratives), 'NEUTRAL')
+
+        # Test NEUTRAL signal (empty input)
+        self.assertEqual(get_narrative_signal({}), 'NEUTRAL')
 
     @patch('src.narrative.analyzer.news_fetcher.get_crypto_news')
     def test_analyze_narratives(self, mock_get_news):

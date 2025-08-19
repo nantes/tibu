@@ -1,89 +1,104 @@
 from src.data_ingestion import get_ohlc_data
-from src.analysis import calculate_sma
+from src.analysis import calculate_sma, get_technical_signal
 from src.sentiment.news_fetcher import get_crypto_news
-from src.sentiment.analyzer import analyze_sentiment
+from src.sentiment.analyzer import analyze_sentiment, get_sentiment_signal
 from src.derivatives.data_fetcher import get_derivatives_data
-from src.derivatives.analyzer import analyze_derivatives_data
-from src.narrative.analyzer import analyze_narratives
+from src.derivatives.analyzer import analyze_derivatives_data, get_derivatives_signal
+from src.narrative.analyzer import analyze_narratives, get_narrative_signal
+from src.execution.engine import make_decision
 import pandas as pd
 
 def run_technical_analysis():
-    """Performs and prints the technical analysis part."""
+    """Performs technical analysis and returns a signal."""
     print("\n--- LAYER 2: TECHNICAL ANALYSIS (Price/Volume) ---")
-    coin_id = 'bitcoin'
-    # ... (rest of the function is unchanged)
-    print(f"Fetching historical price data for {coin_id}...")
     try:
-        data_df = get_ohlc_data(coin_id, 'usd', 90)
+        data_df = get_ohlc_data('bitcoin', 'usd', 90)
         if data_df.empty:
-            print("No price data returned.")
-            return
+            print("Signal: NEUTRAL (no data)")
+            return 'NEUTRAL'
+
         data_df = calculate_sma(data_df, 20)
-        print(f"\nLatest price data for {coin_id}:")
-        print(data_df.tail(3))
+        signal = get_technical_signal(data_df)
+        print(f"Latest Close: {data_df['Close'].iloc[-1]:.2f}, SMA(20): {data_df['SMA_20'].iloc[-1]:.2f}")
+        print(f"Signal: {signal}")
+        return signal
     except Exception as e:
-        print(f"An error occurred during technical analysis: {e}")
+        print(f"An error occurred: {e}")
+        print("Signal: NEUTRAL (error)")
+        return 'NEUTRAL'
 
 def run_sentiment_analysis():
-    """Performs and prints the sentiment analysis part."""
+    """Performs sentiment analysis and returns a contrarian signal."""
     print("\n--- LAYER 5: SENTIMENT ANALYSIS (News) ---")
-    news_data = get_crypto_news(query='bitcoin OR cryptocurrency', page_size=20)
+    news_data = get_crypto_news(query='bitcoin OR cryptocurrency', page_size=100)
     if not news_data or not news_data.get('articles'):
-        print("Could not fetch news headlines. Sentiment analysis skipped.")
-        return
+        print("Signal: NEUTRAL (no data)")
+        return 'NEUTRAL'
+
     headlines = news_data['articles']
     sentiments = [analyze_sentiment(headline) for headline in headlines]
     average_sentiment = sum(sentiments) / len(sentiments) if sentiments else 0
-    print(f"Overall Market Sentiment Score (avg. of {len(sentiments)} headlines): {average_sentiment:.4f}")
+    signal = get_sentiment_signal(average_sentiment)
+    print(f"Average Sentiment Score: {average_sentiment:.4f} (Contrarian Strategy)")
+    print(f"Signal: {signal}")
+    return signal
 
 def run_derivatives_analysis():
-    """Performs and prints the derivatives analysis part."""
+    """Performs derivatives analysis and returns a signal."""
     print("\n--- LAYER 4: DERIVATIVES ANALYSIS (Leverage) ---")
-    symbol = 'BTCUSDT'
-    data = get_derivatives_data(symbol=symbol, limit=100)
+    data = get_derivatives_data(symbol='BTCUSDT', limit=100)
     if not data:
-        print("Could not fetch derivatives data. Derivatives analysis skipped.")
-        return
+        print("Signal: NEUTRAL (no data)")
+        return 'NEUTRAL'
+
     metrics = analyze_derivatives_data(data)
-    # ... (rest of the function is unchanged)
-    print("\nLatest Derivatives Info:")
-    if 'funding_rate' in data and not data['funding_rate'].empty:
-        latest_fr = data['funding_rate'].iloc[-1]['fundingRate']
-        print(f"  - Latest Funding Rate: {latest_fr:.4f}")
-    if 'open_interest' in data and not data['open_interest'].empty:
-        latest_oi = data['open_interest'].iloc[-1]['sumOpenInterestValue']
-        print(f"  - Latest Open Interest: ${latest_oi:,.0f}")
-    print("\nCalculated Metrics:")
-    if 'avg_funding_rate' in metrics:
-        print(f"  - Average Funding Rate (100 periods): {metrics['avg_funding_rate']:.4f}")
-    if 'oi_percent_change' in metrics:
-        print(f"  - Open Interest Change (100 periods): {metrics['oi_percent_change']:.2f}%")
+    signal = get_derivatives_signal(metrics)
+    print(f"Derivatives Metrics: {metrics}")
+    print(f"Signal: {signal}")
+    return signal
 
 def run_narrative_analysis():
-    """Performs and prints the narrative analysis part."""
+    """Performs narrative analysis and returns a signal."""
     print("\n--- LAYER 1: NARRATIVE ANALYSIS (Market Focus) ---")
-    narratives_to_track = ['AI', 'RWA', 'DePIN', 'Layer 2', 'Metaverse']
-
-    ranked_narratives = analyze_narratives(narratives_to_track)
-
+    narratives = ['AI', 'RWA', 'DePIN', 'Layer 2', 'GameFi']
+    ranked_narratives = analyze_narratives(narratives)
     if not ranked_narratives:
-        print("Could not analyze narratives.")
-        return
+        print("Signal: NEUTRAL (no data)")
+        return 'NEUTRAL'
 
-    print("\nDominant Narrative Ranking (by news volume):")
-    for i, (narrative, count) in enumerate(ranked_narratives.items()):
-        print(f"  {i+1}. {narrative}: {count} articles")
+    signal = get_narrative_signal(ranked_narratives)
+    print(f"Narrative Ranking: {ranked_narratives}")
+    print(f"Signal: {signal}")
+    return signal
 
 def main():
     """
-    Main function to demonstrate the multi-layer analysis pipeline.
+    Main function to demonstrate the multi-layer analysis and decision-making pipeline.
     """
     print("--- TIBURON-01: ANALYSIS ENGINE START ---")
-    run_narrative_analysis()
-    run_technical_analysis()
-    run_sentiment_analysis()
-    run_derivatives_analysis()
-    print("\n--- END OF ANALYSIS ---")
+
+    signals = []
+    signals.append(run_narrative_analysis())
+    signals.append(run_technical_analysis())
+    signals.append(run_sentiment_analysis())
+    signals.append(run_derivatives_analysis())
+
+    # We don't have Layer 3, so we'll add a placeholder NEUTRAL signal.
+    # The protocol requires a decision based on 5 layers.
+    signals.append('NEUTRAL')
+    print("\n--- SIGNAL SUMMARY ---")
+    print(f"Layer 1 (Narrative): {signals[0]}")
+    print(f"Layer 2 (Technical): {signals[1]}")
+    print(f"Layer 5 (Sentiment): {signals[2]}")
+    print(f"Layer 4 (Derivatives): {signals[3]}")
+    print(f"Layer 3 (Microstructure): {signals[4]} (Not Implemented)")
+
+    final_decision = make_decision(signals)
+
+    print("\n" + "="*40)
+    print("|| TIBURON-01 FINAL DECISION".center(38) + "||")
+    print("||" + f"{final_decision}".center(38) + "||")
+    print("="*40)
 
 if __name__ == "__main__":
     main()

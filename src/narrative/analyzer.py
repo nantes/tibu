@@ -1,5 +1,29 @@
 from ..sentiment import news_fetcher
 
+def get_narrative_signal(ranked_narratives: dict) -> str:
+    """
+    Generates a trading signal based on narrative dominance.
+    If one narrative is overwhelmingly dominant, it's a BUY signal.
+
+    :param ranked_narratives: A dictionary of narratives and their counts.
+    :return: 'BUY' or 'NEUTRAL' signal string.
+    """
+    if not ranked_narratives:
+        return 'NEUTRAL'
+
+    total_mentions = sum(ranked_narratives.values())
+    if total_mentions == 0:
+        return 'NEUTRAL'
+
+    # Get the top narrative's count
+    top_narrative_count = list(ranked_narratives.values())[0]
+
+    # Check if the top narrative has more than 50% of the total mentions
+    if (top_narrative_count / total_mentions) > 0.5:
+        return 'BUY'
+
+    return 'NEUTRAL'
+
 def analyze_narratives(narratives: list) -> dict:
     """
     Analyzes the prominence of different narratives based on news article counts.
