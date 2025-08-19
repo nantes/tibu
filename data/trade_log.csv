@@ -1,0 +1,4 @@
+timestamp,decision,outcome,signal_narrative,signal_technical,signal_sentiment,signal_derivatives,signal_microstructure
+2025-08-18T10:00:00Z,EXECUTE_LONG,WIN,BUY,BUY,NEUTRAL,BUY,NEUTRAL
+2025-08-18T14:00:00Z,EXECUTE_SHORT,LOSS,NEUTRAL,SELL,SELL,SELL,NEUTRAL
+2025-08-19T02:00:00Z,EXECUTE_LONG,LOSS,BUY,BUY,NEUTRAL,NEUTRAL,NEUTRAL

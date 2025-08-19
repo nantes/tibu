@@ -1,4 +1,26 @@
 from collections import Counter
+import pandas as pd
+
+def simulate_trade_outcome(decision: str, price_df: pd.DataFrame) -> str:
+    """
+    Simulates the outcome of a trade based on recent price movement.
+
+    :param decision: The trade decision ('EXECUTE_LONG' or 'EXECUTE_SHORT').
+    :param price_df: DataFrame with historical price data, including 'Close'.
+    :return: 'WIN' or 'LOSS'.
+    """
+    if price_df.empty or len(price_df) < 2:
+        return 'UNKNOWN' # Not enough data to determine outcome
+
+    latest_close = price_df['Close'].iloc[-1]
+    previous_close = price_df['Close'].iloc[-2]
+
+    if decision == 'EXECUTE_LONG':
+        return 'WIN' if latest_close > previous_close else 'LOSS'
+    elif decision == 'EXECUTE_SHORT':
+        return 'WIN' if latest_close < previous_close else 'LOSS'
+    else:
+        return 'UNKNOWN'
 
 def make_decision(signals: list) -> str:
     """

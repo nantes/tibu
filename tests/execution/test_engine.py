@@ -1,7 +1,25 @@
 import unittest
-from src.execution.engine import make_decision
+import pandas as pd
+from src.execution.engine import make_decision, simulate_trade_outcome
 
 class TestExecutionEngine(unittest.TestCase):
+
+    def test_simulate_trade_outcome(self):
+        """Test the trade outcome simulation logic."""
+        # Price went up
+        price_up_df = pd.DataFrame({'Close': [100, 110]})
+        self.assertEqual(simulate_trade_outcome('EXECUTE_LONG', price_up_df), 'WIN')
+        self.assertEqual(simulate_trade_outcome('EXECUTE_SHORT', price_up_df), 'LOSS')
+
+        # Price went down
+        price_down_df = pd.DataFrame({'Close': [110, 100]})
+        self.assertEqual(simulate_trade_outcome('EXECUTE_LONG', price_down_df), 'LOSS')
+        self.assertEqual(simulate_trade_outcome('EXECUTE_SHORT', price_down_df), 'WIN')
+
+        # Price stayed the same
+        price_flat_df = pd.DataFrame({'Close': [100, 100]})
+        self.assertEqual(simulate_trade_outcome('EXECUTE_LONG', price_flat_df), 'LOSS')
+        self.assertEqual(simulate_trade_outcome('EXECUTE_SHORT', price_flat_df), 'LOSS')
 
     def test_make_decision_long(self):
         """Test EXECUTE_LONG decision with sufficient BUY signals."""
