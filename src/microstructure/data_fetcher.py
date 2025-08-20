@@ -1,27 +1,24 @@
-from binance.client import Client
+from pycoingecko import CoinGeckoAPI
 
-def get_order_book_snapshot(symbol: str, client=None) -> dict:
+def get_ticker_data(coin_id: str, client=None) -> dict:
     """
-    Fetches a snapshot of the current order book for a given symbol.
+    Fetches ticker data for a given coin from multiple exchanges via CoinGecko.
+    This replaces the previous order book snapshot fetcher.
 
-    :param symbol: The futures symbol (e.g., 'BTCUSDT').
+    :param coin_id: The coin ID to fetch data for (e.g., 'bitcoin').
     :param client: An optional API client instance for testing.
-    :return: A dictionary representing the order book (with 'bids' and 'asks').
-             Returns an empty dict on error.
+    :return: A dictionary containing the ticker data.
     """
-    if not client:
-        try:
-            client = Client("", "")
-        except Exception as e:
-            print(f"An error occurred while creating Binance client: {e}")
-            return {}
+    if client is None:
+        client = CoinGeckoAPI()
 
     try:
-        # The get_order_book function limit defaults to 100, max is 5000.
-        # 100 is sufficient for a basic snapshot.
-        order_book = client.get_order_book(symbol=symbol, limit=100)
-        return order_book
-
+        # The /tickers endpoint provides bid/ask info from multiple exchanges
+        ticker_data = client.get_coin_ticker_by_id(
+            id=coin_id,
+            exchange_ids='binance,kraken,coinbase' # Focus on major exchanges
+        )
+        return ticker_data
     except Exception as e:
-        print(f"An error occurred while fetching order book data: {e}")
+        print(f"An error occurred while fetching CoinGecko ticker data: {e}")
         return {}

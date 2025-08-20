@@ -20,6 +20,14 @@ def load_weights() -> dict:
             "signal_microstructure": 1.0
         }
 
+def is_paper_trading_mode() -> bool:
+    """
+    Checks the config file to see if paper trading mode is active.
+    Defaults to True (safe mode) if not found.
+    """
+    config = load_weights() # This function loads the whole config json
+    return config.get('paper_trading_mode', True)
+
 def save_weights(weights: dict):
     """
     Saves the given weights dictionary to the config file.

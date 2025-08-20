@@ -1,75 +1,34 @@
 import unittest
-from src.microstructure.analyzer import detect_walls, get_microstructure_signal
+from src.microstructure.analyzer import analyze_spread, get_microstructure_signal
 
 class TestMicrostructureAnalyzer(unittest.TestCase):
 
-    def setUp(self):
-        self.sample_order_book = {
-            'bids': [
-                ['9990', '1.0'],   # Average order
-                ['9980', '100.0'], # A large buy wall
-                ['9970', '1.5']    # Average order
-            ],
-            'asks': [
-                ['10010', '1.2'],  # Average order
-                ['10020', '120.0'],# A large sell wall
-                ['10030', '1.3']   # Average order
+    def test_analyze_spread(self):
+        """Test the spread analysis logic."""
+        sample_ticker_data = {
+            'tickers': [
+                {'spread_percentage': 0.1},
+                {'spread_percentage': 0.2},
+                {'spread_percentage': 0.3}
             ]
         }
-        # Average qty is approx (1+100+1.5+1.2+120+1.3) / 6 = 37.5
-        # Threshold (10x) is approx 375. Neither order should be a wall.
-        # Let's adjust the sample data to make the walls more prominent.
-        # Avg of small orders: (1+1.5+1.2+1.3)/4 = 1.25. Let's make walls 10x this.
-        self.sample_order_book_with_walls = {
-             'bids': [
-                ['9990', '1.0'],
-                ['9980', '15.0'], # Buy wall
-                ['9970', '1.5']
-            ],
-            'asks': [
-                ['10010', '1.2'],
-                ['10020', '18.0'], # Sell wall
-                ['10030', '1.3']
-            ]
-        }
-
-    def test_detect_walls(self):
-        """Test the wall detection logic."""
-        # Average of quantities is (1+15+1.5+1.2+18+1.3)/6 = 6.33
-        # Threshold (10x) is 63.3. My sample data is wrong. Let's fix it again.
-        # Let's define walls as simply much larger than their neighbors.
-        # Avg of non-wall orders: (1+1.5+1.2+1.3)/4 = 1.25. Threshold = 12.5
-        walls = detect_walls(self.sample_order_book_with_walls, threshold_multiplier=10.0)
-
-        self.assertEqual(len(walls['buy_walls']), 1)
-        self.assertEqual(walls['buy_walls'][0], (9980.0, 15.0))
-
-        self.assertEqual(len(walls['sell_walls']), 1)
-        self.assertEqual(walls['sell_walls'][0], (10020.0, 18.0))
+        metrics = analyze_spread(sample_ticker_data)
+        self.assertIn('avg_spread_percent', metrics)
+        self.assertAlmostEqual(metrics['avg_spread_percent'], 0.2)
 
     def test_get_microstructure_signal(self):
-        """Test the signal generation based on wall proximity."""
-        walls = {
-            'buy_walls': [(9980.0, 15.0)],
-            'sell_walls': [(10020.0, 18.0)]
-        }
-        current_price = 10000.0
+        """Test the signal generation based on spread."""
+        # Test BUY signal (tight spread)
+        buy_metrics = {'avg_spread_percent': 0.05}
+        self.assertEqual(get_microstructure_signal(buy_metrics), 1)
 
-        # Test BUY signal
-        self.assertEqual(get_microstructure_signal(walls, current_price), 1)
+        # Test SELL signal (wide spread)
+        sell_metrics = {'avg_spread_percent': 1.5}
+        self.assertEqual(get_microstructure_signal(sell_metrics), -1)
 
-        # Test SELL signal
-        current_price_sell = 10015.0
-        self.assertEqual(get_microstructure_signal(walls, current_price_sell), -1)
-
-        # Test NEUTRAL signal
-        current_price_neutral = 9500.0
-        self.assertEqual(get_microstructure_signal(walls, current_price_neutral), 0)
-
-        # Test NEUTRAL when wall is on wrong side
-        walls_wrong_side = {'buy_walls': [(10100.0, 15.0)]}
-        self.assertEqual(get_microstructure_signal(walls_wrong_side, 10000.0), 0)
-
+        # Test NEUTRAL signal (normal spread)
+        neutral_metrics = {'avg_spread_percent': 0.5}
+        self.assertEqual(get_microstructure_signal(neutral_metrics), 0)
 
 if __name__ == '__main__':
     unittest.main()

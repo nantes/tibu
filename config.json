@@ -1,4 +1,5 @@
 {
+    "paper_trading_mode": true,
     "confluence_threshold": 0.7,
     "learning_rate": 0.05,
     "weights": {

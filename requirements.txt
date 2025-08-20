@@ -1,6 +1,5 @@
 pandas
 requests
-python-binance
 pycoingecko
 vaderSentiment
 newsapi-python

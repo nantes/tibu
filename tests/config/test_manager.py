@@ -5,6 +5,20 @@ from src.config import manager
 
 class TestConfigManager(unittest.TestCase):
 
+    def test_is_paper_trading_mode(self):
+        """Test the paper trading mode check."""
+        # Test when flag is true
+        with patch('src.config.manager.load_weights', return_value={'paper_trading_mode': True}):
+            self.assertTrue(manager.is_paper_trading_mode())
+
+        # Test when flag is false
+        with patch('src.config.manager.load_weights', return_value={'paper_trading_mode': False}):
+            self.assertFalse(manager.is_paper_trading_mode())
+
+        # Test when flag is missing (should default to True for safety)
+        with patch('src.config.manager.load_weights', return_value={'weights': {}}):
+            self.assertTrue(manager.is_paper_trading_mode())
+
     def test_load_weights_success(self):
         """Test successful loading of weights from a JSON file."""
         mock_data = json.dumps({'signal_technical': 1.5})

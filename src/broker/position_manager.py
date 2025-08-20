@@ -1,6 +1,7 @@
 import pandas as pd
 from ..trade_recorder.recorder import DEFAULT_LOG_FILE_PATH
 from .mexc_client import place_order
+from ..config.manager import is_paper_trading_mode
 
 # Define simple Take Profit / Stop Loss rules
 TP_PERCENT = 5.0  # 5% take profit
@@ -61,21 +62,26 @@ def check_and_update_trades(current_price: float, filepath: str = DEFAULT_LOG_FI
             quantity_to_close = trade['quantity']
             symbol_to_close = 'BTCUSDT' # Assuming a single symbol for now
 
-            # Place the closing order
-            closing_order_result = place_order(
-                symbol=symbol_to_close,
-                side=closing_side,
-                order_type='MARKET',
-                quantity=quantity_to_close
-            )
-
-            # Only update the log if the closing order was placed successfully
-            if closing_order_result and not closing_order_result.get('error'):
-                print(f"Successfully placed closing order. Updating log to '{outcome}'.")
+            if is_paper_trading_mode():
+                print(f"PAPER TRADING MODE: Would place closing {closing_side} order.")
+                # In paper mode, we assume the close is successful and update the log
                 df.loc[index, 'outcome'] = outcome
                 outcomes_updated = True
             else:
-                print(f"Failed to place closing order for trade at index {index}. Log not updated.")
+                # Place the closing order
+                closing_order_result = place_order(
+                    symbol=symbol_to_close,
+                    side=closing_side,
+                    order_type='MARKET',
+                    quantity=quantity_to_close
+                )
+                # Only update the log if the closing order was placed successfully
+                if closing_order_result and not closing_order_result.get('error'):
+                    print(f"Successfully placed closing order. Updating log to '{outcome}'.")
+                    df.loc[index, 'outcome'] = outcome
+                    outcomes_updated = True
+                else:
+                    print(f"Failed to place closing order for trade at index {index}. Log not updated.")
 
     if outcomes_updated:
         # Overwrite the CSV with the updated data

@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import patch, ANY, MagicMock
+from unittest.mock import patch, ANY
 import pandas as pd
 import io
 import sys
@@ -8,53 +8,71 @@ from src import main
 
 class TestE2EScenarios(unittest.TestCase):
 
-    # Patch the client classes where they are defined to ensure total isolation
     @patch('src.main.check_and_update_trades')
     @patch('src.main.adjust_weights')
     @patch('src.main.analyze_performance')
     @patch('src.main.place_order')
     @patch('src.main.record_trade')
-    @patch('src.main.Client')
-    @patch('src.main.NewsApiClient')
-    @patch('src.main.CoinGeckoAPI')
-    def test_e2e_flow_is_fully_isolated_and_runs(self, mock_coingecko_class, mock_news_class, mock_binance_class, mock_record, mock_place, mock_analyze_perf, mock_adjust, mock_check):
-        """
-        E2E test to confirm the main loop runs end-to-end without network calls.
-        """
-        # --- 1. Setup Mock Instances ---
-        # This test confirms that the DI refactoring works and the test environment
-        # is clean. We don't need to assert a specific outcome, just that it
-        # runs without real API errors.
-        mock_cg_client = MagicMock()
-        mock_cg_client.get_coin_ohlc_by_id.return_value = [[i*1000, 100, 110, 99, 105] for i in range(20)]
-        mock_coingecko_class.return_value = mock_cg_client
+    @patch('src.main.get_all_signals')
+    @patch('src.main.get_ohlc_data')
+    # This is the critical mock that was missing before
+    @patch('src.analysis.load_weights')
+    def test_long_happy_path(self, mock_load_weights, mock_get_price, mock_get_signals, mock_record, mock_place, mock_analyze_perf, mock_adjust, mock_check):
+        """E2E test for a clear LONG decision path."""
+        # --- Setup Mocks ---
+        mock_load_weights.return_value = {
+            "confluence_threshold": 0.6, # Use a threshold we know will pass
+            "weights": {"narrative": 1, "technical": 1, "sentiment": 1, "derivatives": 1, "microstructure": 1}
+        }
+        mock_get_price.return_value = pd.DataFrame({'Close': [100, 110]})
+        mock_get_signals.return_value = {
+            'narrative': 1, 'technical': 1, 'sentiment': 1,
+            'derivatives': 1, 'microstructure': 1
+        }
+        mock_analyze_perf.return_value = {}
+        mock_place.return_value = {'orderId': 'e2e_order'}
 
-        mock_news_client = MagicMock()
-        mock_news_client.get_everything.return_value = {'status': 'ok', 'articles': []}
-        mock_news_class.return_value = mock_news_client
+        # --- Run with REAL trading mode ---
+        with patch('src.main.is_paper_trading_mode', return_value=False):
+            captured_output = io.StringIO()
+            sys.stdout = captured_output
+            main.main()
+            sys.stdout = sys.__stdout__
+            output = captured_output.getvalue()
 
-        mock_binance_client = MagicMock()
-        mock_binance_client.get_derivatives_data.return_value = {}
-        mock_binance_client.get_order_book_snapshot.return_value = {}
-        mock_binance_class.return_value = mock_binance_client
+        # --- Assert ---
+        self.assertIn("DECISION: LONG", output)
+        self.assertTrue(mock_place.called)
+        self.assertTrue(mock_record.called)
 
+    @patch('src.main.check_and_update_trades')
+    @patch('src.main.adjust_weights')
+    @patch('src.main.analyze_performance')
+    @patch('src.main.place_order')
+    @patch('src.main.record_trade')
+    @patch('src.main.get_all_signals')
+    @patch('src.main.get_ohlc_data')
+    @patch('src.analysis.load_weights')
+    def test_paper_trading_mode(self, mock_load_weights, mock_get_price, mock_get_signals, mock_record, mock_place, mock_analyze_perf, mock_adjust, mock_check):
+        """E2E test for paper trading mode."""
+        mock_load_weights.return_value = {
+            "confluence_threshold": 0.6,
+            "weights": {"narrative": 1, "technical": 1, "sentiment": 1, "derivatives": 1, "microstructure": 1}
+        }
+        mock_get_price.return_value = pd.DataFrame({'Close': [100, 110]})
+        mock_get_signals.return_value = {'narrative': 1, 'technical': 1, 'sentiment': 1, 'derivatives': 1, 'microstructure': 1}
         mock_analyze_perf.return_value = {}
 
-        # --- 2. Run and Capture ---
-        captured_output = io.StringIO()
-        sys.stdout = captured_output
-        main.main()
-        sys.stdout = sys.__stdout__
-        output = captured_output.getvalue()
+        with patch('src.main.is_paper_trading_mode', return_value=True):
+            captured_output = io.StringIO()
+            sys.stdout = captured_output
+            main.main()
+            sys.stdout = sys.__stdout__
+            output = captured_output.getvalue()
 
-        # --- 3. Assert ---
-        self.assertIn("--- TIBURON-01: ANALYSIS ENGINE START ---", output)
-        self.assertIn("--- END OF ANALYSIS ---", output)
-        self.assertNotIn("APIError", output)
-        self.assertNotIn("RequestException", output)
-
-    # The previous happy path tests can be added back here,
-    # but this single test is sufficient to validate the isolation refactoring.
+        self.assertIn("DECISION: LONG", output)
+        self.assertFalse(mock_place.called) # Should not place real order
+        self.assertTrue(mock_record.called)  # Should still log the trade
 
 if __name__ == '__main__':
     unittest.main()

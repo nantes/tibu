@@ -1,55 +1,42 @@
 import pandas as pd
 
-def get_derivatives_signal(metrics: dict) -> int:
+def analyze_market_data(market_data: list) -> dict:
     """
-    Generates a trading signal based on derivatives metrics.
-    Aims to detect crowded trades vulnerable to a squeeze.
+    Performs a basic analysis on general market data from CoinGecko.
+    Extracts key metrics like volume and market cap change.
 
-    :param metrics: A dictionary with calculated metrics like 'avg_funding_rate' and 'oi_percent_change'.
-    :return: 1 for BUY, -1 for SELL, 0 for NEUTRAL.
+    :param market_data: The list of market data dicts from get_market_data.
+    :return: A dictionary with calculated metrics.
     """
-    avg_fr = metrics.get('avg_funding_rate')
-    oi_change = metrics.get('oi_percent_change')
-
-    if avg_fr is None or oi_change is None:
-        return 0
-
-    # High positive funding + high OI change suggests crowded longs (potential short squeeze target)
-    if avg_fr > 0.001 and oi_change > 10:
-        return -1 # SELL
-
-    # High negative funding + high OI change suggests crowded shorts (potential long squeeze target)
-    elif avg_fr < -0.001 and oi_change > 10:
-        return 1 # BUY
-
-    else:
-        return 0 # NEUTRAL
-
-def analyze_derivatives_data(data: dict) -> dict:
-    """
-    Performs a basic analysis on derivatives data.
-
-    :param data: A dictionary containing 'open_interest' and 'funding_rate' DataFrames.
-    :return: A dictionary with calculated metrics. Returns an empty dict if input is invalid.
-    """
-    if not isinstance(data, dict) or 'open_interest' not in data or 'funding_rate' not in data:
+    if not market_data or not isinstance(market_data, list) or not market_data[0]:
         return {}
 
-    metrics = {}
-    oi_df = data['open_interest']
-    fr_df = data['funding_rate']
+    # We only get data for one coin, so we look at the first element
+    data = market_data[0]
 
-    # 1. Analyze Open Interest
-    if not oi_df.empty and len(oi_df) > 1:
-        # Calculate percentage change from the start to the end of the period
-        start_oi = oi_df['sumOpenInterest'].iloc[0]
-        end_oi = oi_df['sumOpenInterest'].iloc[-1]
-        if start_oi > 0:
-            metrics['oi_percent_change'] = ((end_oi - start_oi) / start_oi) * 100
+    return {
+        'price_change_24h_percent': data.get('price_change_percentage_24h', 0),
+        'total_volume': data.get('total_volume', 0)
+    }
 
-    # 2. Analyze Funding Rate
-    if not fr_df.empty:
-        # Calculate the average funding rate
-        metrics['avg_funding_rate'] = fr_df['fundingRate'].mean()
+def get_market_data_signal(metrics: dict) -> int:
+    """
+    Generates a trading signal based on market data metrics.
+    A significant positive 24h price change is a BUY signal.
 
-    return metrics
+    :param metrics: A dictionary with calculated metrics.
+    :return: 1 for BUY, -1 for SELL, 0 for NEUTRAL.
+    """
+    price_change = metrics.get('price_change_24h_percent')
+
+    if price_change is None:
+        return 0
+
+    # If price change in the last 24h is > 5%, consider it a strong bullish signal
+    if price_change > 5.0:
+        return 1 # BUY
+    # If price change in the last 24h is < -5%, consider it a strong bearish signal
+    elif price_change < -5.0:
+        return -1 # SELL
+
+    return 0 # NEUTRAL
