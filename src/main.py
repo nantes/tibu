@@ -12,6 +12,7 @@ from src.execution.engine import make_decision
 from src.trade_recorder.recorder import record_trade
 from src.trade_recorder.performance_analyzer import analyze_performance
 from src.broker.mexc_client import place_order
+from src.broker import position_manager
 import pandas as pd
 
 # (All run_*_analysis functions remain the same)
@@ -82,6 +83,11 @@ def main():
 
     price_df = get_ohlc_data('bitcoin', 'usd', 90)
 
+    # Before analyzing for new trades, check and update status of pending trades
+    if not price_df.empty:
+        current_price = price_df['Close'].iloc[-1]
+        position_manager.check_and_update_trades(current_price)
+
     signals = [
         run_narrative_analysis(),
         run_technical_analysis(price_df),
@@ -96,16 +102,15 @@ def main():
     print(f"Signal Vector: {signals}")
     print(f"DECISION: {final_decision}")
 
-    if final_decision == 'EXECUTE_LONG':
-        # Execute a real BUY order
-        place_order(symbol='BTCUSDT', side='BUY', order_type='MARKET', quantity=0.001)
-        # Log the executed trade as PENDING
-        record_trade(final_decision, 'PENDING', signals)
-    elif final_decision == 'EXECUTE_SHORT':
-        # Execute a real SELL order (assuming futures or margin)
-        place_order(symbol='BTCUSDT', side='SELL', order_type='MARKET', quantity=0.001)
-        # Log the executed trade as PENDING
-        record_trade(final_decision, 'PENDING', signals)
+    if final_decision in ['EXECUTE_LONG', 'EXECUTE_SHORT']:
+        entry_price = price_df['Close'].iloc[-1] if not price_df.empty else 0
+        side = 'BUY' if final_decision == 'EXECUTE_LONG' else 'SELL'
+
+        # Execute a real order
+        place_order(symbol='BTCUSDT', side=side, order_type='MARKET', quantity=0.001)
+
+        # Log the executed trade as PENDING with entry price
+        record_trade(final_decision, 'PENDING', entry_price, signals)
 
     run_performance_report()
 

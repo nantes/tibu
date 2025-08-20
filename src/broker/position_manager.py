@@ -1,0 +1,64 @@
+import pandas as pd
+from ..trade_recorder.recorder import DEFAULT_LOG_FILE_PATH
+
+# Define simple Take Profit / Stop Loss rules
+TP_PERCENT = 5.0  # 5% take profit
+SL_PERCENT = -2.0 # 2% stop loss
+
+def check_and_update_trades(current_price: float, filepath: str = DEFAULT_LOG_FILE_PATH):
+    """
+    Checks pending trades, determines their outcome based on TP/SL rules,
+    and updates the log file.
+
+    :param current_price: The current market price of the asset being traded.
+    :param filepath: The path to the trade log CSV file.
+    """
+    try:
+        df = pd.read_csv(filepath)
+    except FileNotFoundError:
+        print("Trade log not found. No positions to manage.")
+        return
+
+    if 'outcome' not in df.columns or 'entry_price' not in df.columns:
+        print("Trade log is malformed. Missing 'outcome' or 'entry_price' column.")
+        return
+
+    pending_trades = df[df['outcome'] == 'PENDING'].copy()
+    if pending_trades.empty:
+        print("No pending trades to update.")
+        return
+
+    print(f"Checking {len(pending_trades)} pending trade(s) against current price: {current_price}...")
+
+    outcomes_updated = False
+    for index, trade in pending_trades.iterrows():
+        entry_price = trade['entry_price']
+        decision = trade['decision']
+
+        if entry_price == 0: continue # Skip if entry price is invalid
+
+        # Calculate Profit/Loss percentage
+        pnl_percent = ((current_price - entry_price) / entry_price) * 100
+
+        outcome = 'PENDING'
+        if decision == 'EXECUTE_LONG':
+            if pnl_percent >= TP_PERCENT:
+                outcome = 'WIN'
+            elif pnl_percent <= SL_PERCENT:
+                outcome = 'LOSS'
+        elif decision == 'EXECUTE_SHORT':
+            # For shorts, the P&L is inverted
+            if -pnl_percent >= TP_PERCENT:
+                outcome = 'WIN'
+            elif -pnl_percent <= SL_PERCENT:
+                outcome = 'LOSS'
+
+        if outcome != 'PENDING':
+            print(f"Updating trade at index {index} to '{outcome}' (P&L: {pnl_percent:.2f}%)")
+            df.loc[index, 'outcome'] = outcome
+            outcomes_updated = True
+
+    if outcomes_updated:
+        # Overwrite the CSV with the updated data
+        df.to_csv(filepath, index=False)
+        print("Trade log updated.")

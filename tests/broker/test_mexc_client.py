@@ -53,6 +53,33 @@ class TestMexcClient(unittest.TestCase):
 
         self.assertEqual(signature, expected_signature)
 
+    @patch.dict('os.environ', {'MEXC_API_KEY': 'test_key', 'MEXC_API_SECRET': 'test_secret'})
+    @patch('requests.get')
+    def test_get_account_info_constructs_correct_request(self, mock_get):
+        """Test that get_account_info builds and signs the request correctly."""
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {
+            'balances': [{'asset': 'USDT', 'free': '1000.0'}]
+        }
+        mock_get.return_value = mock_response
+
+        response = mexc_client.get_account_info()
+
+        self.assertTrue(mock_get.called)
+        args, kwargs = mock_get.call_args
+        self.assertEqual(args[0], 'https://api.mexc.com/api/v3/account')
+
+        sent_params = kwargs['params']
+        signature = sent_params.pop('signature')
+        query_string = '&'.join([f"{key}={value}" for key, value in sent_params.items()])
+        expected_signature = hmac.new('test_secret'.encode('utf-8'), query_string.encode('utf-8'), hashlib.sha256).hexdigest()
+        self.assertEqual(signature, expected_signature)
+
+        self.assertIn('balances', response)
+        self.assertEqual(response['balances'][0]['asset'], 'USDT')
+
+
     @patch.dict('os.environ', {'MEXC_API_KEY': '', 'MEXC_API_SECRET': ''})
     def test_place_order_no_credentials(self):
         """Test that the function returns an error if credentials are not set."""

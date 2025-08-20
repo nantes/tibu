@@ -10,6 +10,38 @@ import requests
 
 BASE_URL = 'https://api.mexc.com'
 
+def get_account_info() -> dict:
+    """
+    Retrieves account information, including asset balances.
+    :return: A dictionary containing the API response, specifically the 'balances'.
+    """
+    api_key = os.getenv('MEXC_API_KEY')
+    api_secret = os.getenv('MEXC_API_SECRET')
+
+    if not api_key or not api_secret:
+        print("Error: MEXC API Key and/or Secret not configured.")
+        return {"error": "API credentials not set."}
+
+    endpoint = "/api/v3/account"
+    url = BASE_URL + endpoint
+
+    timestamp = int(time.time() * 1000)
+    params = {'timestamp': timestamp}
+    query_string = '&'.join([f"{key}={value}" for key, value in params.items()])
+
+    signature = hmac.new(api_secret.encode('utf-8'), query_string.encode('utf-8'), hashlib.sha256).hexdigest()
+    params['signature'] = signature
+
+    headers = {'X-MEXC-APIKEY': api_key}
+
+    try:
+        response = requests.get(url, headers=headers, params=params)
+        response.raise_for_status()
+        return response.json()
+    except requests.exceptions.RequestException as e:
+        print(f"Error fetching account info: {e}")
+        return {"error": str(e)}
+
 def place_order(symbol: str, side: str, order_type: str, quantity: float) -> dict:
     """
     Places an order on the MEXC exchange.

@@ -8,11 +8,11 @@ class TestPerformanceAnalyzer(unittest.TestCase):
     def test_analyze_performance_with_data(self):
         """Test performance analysis with a sample trade log."""
         # Create a sample CSV in-memory
-        csv_data = """timestamp,decision,outcome,signal_narrative,signal_technical,signal_sentiment,signal_derivatives,signal_microstructure
-2023-01-01,EXECUTE_LONG,WIN,BUY,BUY,NEUTRAL,BUY,NEUTRAL
-2023-01-02,EXECUTE_SHORT,LOSS,NEUTRAL,SELL,SELL,SELL,NEUTRAL
-2023-01-03,EXECUTE_LONG,WIN,BUY,BUY,BUY,NEUTRAL,NEUTRAL
-2023-01-04,EXECUTE_LONG,LOSS,NEUTRAL,BUY,NEUTRAL,NEUTRAL,NEUTRAL
+        csv_data = """timestamp,decision,outcome,entry_price,signal_narrative,signal_technical,signal_sentiment,signal_derivatives,signal_microstructure
+2023-01-01,EXECUTE_LONG,WIN,10000,BUY,BUY,NEUTRAL,BUY,NEUTRAL
+2023-01-02,EXECUTE_SHORT,LOSS,11000,NEUTRAL,SELL,SELL,SELL,NEUTRAL
+2023-01-03,EXECUTE_LONG,WIN,10500,BUY,BUY,BUY,NEUTRAL,NEUTRAL
+2023-01-04,EXECUTE_LONG,LOSS,10600,NEUTRAL,BUY,NEUTRAL,NEUTRAL,NEUTRAL
 """
         # Use StringIO to treat the string as a file
         csv_file = StringIO(csv_data)
