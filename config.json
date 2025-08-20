@@ -1,0 +1,7 @@
+{
+    "signal_narrative": 1.0,
+    "signal_technical": 1.0,
+    "signal_sentiment": 1.0,
+    "signal_derivatives": 1.0,
+    "signal_microstructure": 1.0
+}

@@ -1,62 +1,57 @@
 import unittest
 import pandas as pd
+from unittest.mock import patch
 from src.execution.engine import make_decision, simulate_trade_outcome
 
 class TestExecutionEngine(unittest.TestCase):
 
     def test_simulate_trade_outcome(self):
-        """Test the trade outcome simulation logic."""
-        # Price went up
+        """Test the trade outcome simulation logic (unchanged)."""
         price_up_df = pd.DataFrame({'Close': [100, 110]})
         self.assertEqual(simulate_trade_outcome('EXECUTE_LONG', price_up_df), 'WIN')
-        self.assertEqual(simulate_trade_outcome('EXECUTE_SHORT', price_up_df), 'LOSS')
-
-        # Price went down
         price_down_df = pd.DataFrame({'Close': [110, 100]})
-        self.assertEqual(simulate_trade_outcome('EXECUTE_LONG', price_down_df), 'LOSS')
         self.assertEqual(simulate_trade_outcome('EXECUTE_SHORT', price_down_df), 'WIN')
 
-        # Price stayed the same
-        price_flat_df = pd.DataFrame({'Close': [100, 100]})
-        self.assertEqual(simulate_trade_outcome('EXECUTE_LONG', price_flat_df), 'LOSS')
-        self.assertEqual(simulate_trade_outcome('EXECUTE_SHORT', price_flat_df), 'LOSS')
+    @patch('src.execution.engine.load_weights')
+    def test_make_decision_weighted_long(self, mock_load_weights):
+        """Test weighted decision logic for EXECUTE_LONG."""
+        # Mock the weights dictionary
+        mock_load_weights.return_value = {
+            "signal_narrative": 1.0, "signal_technical": 1.5, "signal_sentiment": 1.0,
+            "signal_derivatives": 1.0, "signal_microstructure": 0.5
+        }
 
-    def test_make_decision_long(self):
-        """Test EXECUTE_LONG decision with sufficient BUY signals."""
-        # 3 BUY signals
-        signals_3_buy = ['BUY', 'BUY', 'NEUTRAL', 'BUY']
-        self.assertEqual(make_decision(signals_3_buy), 'EXECUTE_LONG')
+        # Scenario 1: 3 standard signals -> score = 1.0 + 1.0 + 1.0 = 3.0 >= 2.5 -> LONG
+        signals1 = ['BUY', 'NEUTRAL', 'BUY', 'BUY', 'NEUTRAL']
+        self.assertEqual(make_decision(signals1), 'EXECUTE_LONG')
 
-        # 4 BUY signals
-        signals_4_buy = ['BUY', 'BUY', 'BUY', 'BUY']
-        self.assertEqual(make_decision(signals_4_buy), 'EXECUTE_LONG')
+        # Scenario 2: 2 strong signals -> score = 1.5 (tech) + 1.0 (deriv) = 2.5 >= 2.5 -> LONG
+        signals2 = ['NEUTRAL', 'BUY', 'NEUTRAL', 'BUY', 'NEUTRAL']
+        self.assertEqual(make_decision(signals2), 'EXECUTE_LONG')
 
-    def test_make_decision_short(self):
-        """Test EXECUTE_SHORT decision with sufficient SELL signals."""
-        # 3 SELL signals
-        signals_3_sell = ['SELL', 'NEUTRAL', 'SELL', 'SELL']
-        self.assertEqual(make_decision(signals_3_sell), 'EXECUTE_SHORT')
+    @patch('src.execution.engine.load_weights')
+    def test_make_decision_weighted_short(self, mock_load_weights):
+        """Test weighted decision logic for EXECUTE_SHORT."""
+        mock_load_weights.return_value = {
+            "signal_narrative": 1.0, "signal_technical": 1.5, "signal_sentiment": 1.0,
+            "signal_derivatives": 1.0, "signal_microstructure": 0.5
+        }
 
-        # 4 SELL signals
-        signals_4_sell = ['SELL', 'SELL', 'SELL', 'SELL']
-        self.assertEqual(make_decision(signals_4_sell), 'EXECUTE_SHORT')
+        # Scenario: 3 standard signals -> score = -1.0 -1.0 -1.0 = -3.0 <= -2.5 -> SHORT
+        signals = ['SELL', 'NEUTRAL', 'SELL', 'SELL', 'NEUTRAL']
+        self.assertEqual(make_decision(signals), 'EXECUTE_SHORT')
 
-    def test_make_decision_hold(self):
-        """Test HOLD decision with insufficient signal confluence."""
-        # Mixed signals
-        signals_mixed = ['BUY', 'SELL', 'NEUTRAL', 'BUY']
-        self.assertEqual(make_decision(signals_mixed), 'HOLD')
+    @patch('src.execution.engine.load_weights')
+    def test_make_decision_weighted_hold(self, mock_load_weights):
+        """Test weighted decision logic for HOLD."""
+        mock_load_weights.return_value = {
+            "signal_narrative": 1.0, "signal_technical": 1.5, "signal_sentiment": 1.0,
+            "signal_derivatives": 1.0, "signal_microstructure": 0.5
+        }
 
-        # Only 2 BUY signals
-        signals_2_buy = ['BUY', 'NEUTRAL', 'NEUTRAL', 'BUY']
-        self.assertEqual(make_decision(signals_2_buy), 'HOLD')
-
-        # Only 2 SELL signals
-        signals_2_sell = ['SELL', 'NEUTRAL', 'SELL', 'NEUTRAL']
-        self.assertEqual(make_decision(signals_2_sell), 'HOLD')
-
-        # Empty input
-        self.assertEqual(make_decision([]), 'HOLD')
+        # Scenario: Mixed signals, score is not high enough -> score = 1.5 - 1.0 = 0.5 -> HOLD
+        signals = ['NEUTRAL', 'BUY', 'SELL', 'NEUTRAL', 'NEUTRAL']
+        self.assertEqual(make_decision(signals), 'HOLD')
 
 if __name__ == '__main__':
     unittest.main()

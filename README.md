@@ -16,7 +16,11 @@ The analytical core of TIBURÓN-01 processes the market through five distinct la
 - **Layer 4: Derivatives Analysis:** Analyzes Open Interest and Funding Rates to gauge leverage in the market and identify potentially crowded trades.
 - **Layer 5: Sentiment Analysis:** Uses a contrarian strategy, analyzing news sentiment to detect moments of "Extreme Fear" (a buy signal) or "Extreme Greed" (a sell signal).
 
-The system also includes a **Learning Loop**, which logs all trade decisions and their simulated outcomes to a `trade_log.csv` file, allowing for performance analysis and future optimization.
+The system also includes an **Adaptive Learning Loop**:
+1.  **Logging:** All executed trades are logged to `data/trade_log.csv` with a `PENDING` status.
+2.  **Position Management:** On each run, the system checks pending trades against a simple Take Profit / Stop Loss rule and updates their status to `WIN` or `LOSS`.
+3.  **Performance Analysis:** The system analyzes the historical performance to calculate the win rate for each analytical layer.
+4.  **Weight Adjustment:** Based on the performance analysis, the system automatically adjusts the influence (weight) of each layer in the `config.json` file, becoming smarter over time.
 
 ## Installation
 
@@ -53,6 +57,18 @@ The system also includes a **Learning Loop**, which logs all trade decisions and
     **Warning: If these keys are set, the application will attempt to place real orders on the MEXC exchange.**
 
     *Note: The Binance API calls for derivatives and microstructure data are currently subject to geo-restrictions and may not work in all locations.*
+
+5.  **Configuration File:**
+    The project uses a `config.json` file to manage the weights for each analysis layer. The system will automatically adjust these weights over time based on performance. You can reset them to their defaults by replacing the file's content with:
+    ```json
+    {
+        "signal_narrative": 1.0,
+        "signal_technical": 1.0,
+        "signal_sentiment": 1.0,
+        "signal_derivatives": 1.0,
+        "signal_microstructure": 1.0
+    }
+    ```
 
 ## Usage
 

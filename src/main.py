@@ -13,6 +13,7 @@ from src.trade_recorder.recorder import record_trade
 from src.trade_recorder.performance_analyzer import analyze_performance
 from src.broker.mexc_client import place_order
 from src.broker import position_manager
+from src.learning import optimizer
 import pandas as pd
 
 # (All run_*_analysis functions remain the same)
@@ -114,6 +115,9 @@ def main():
         record_trade(final_decision, 'PENDING', entry_price, quantity, signals)
 
     run_performance_report()
+
+    # Final step: learn from performance and adjust weights for the next run
+    optimizer.adjust_weights()
 
     print("\n--- END OF ANALYSIS ---")
 

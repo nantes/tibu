@@ -1,20 +1,16 @@
 from collections import Counter
 import pandas as pd
+from ..config.manager import load_weights
 
 def simulate_trade_outcome(decision: str, price_df: pd.DataFrame) -> str:
     """
     Simulates the outcome of a trade based on recent price movement.
-
-    :param decision: The trade decision ('EXECUTE_LONG' or 'EXECUTE_SHORT').
-    :param price_df: DataFrame with historical price data, including 'Close'.
-    :return: 'WIN' or 'LOSS'.
+    (This function remains unchanged)
     """
     if price_df.empty or len(price_df) < 2:
         return 'UNKNOWN' # Not enough data to determine outcome
-
     latest_close = price_df['Close'].iloc[-1]
     previous_close = price_df['Close'].iloc[-2]
-
     if decision == 'EXECUTE_LONG':
         return 'WIN' if latest_close > previous_close else 'LOSS'
     elif decision == 'EXECUTE_SHORT':
@@ -24,27 +20,35 @@ def simulate_trade_outcome(decision: str, price_df: pd.DataFrame) -> str:
 
 def make_decision(signals: list) -> str:
     """
-    Makes a final trading decision based on the confluence of signals from different layers.
-
-    The rule is: execute a trade if at least 3 layers provide the same signal.
-
-    :param signals: A list of signal strings (e.g., ['BUY', 'SELL', 'NEUTRAL']).
-    :return: 'EXECUTE_LONG', 'EXECUTE_SHORT', or 'HOLD'.
+    Makes a final trading decision based on a weighted score of signals from different layers.
     """
-    if not signals:
+    if not signals or len(signals) != 5:
         return 'HOLD'
 
-    signal_counts = Counter(signals)
+    weights = load_weights()
+    # The order of signals from main.py is: Narrative, Technical, Sentiment, Derivatives, Microstructure
+    signal_keys = [
+        "signal_narrative", "signal_technical", "signal_sentiment",
+        "signal_derivatives", "signal_microstructure"
+    ]
 
-    buy_signals = signal_counts.get('BUY', 0)
-    sell_signals = signal_counts.get('SELL', 0)
+    score = 0.0
+    for i, signal in enumerate(signals):
+        key = signal_keys[i]
+        weight = weights.get(key, 1.0) # Default to 1.0 if key is missing
+        if signal == 'BUY':
+            score += weight
+        elif signal == 'SELL':
+            score -= weight
 
-    # TIBURON-01 Confluence Rule: at least 3 signals must agree.
-    CONFLUENCE_THRESHOLD = 3
+    # Define the threshold for making a decision.
+    # A score of 2.5 is equivalent to ~3 layers with weight 1.0 agreeing,
+    # or 2 layers with higher weights.
+    DECISION_THRESHOLD = 2.5
 
-    if buy_signals >= CONFLUENCE_THRESHOLD:
+    if score >= DECISION_THRESHOLD:
         return 'EXECUTE_LONG'
-    elif sell_signals >= CONFLUENCE_THRESHOLD:
+    elif score <= -DECISION_THRESHOLD:
         return 'EXECUTE_SHORT'
     else:
         return 'HOLD'
