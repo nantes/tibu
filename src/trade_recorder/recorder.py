@@ -4,17 +4,18 @@ from datetime import datetime, timezone
 
 DEFAULT_LOG_FILE_PATH = 'data/trade_log.csv'
 HEADER = [
-    'timestamp', 'decision', 'outcome', 'entry_price', 'signal_narrative',
+    'timestamp', 'decision', 'outcome', 'entry_price', 'quantity', 'signal_narrative',
     'signal_technical', 'signal_sentiment', 'signal_derivatives', 'signal_microstructure'
 ]
 
-def record_trade(decision: str, outcome: str, entry_price: float, signals: list, filepath: str = DEFAULT_LOG_FILE_PATH):
+def record_trade(decision: str, outcome: str, entry_price: float, quantity: float, signals: list, filepath: str = DEFAULT_LOG_FILE_PATH):
     """
     Records a trade decision and its outcome to a CSV file.
 
     :param decision: The final trade decision (e.g., 'EXECUTE_LONG').
     :param outcome: The outcome of the trade ('PENDING', 'WIN', 'LOSS').
     :param entry_price: The price at which the trade was entered.
+    :param quantity: The quantity of the asset traded.
     :param signals: The list of signals from all layers.
     :param filepath: The path to the log file. Defaults to the production path.
     """
@@ -32,7 +33,7 @@ def record_trade(decision: str, outcome: str, entry_price: float, signals: list,
 
             # Use timezone-aware UTC datetime
             timestamp = datetime.now(timezone.utc).isoformat()
-            row = [timestamp, decision, outcome, entry_price] + signals
+            row = [timestamp, decision, outcome, entry_price, quantity] + signals
             writer.writerow(row)
 
     except IOError as e:

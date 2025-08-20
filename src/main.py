@@ -105,12 +105,13 @@ def main():
     if final_decision in ['EXECUTE_LONG', 'EXECUTE_SHORT']:
         entry_price = price_df['Close'].iloc[-1] if not price_df.empty else 0
         side = 'BUY' if final_decision == 'EXECUTE_LONG' else 'SELL'
+        quantity = 0.001 # Define a fixed quantity for now
 
         # Execute a real order
-        place_order(symbol='BTCUSDT', side=side, order_type='MARKET', quantity=0.001)
+        place_order(symbol='BTCUSDT', side=side, order_type='MARKET', quantity=quantity)
 
-        # Log the executed trade as PENDING with entry price
-        record_trade(final_decision, 'PENDING', entry_price, signals)
+        # Log the executed trade as PENDING with entry price and quantity
+        record_trade(final_decision, 'PENDING', entry_price, quantity, signals)
 
     run_performance_report()
 

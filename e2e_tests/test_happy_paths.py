@@ -36,7 +36,9 @@ class TestE2EHappyPaths(unittest.TestCase):
         # Verify that the broker call was made correctly
         mock_place_order.assert_called_once_with(symbol='BTCUSDT', side='BUY', order_type='MARKET', quantity=0.001)
         # Verify that the trade was logged as PENDING
-        mock_record_trade.assert_called_once_with('EXECUTE_LONG', 'PENDING', ANY, ANY)
+        mock_record_trade.assert_called_once_with(
+            'EXECUTE_LONG', 'PENDING', ANY, 0.001, ANY
+        )
 
     @patch('src.main.run_performance_report')
     @patch('src.main.record_trade')
@@ -64,7 +66,9 @@ class TestE2EHappyPaths(unittest.TestCase):
         # Verify that the broker call was made correctly
         mock_place_order.assert_called_once_with(symbol='BTCUSDT', side='SELL', order_type='MARKET', quantity=0.001)
         # Verify that the trade was logged as PENDING
-        mock_record_trade.assert_called_once_with('EXECUTE_SHORT', 'PENDING', ANY, ANY)
+        mock_record_trade.assert_called_once_with(
+            'EXECUTE_SHORT', 'PENDING', ANY, 0.001, ANY
+        )
 
 if __name__ == '__main__':
     unittest.main()
