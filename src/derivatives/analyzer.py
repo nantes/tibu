@@ -1,29 +1,29 @@
 import pandas as pd
 
-def get_derivatives_signal(metrics: dict) -> str:
+def get_derivatives_signal(metrics: dict) -> int:
     """
     Generates a trading signal based on derivatives metrics.
     Aims to detect crowded trades vulnerable to a squeeze.
 
     :param metrics: A dictionary with calculated metrics like 'avg_funding_rate' and 'oi_percent_change'.
-    :return: 'BUY', 'SELL', or 'NEUTRAL' signal string.
+    :return: 1 for BUY, -1 for SELL, 0 for NEUTRAL.
     """
     avg_fr = metrics.get('avg_funding_rate')
     oi_change = metrics.get('oi_percent_change')
 
     if avg_fr is None or oi_change is None:
-        return 'NEUTRAL'
+        return 0
 
     # High positive funding + high OI change suggests crowded longs (potential short squeeze target)
     if avg_fr > 0.001 and oi_change > 10:
-        return 'SELL'
+        return -1 # SELL
 
     # High negative funding + high OI change suggests crowded shorts (potential long squeeze target)
     elif avg_fr < -0.001 and oi_change > 10:
-        return 'BUY'
+        return 1 # BUY
 
     else:
-        return 'NEUTRAL'
+        return 0 # NEUTRAL
 
 def analyze_derivatives_data(data: dict) -> dict:
     """

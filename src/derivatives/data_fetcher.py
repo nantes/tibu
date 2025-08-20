@@ -1,18 +1,29 @@
 import pandas as pd
 from binance.client import Client
 
-def get_derivatives_data(symbol: str, limit: int = 100) -> dict:
+def get_derivatives_data(symbol: str, limit: int = 100, client=None) -> dict:
     """
     Fetches open interest and funding rate data for a given symbol from Binance Futures.
 
     :param symbol: The futures symbol (e.g., 'BTCUSDT').
     :param limit: The number of data points to retrieve for funding rates.
+    :param client: An optional API client instance for testing.
     :return: A dictionary containing two pandas DataFrames: 'open_interest' and 'funding_rate'.
              Returns an empty dict on error.
     """
+    if not client:
+        # This function now requires a client to be injected for proper operation.
+        # In production, the real client will be passed from main.
+        # In testing, a mock client will be passed.
+        # This fallback is for safety but shouldn't be relied upon.
+        try:
+            client = Client("", "")
+        except Exception as e:
+            print(f"An error occurred while creating Binance client: {e}")
+            return {}
+
     results = {}
     try:
-        client = Client("", "")
         # --- Fetch Open Interest History ---
         # Note: Binance API for open interest history requires a 'period'
         # (e.g., '5m', '1h'). We'll use 1h for this example.

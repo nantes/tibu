@@ -18,24 +18,24 @@ CRYPTO_LEXICON = {
 _analyzer = SentimentIntensityAnalyzer()
 _analyzer.lexicon.update(CRYPTO_LEXICON)
 
-def get_sentiment_signal(average_score: float) -> str:
+def get_sentiment_signal(average_score: float) -> int:
     """
     Generates a trading signal based on the average sentiment score.
     This implements a contrarian strategy as per the TIBURON-01 protocol.
 
     :param average_score: The average sentiment score from news headlines.
-    :return: 'BUY', 'SELL', or 'NEUTRAL' signal string.
+    :return: 1 for BUY, -1 for SELL, 0 for NEUTRAL.
     """
     # Contrarian approach:
     # Extreme Fear (very negative score) -> BUY signal
     if average_score <= -0.5:
-        return 'BUY'
+        return 1 # BUY
     # Extreme Greed (very positive score) -> SELL signal
     elif average_score >= 0.5:
-        return 'SELL'
+        return -1 # SELL
     # Otherwise, the market is not at an emotional extreme
     else:
-        return 'NEUTRAL'
+        return 0 # NEUTRAL
 
 def analyze_sentiment(text: str) -> float:
     """

@@ -54,23 +54,21 @@ class TestMicrostructureAnalyzer(unittest.TestCase):
             'sell_walls': [(10020.0, 18.0)]
         }
         current_price = 10000.0
-        # Proximity threshold is 2% of 10000 = 200
 
-        # Test BUY signal: price is 10000, buy wall at 9980. Difference is 20, which is <= 200.
-        self.assertEqual(get_microstructure_signal(walls, current_price), 'BUY')
+        # Test BUY signal
+        self.assertEqual(get_microstructure_signal(walls, current_price), 1)
 
-        # Test SELL signal: price is 10000, sell wall at 10020. Difference is 20, which is <= 200.
-        # Let's adjust price to be closer to the sell wall
+        # Test SELL signal
         current_price_sell = 10015.0
-        self.assertEqual(get_microstructure_signal(walls, current_price_sell), 'SELL')
+        self.assertEqual(get_microstructure_signal(walls, current_price_sell), -1)
 
-        # Test NEUTRAL signal: price is far from walls
+        # Test NEUTRAL signal
         current_price_neutral = 9500.0
-        self.assertEqual(get_microstructure_signal(walls, current_price_neutral), 'NEUTRAL')
+        self.assertEqual(get_microstructure_signal(walls, current_price_neutral), 0)
 
-        # Test NEUTRAL when wall is on wrong side (e.g., buy wall above price)
+        # Test NEUTRAL when wall is on wrong side
         walls_wrong_side = {'buy_walls': [(10100.0, 15.0)]}
-        self.assertEqual(get_microstructure_signal(walls_wrong_side, 10000.0), 'NEUTRAL')
+        self.assertEqual(get_microstructure_signal(walls_wrong_side, 10000.0), 0)
 
 
 if __name__ == '__main__':

@@ -8,19 +8,19 @@ class TestDerivativesAnalyzer(unittest.TestCase):
         """Test the derivatives signal generation."""
         # Test SELL signal (crowded longs)
         sell_metrics = {'avg_funding_rate': 0.0015, 'oi_percent_change': 15}
-        self.assertEqual(get_derivatives_signal(sell_metrics), 'SELL')
+        self.assertEqual(get_derivatives_signal(sell_metrics), -1)
 
         # Test BUY signal (crowded shorts)
         buy_metrics = {'avg_funding_rate': -0.0015, 'oi_percent_change': 15}
-        self.assertEqual(get_derivatives_signal(buy_metrics), 'BUY')
+        self.assertEqual(get_derivatives_signal(buy_metrics), 1)
 
         # Test NEUTRAL signal (low funding)
         neutral_fr_metrics = {'avg_funding_rate': 0.0005, 'oi_percent_change': 15}
-        self.assertEqual(get_derivatives_signal(neutral_fr_metrics), 'NEUTRAL')
+        self.assertEqual(get_derivatives_signal(neutral_fr_metrics), 0)
 
         # Test NEUTRAL signal (low OI change)
         neutral_oi_metrics = {'avg_funding_rate': 0.0015, 'oi_percent_change': 5}
-        self.assertEqual(get_derivatives_signal(neutral_oi_metrics), 'NEUTRAL')
+        self.assertEqual(get_derivatives_signal(neutral_oi_metrics), 0)
 
     def setUp(self):
         """Set up sample data for testing."""

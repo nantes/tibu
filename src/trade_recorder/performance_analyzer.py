@@ -21,12 +21,17 @@ def analyze_performance(filepath: str = DEFAULT_LOG_FILE_PATH) -> dict:
     win_rate = (wins / total_trades) * 100 if total_trades > 0 else 0
 
     win_rate_by_layer = {}
-    # The signal columns start from the 4th column (index 3)
-    signal_columns = HEADER[3:]
+    # The signal columns are now standardized
+    signal_columns = ['narrative', 'technical', 'sentiment', 'derivatives', 'microstructure']
 
     for col_name in signal_columns:
-        # Filter for trades where this layer gave a non-NEUTRAL signal
-        active_trades = df[df[col_name] != 'NEUTRAL']
+        if col_name not in df.columns:
+            continue
+
+        # Ensure the column is numeric and filter for non-NEUTRAL (0) signals
+        df[col_name] = pd.to_numeric(df[col_name], errors='coerce').fillna(0)
+        active_trades = df[df[col_name] != 0]
+
         if not active_trades.empty:
             layer_wins = len(active_trades[active_trades['outcome'] == 'WIN'])
             layer_total = len(active_trades)

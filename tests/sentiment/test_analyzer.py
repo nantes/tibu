@@ -6,17 +6,17 @@ class TestSentimentAnalyzer(unittest.TestCase):
     def test_get_sentiment_signal(self):
         """Test the contrarian sentiment signal generation."""
         # Extreme Fear -> BUY
-        self.assertEqual(get_sentiment_signal(-0.6), 'BUY')
-        self.assertEqual(get_sentiment_signal(-0.5), 'BUY')
+        self.assertEqual(get_sentiment_signal(-0.6), 1)
+        self.assertEqual(get_sentiment_signal(-0.5), 1)
 
         # Extreme Greed -> SELL
-        self.assertEqual(get_sentiment_signal(0.5), 'SELL')
-        self.assertEqual(get_sentiment_signal(0.7), 'SELL')
+        self.assertEqual(get_sentiment_signal(0.5), -1)
+        self.assertEqual(get_sentiment_signal(0.7), -1)
 
         # Neutral zone
-        self.assertEqual(get_sentiment_signal(0.2), 'NEUTRAL')
-        self.assertEqual(get_sentiment_signal(-0.4), 'NEUTRAL')
-        self.assertEqual(get_sentiment_signal(0.0), 'NEUTRAL')
+        self.assertEqual(get_sentiment_signal(0.2), 0)
+        self.assertEqual(get_sentiment_signal(-0.4), 0)
+        self.assertEqual(get_sentiment_signal(0.0), 0)
 
     def test_positive_sentiment(self):
         """Test that a clearly positive text returns a positive score."""

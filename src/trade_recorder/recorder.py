@@ -4,8 +4,8 @@ from datetime import datetime, timezone
 
 DEFAULT_LOG_FILE_PATH = 'data/trade_log.csv'
 HEADER = [
-    'timestamp', 'decision', 'outcome', 'entry_price', 'quantity', 'signal_narrative',
-    'signal_technical', 'signal_sentiment', 'signal_derivatives', 'signal_microstructure'
+    'timestamp', 'decision', 'outcome', 'entry_price', 'quantity', 'narrative',
+    'technical', 'sentiment', 'derivatives', 'microstructure'
 ]
 
 def record_trade(decision: str, outcome: str, entry_price: float, quantity: float, signals: list, filepath: str = DEFAULT_LOG_FILE_PATH):

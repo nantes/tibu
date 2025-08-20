@@ -1,63 +1,77 @@
 import unittest
 import pandas as pd
 import numpy as np
-from src.analysis import calculate_sma, get_technical_signal
+from unittest.mock import patch
+from src.analysis import AnalysisEngine
 
-class TestAnalysis(unittest.TestCase):
+class TestAnalysisEngine(unittest.TestCase):
 
-    def test_get_technical_signal(self):
-        """Test the technical signal generation."""
-        # Test BUY signal
-        buy_df = pd.DataFrame({'Close': [100, 110], 'SMA_20': [100, 105]})
-        self.assertEqual(get_technical_signal(buy_df), 'BUY')
-
-        # Test SELL signal
-        sell_df = pd.DataFrame({'Close': [100, 100], 'SMA_20': [100, 105]})
-        self.assertEqual(get_technical_signal(sell_df), 'SELL')
-
-        # Test NEUTRAL signal (equal)
-        neutral_df = pd.DataFrame({'Close': [100, 105], 'SMA_20': [100, 105]})
-        self.assertEqual(get_technical_signal(neutral_df), 'NEUTRAL')
-
-        # Test NEUTRAL signal (NaN)
-        nan_df = pd.DataFrame({'Close': [100, 110], 'SMA_20': [np.nan, np.nan]})
-        self.assertEqual(get_technical_signal(nan_df), 'NEUTRAL')
-
-    def setUp(self):
-        """Set up a sample DataFrame for testing."""
-        self.data = {
-            'Close': [10, 12, 14, 16, 18, 20]
+    @patch('src.analysis.load_weights')
+    def test_analyze_long_signal(self, mock_load_weights):
+        """Test the analyze method for a clear LONG signal."""
+        mock_load_weights.return_value = {
+            "confluence_threshold": 0.7,
+            "weights": {
+                "technical": 1.5, "sentiment": 1.2, "narrative": 1.0,
+                "derivatives": 1.3, "microstructure": 0.8
+            }
         }
-        self.df = pd.DataFrame(self.data)
 
-    def test_calculate_sma(self):
-        """Test the SMA calculation is correct."""
-        window = 3
-        df_with_sma = calculate_sma(self.df.copy(), window)
+        engine = AnalysisEngine()
 
-        # Expected SMA values
-        expected_sma = pd.Series([np.nan, np.nan, 12.0, 14.0, 16.0, 18.0], name=f'SMA_{window}')
+        # Signals are strong and agree, score will be high
+        market_data = {'technical': 1, 'sentiment': 1, 'narrative': 1, 'derivatives': 1, 'microstructure': 0}
+        # Score = (1*1.5 + 1*1.2 + 1*1.0 + 1*1.3 + 0*0.8) = 5.0
+        # Total Weight = 5.8
+        # Normalized = 5.0 / 5.8 = 0.86 > 0.7 -> LONG
+        self.assertEqual(engine.analyze(market_data), 'LONG')
 
-        # Check if the SMA column exists
-        self.assertIn(f'SMA_{window}', df_with_sma.columns)
+    @patch('src.analysis.load_weights')
+    def test_analyze_short_signal(self, mock_load_weights):
+        """Test the analyze method for a clear SHORT signal."""
+        mock_load_weights.return_value = {
+            "confluence_threshold": 0.7,
+            "weights": {
+                "technical": 1.5, "sentiment": 1.2, "narrative": 1.0,
+                "derivatives": 1.3, "microstructure": 0.8
+            }
+        }
 
-        # Check if the calculated SMA values are correct
-        pd.testing.assert_series_equal(df_with_sma[f'SMA_{window}'], expected_sma, check_names=False)
+        engine = AnalysisEngine()
 
-    def test_calculate_sma_empty_df(self):
-        """Test SMA calculation on an empty DataFrame."""
-        empty_df = pd.DataFrame({'Close': []})
-        df_with_sma = calculate_sma(empty_df, 5)
-        self.assertTrue(f'SMA_5' in df_with_sma.columns)
-        self.assertTrue(df_with_sma[f'SMA_5'].empty)
+        # Signals are strong and agree, score will be very negative
+        market_data = {'technical': -1, 'sentiment': -1, 'narrative': 0, 'derivatives': -1, 'microstructure': -1}
+        # Score = (-1*1.5 - 1*1.2 - 1*1.3 - 1*0.8) = -4.8
+        # Normalized = -4.8 / 5.8 = -0.82 < -0.7 -> SHORT
+        self.assertEqual(engine.analyze(market_data), 'SHORT')
 
-    def test_calculate_sma_window_larger_than_data(self):
-        """Test SMA when window is larger than the number of data points."""
-        window = 10
-        df_with_sma = calculate_sma(self.df.copy(), window)
-        # All SMA values should be NaN
-        self.assertTrue(df_with_sma[f'SMA_{window}'].isna().all())
+    @patch('src.analysis.load_weights')
+    def test_analyze_neutral_signal(self, mock_load_weights):
+        """Test the analyze method for a NEUTRAL signal (below threshold)."""
+        mock_load_weights.return_value = {
+            "confluence_threshold": 0.7,
+            "weights": {
+                "technical": 1.5, "sentiment": 1.2, "narrative": 1.0,
+                "derivatives": 1.3, "microstructure": 0.8
+            }
+        }
 
+        engine = AnalysisEngine()
+
+        # Mixed signals, score will be low
+        market_data = {'technical': 1, 'sentiment': -1, 'narrative': 0, 'derivatives': 0, 'microstructure': 1}
+        # Score = (1*1.5 - 1*1.2 + 1*0.8) = 1.1
+        # Normalized = 1.1 / 5.8 = 0.18 < 0.7 -> NEUTRAL
+        self.assertEqual(engine.analyze(market_data), 'NEUTRAL')
+
+    def test_get_technical_signal_internal_method(self):
+        """Test the internal technical signal logic."""
+        # This test now checks the internal method of the class
+        engine = AnalysisEngine()
+        buy_df = pd.DataFrame({'Close': np.linspace(100, 110, 20)})
+        sell_df = pd.DataFrame({'Close': np.linspace(110, 100, 20)})
+        self.assertEqual(engine.get_technical_signal(buy_df), 1)
+        self.assertEqual(engine.get_technical_signal(sell_df), -1)
 
 if __name__ == '__main__':
     unittest.main()

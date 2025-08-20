@@ -34,12 +34,13 @@ def detect_walls(order_book: dict, threshold_multiplier: float = 10.0) -> dict:
 
     return walls
 
-def get_microstructure_signal(walls: dict, current_price: float, proximity_percent: float = 2.0) -> str:
+def get_microstructure_signal(walls: dict, current_price: float, proximity_percent: float = 2.0) -> int:
     """
     Generates a signal based on the proximity of the *closest* detected wall.
+    :return: 1 for BUY, -1 for SELL, 0 for NEUTRAL.
     """
     if not walls or current_price == 0:
-        return 'NEUTRAL'
+        return 0 # NEUTRAL
 
     proximity_threshold = (proximity_percent / 100.0) * current_price
 
@@ -63,8 +64,8 @@ def get_microstructure_signal(walls: dict, current_price: float, proximity_perce
     # Decide based on which wall is closer, if any are within the proximity threshold.
     # In case of a tie, prefer the buy wall signal.
     if closest_buy_wall_dist <= proximity_threshold and closest_buy_wall_dist <= closest_sell_wall_dist:
-        return 'BUY'
+        return 1 # BUY
     elif closest_sell_wall_dist <= proximity_threshold and closest_sell_wall_dist < closest_buy_wall_dist:
-        return 'SELL'
+        return -1 # SELL
 
-    return 'NEUTRAL'
+    return 0 # NEUTRAL

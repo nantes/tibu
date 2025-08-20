@@ -1,19 +1,21 @@
 import pandas as pd
 from pycoingecko import CoinGeckoAPI
 
-def get_ohlc_data(coin_id, vs_currency, days):
+def get_ohlc_data(coin_id: str, vs_currency: str, days: int, client=None):
     """
     Fetches historical OHLC data from CoinGecko and returns it as a pandas DataFrame.
 
     :param coin_id: The coin ID to fetch data for (e.g., 'bitcoin').
     :param vs_currency: The currency to compare against (e.g., 'usd').
     :param days: The number of days to fetch data for.
+    :param client: An optional API client instance for testing.
     :return: A pandas DataFrame with the OHLC data.
     """
-    cg = CoinGeckoAPI()
+    if client is None:
+        client = CoinGeckoAPI()
 
     # Fetch the ohlc data
-    ohlc_data = cg.get_coin_ohlc_by_id(id=coin_id, vs_currency=vs_currency, days=days)
+    ohlc_data = client.get_coin_ohlc_by_id(id=coin_id, vs_currency=vs_currency, days=days)
 
     if not ohlc_data:
         raise ValueError("No data returned from CoinGecko API.")

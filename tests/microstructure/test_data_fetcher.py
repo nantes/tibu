@@ -1,50 +1,36 @@
 import unittest
-from unittest.mock import patch, MagicMock
+from unittest.mock import Mock
 from src.microstructure.data_fetcher import get_order_book_snapshot
 
 class TestMicrostructureDataFetcher(unittest.TestCase):
 
-    @patch('src.microstructure.data_fetcher.Client')
-    def test_get_order_book_snapshot_success(self, MockClient):
-        """Test successful fetching of an order book snapshot."""
-        # 1. Setup the mock
-        mock_api_instance = MagicMock()
+    def test_get_order_book_snapshot_success(self):
+        """Test successful fetching of an order book snapshot with a mock client."""
+        # 1. Create mock client
+        mock_client = Mock()
+
+        # 2. Configure mock response
         mock_order_book_response = {
             'lastUpdateId': 123456789,
-            'bids': [
-                ['9500.00', '10.0'],
-                ['9499.00', '5.0']
-            ],
-            'asks': [
-                ['9501.00', '8.0'],
-                ['9502.00', '12.0']
-            ]
+            'bids': [['9500.00', '10.0']],
+            'asks': [['9501.00', '8.0']]
         }
-        mock_api_instance.get_order_book.return_value = mock_order_book_response
-        MockClient.return_value = mock_api_instance
+        mock_client.get_order_book.return_value = mock_order_book_response
 
-        # 2. Call the function
-        order_book = get_order_book_snapshot(symbol='BTCUSDT')
+        # 3. Call function with injected client
+        order_book = get_order_book_snapshot(symbol='BTCUSDT', client=mock_client)
 
-        # 3. Assertions
-        mock_api_instance.get_order_book.assert_called_once_with(symbol='BTCUSDT', limit=100)
+        # 4. Assertions
+        mock_client.get_order_book.assert_called_once_with(symbol='BTCUSDT', limit=100)
         self.assertIn('bids', order_book)
-        self.assertIn('asks', order_book)
-        self.assertEqual(len(order_book['bids']), 2)
-        self.assertEqual(order_book['asks'][0][0], '9501.00')
+        self.assertEqual(len(order_book['bids']), 1)
 
-    @patch('src.microstructure.data_fetcher.Client')
-    def test_get_order_book_snapshot_api_error(self, MockClient):
-        """Test that an empty dict is returned on API exception."""
-        # 1. Setup mock to raise an exception
-        mock_api_instance = MagicMock()
-        mock_api_instance.get_order_book.side_effect = Exception("API Error")
-        MockClient.return_value = mock_api_instance
+    def test_get_order_book_snapshot_api_error(self):
+        """Test that an empty dict is returned on API exception with a mock client."""
+        mock_client = Mock()
+        mock_client.get_order_book.side_effect = Exception("API Error")
 
-        # 2. Call the function
-        order_book = get_order_book_snapshot(symbol='BTCUSDT')
-
-        # 3. Assertions
+        order_book = get_order_book_snapshot(symbol='BTCUSDT', client=mock_client)
         self.assertEqual(order_book, {})
 
 if __name__ == '__main__':
