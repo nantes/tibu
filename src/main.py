@@ -1,3 +1,4 @@
+from dotenv import load_dotenv
 from src.data_ingestion import get_ohlc_data
 from src.analysis import calculate_sma, get_technical_signal
 from src.sentiment.news_fetcher import get_crypto_news
@@ -7,18 +8,16 @@ from src.derivatives.analyzer import analyze_derivatives_data, get_derivatives_s
 from src.narrative.analyzer import analyze_narratives, get_narrative_signal
 from src.microstructure.data_fetcher import get_order_book_snapshot
 from src.microstructure.analyzer import detect_walls, get_microstructure_signal
-from src.execution.engine import make_decision, simulate_trade_outcome
+from src.execution.engine import make_decision
 from src.trade_recorder.recorder import record_trade
 from src.trade_recorder.performance_analyzer import analyze_performance
+from src.broker.mexc_client import place_order
 import pandas as pd
 
-# Each run_* function is responsible for one layer of analysis.
-# It prints its findings and returns a single signal ('BUY', 'SELL', 'NEUTRAL').
-
+# (All run_*_analysis functions remain the same)
 def run_technical_analysis(price_df: pd.DataFrame):
     print("\n--- LAYER 2: TECHNICAL ANALYSIS (Price/Volume) ---")
     try:
-        # ... (logic is unchanged)
         if price_df.empty: return 'NEUTRAL'
         price_df = calculate_sma(price_df.copy(), 20)
         signal = get_technical_signal(price_df)
@@ -31,7 +30,6 @@ def run_technical_analysis(price_df: pd.DataFrame):
 def run_sentiment_analysis():
     print("\n--- LAYER 5: SENTIMENT ANALYSIS (News) ---")
     news_data = get_crypto_news(query='bitcoin OR cryptocurrency', page_size=100)
-    # ... (logic is unchanged)
     if not news_data or not news_data.get('articles'): return 'NEUTRAL'
     headlines = news_data['articles']
     average_sentiment = sum(analyze_sentiment(h) for h in headlines) / len(headlines) if headlines else 0
@@ -42,7 +40,6 @@ def run_sentiment_analysis():
 def run_derivatives_analysis():
     print("\n--- LAYER 4: DERIVATIVES ANALYSIS (Leverage) ---")
     data = get_derivatives_data(symbol='BTCUSDT', limit=100)
-    # ... (logic is unchanged)
     if not data: return 'NEUTRAL'
     metrics = analyze_derivatives_data(data)
     signal = get_derivatives_signal(metrics)
@@ -53,7 +50,6 @@ def run_narrative_analysis():
     print("\n--- LAYER 1: NARRATIVE ANALYSIS (Market Focus) ---")
     narratives = ['AI', 'RWA', 'DePIN', 'Layer 2', 'GameFi']
     ranked_narratives = analyze_narratives(narratives)
-    # ... (logic is unchanged)
     if not ranked_narratives: return 'NEUTRAL'
     signal = get_narrative_signal(ranked_narratives)
     print(f"Narrative Ranking: {ranked_narratives} -> Signal: {signal}")
@@ -61,15 +57,9 @@ def run_narrative_analysis():
 
 def run_microstructure_analysis(price_df: pd.DataFrame):
     print("\n--- LAYER 3: MICROSTRUCTURE ANALYSIS (Order Book) ---")
-    if price_df.empty:
-        print("Signal: NEUTRAL (no price data)")
-        return 'NEUTRAL'
-
+    if price_df.empty: return 'NEUTRAL'
     order_book = get_order_book_snapshot(symbol='BTCUSDT')
-    if not order_book:
-        print("Signal: NEUTRAL (no order book data)")
-        return 'NEUTRAL'
-
+    if not order_book: return 'NEUTRAL'
     current_price = price_df['Close'].iloc[-1]
     walls = detect_walls(order_book)
     signal = get_microstructure_signal(walls, current_price)
@@ -78,7 +68,6 @@ def run_microstructure_analysis(price_df: pd.DataFrame):
 
 def run_performance_report():
     print("\n" + "="*20 + " PERFORMANCE REPORT " + "="*20)
-    # ... (logic is unchanged)
     report = analyze_performance()
     print(f"Total Trades Logged: {report.get('total_trades', 0)}")
     print(f"Overall Win Rate: {report.get('win_rate', 0)}%")
@@ -88,6 +77,7 @@ def run_performance_report():
     print("="*58)
 
 def main():
+    load_dotenv()
     print("--- TIBURON-01: ANALYSIS ENGINE START ---")
 
     price_df = get_ohlc_data('bitcoin', 'usd', 90)
@@ -97,7 +87,7 @@ def main():
         run_technical_analysis(price_df),
         run_sentiment_analysis(),
         run_derivatives_analysis(),
-        run_microstructure_analysis(price_df) # Replaced placeholder
+        run_microstructure_analysis(price_df)
     ]
 
     final_decision = make_decision(signals)
@@ -106,11 +96,16 @@ def main():
     print(f"Signal Vector: {signals}")
     print(f"DECISION: {final_decision}")
 
-    if final_decision in ['EXECUTE_LONG', 'EXECUTE_SHORT']:
-        outcome = simulate_trade_outcome(final_decision, price_df)
-        print(f"SIMULATED OUTCOME: {outcome}")
-        record_trade(final_decision, outcome, signals)
-        print("Trade has been logged.")
+    if final_decision == 'EXECUTE_LONG':
+        # Execute a real BUY order
+        place_order(symbol='BTCUSDT', side='BUY', order_type='MARKET', quantity=0.001)
+        # Log the executed trade as PENDING
+        record_trade(final_decision, 'PENDING', signals)
+    elif final_decision == 'EXECUTE_SHORT':
+        # Execute a real SELL order (assuming futures or margin)
+        place_order(symbol='BTCUSDT', side='SELL', order_type='MARKET', quantity=0.001)
+        # Log the executed trade as PENDING
+        record_trade(final_decision, 'PENDING', signals)
 
     run_performance_report()
 

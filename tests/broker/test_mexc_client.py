@@ -1,0 +1,64 @@
+import unittest
+from unittest.mock import patch, MagicMock
+import time
+import hmac
+import hashlib
+from src.broker import mexc_client
+
+class TestMexcClient(unittest.TestCase):
+
+    @patch.dict('os.environ', {'MEXC_API_KEY': 'test_key', 'MEXC_API_SECRET': 'test_secret'})
+    @patch('requests.post')
+    def test_place_order_constructs_correct_request(self, mock_post):
+        """
+        Test that place_order builds and signs the request correctly.
+        """
+        # 1. Setup the mock response from the server
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {'symbol': 'BTCUSDT', 'orderId': '12345'}
+        mock_post.return_value = mock_response
+
+        # 2. Call the function
+        symbol = 'BTCUSDT'
+        side = 'BUY'
+        order_type = 'MARKET'
+        quantity = 0.001
+
+        mexc_client.place_order(symbol, side, order_type, quantity)
+
+        # 3. Assertions
+        self.assertTrue(mock_post.called)
+
+        # Get the arguments passed to requests.post
+        args, kwargs = mock_post.call_args
+
+        # Check URL
+        self.assertEqual(args[0], 'https://api.mexc.com/api/v3/order')
+
+        # Check Headers
+        self.assertEqual(kwargs['headers']['X-MEXC-APIKEY'], 'test_key')
+
+        # Check and verify the signature
+        sent_params = kwargs['params']
+        self.assertEqual(sent_params['symbol'], symbol)
+        self.assertEqual(sent_params['side'], side)
+        self.assertEqual(sent_params['type'], order_type)
+        self.assertEqual(sent_params['quantity'], quantity)
+
+        # Re-create the signature to verify it was done correctly
+        signature = sent_params.pop('signature')
+        query_string = '&'.join([f"{key}={value}" for key, value in sent_params.items()])
+        expected_signature = hmac.new('test_secret'.encode('utf-8'), query_string.encode('utf-8'), hashlib.sha256).hexdigest()
+
+        self.assertEqual(signature, expected_signature)
+
+    @patch.dict('os.environ', {'MEXC_API_KEY': '', 'MEXC_API_SECRET': ''})
+    def test_place_order_no_credentials(self):
+        """Test that the function returns an error if credentials are not set."""
+        result = mexc_client.place_order('BTCUSDT', 'BUY', 'MARKET', 0.001)
+        self.assertIn('error', result)
+        self.assertEqual(result['error'], 'API credentials not set.')
+
+if __name__ == '__main__':
+    unittest.main()

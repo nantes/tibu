@@ -4,3 +4,4 @@ python-binance
 pycoingecko
 vaderSentiment
 newsapi-python
+python-dotenv

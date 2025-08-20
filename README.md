@@ -44,6 +44,14 @@ The system also includes a **Learning Loop**, which logs all trade decisions and
     ```bash
     export NEWS_API_KEY='your_news_api_key_here'
     ```
+
+    To enable real order execution, you must also configure your MEXC API keys:
+    ```bash
+    export MEXC_API_KEY='your_mexc_api_key_here'
+    export MEXC_API_SECRET='your_mexc_api_secret_here'
+    ```
+    **Warning: If these keys are set, the application will attempt to place real orders on the MEXC exchange.**
+
     *Note: The Binance API calls for derivatives and microstructure data are currently subject to geo-restrictions and may not work in all locations.*
 
 ## Usage

@@ -1,0 +1,65 @@
+import os
+import time
+import hmac
+import hashlib
+import requests
+
+# It's better for the main entrypoint to call load_dotenv()
+# from dotenv import load_dotenv
+# load_dotenv()
+
+BASE_URL = 'https://api.mexc.com'
+
+def place_order(symbol: str, side: str, order_type: str, quantity: float) -> dict:
+    """
+    Places an order on the MEXC exchange.
+
+    :param symbol: The trading symbol (e.g., 'BTCUSDT').
+    :param side: 'BUY' or 'SELL'.
+    :param order_type: 'MARKET' or 'LIMIT'.
+    :param quantity: The quantity to trade.
+    :return: A dictionary containing the API response.
+    """
+    # Read API keys from environment inside the function
+    api_key = os.getenv('MEXC_API_KEY')
+    api_secret = os.getenv('MEXC_API_SECRET')
+
+    if not api_key or not api_secret:
+        print("Error: MEXC API Key and/or Secret not configured.")
+        return {"error": "API credentials not set."}
+
+    endpoint = "/api/v3/order"
+    url = BASE_URL + endpoint
+
+    timestamp = int(time.time() * 1000)
+
+    params = {
+        'symbol': symbol,
+        'side': side,
+        'type': order_type,
+        'quantity': quantity,
+        'timestamp': timestamp
+    }
+
+    query_string = '&'.join([f"{key}={value}" for key, value in params.items()])
+
+    signature = hmac.new(api_secret.encode('utf-8'), query_string.encode('utf-8'), hashlib.sha256).hexdigest()
+    params['signature'] = signature
+
+    headers = {
+        'X-MEXC-APIKEY': api_key,
+        'Content-Type': 'application/json'
+    }
+
+    try:
+        print(f"Placing {side} {order_type} order for {quantity} {symbol}...")
+        response = requests.post(url, headers=headers, params=params)
+        response.raise_for_status()
+        response_data = response.json()
+        print("Order placed successfully:", response_data)
+        return response_data
+    except requests.exceptions.RequestException as e:
+        print(f"Error placing order: {e}")
+        if e.response:
+            print("Error response:", e.response.json())
+        return {"error": str(e)}
