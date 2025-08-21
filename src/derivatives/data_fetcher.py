@@ -1,44 +1,71 @@
 import requests
 
-KRAKEN_API_URL = "https://api.kraken.com/0/public/Ticker"
+# Define API URLs
+KRAKEN_TICKER_URL = "https://api.kraken.com/0/public/Ticker"
+BYBIT_OI_URL = "https://api.bybit.com/v5/market/open-interest"
 
-def get_derivatives_data(pair: str) -> dict:
+def get_derivatives_data(kraken_pair: str, bybit_symbol: str) -> dict:
     """
-    Fetches ticker data from Kraken to be used as a proxy for derivatives analysis.
-    Specifically, it extracts volume and price data.
+    Fetches key derivatives data:
+    1. Price information from Kraken (our source of truth for price).
+    2. Open Interest data from Bybit.
 
-    :param pair: The asset pair to fetch data for (e.g., 'XBTUSD').
-    :return: A dictionary containing the raw data needed for analysis.
-             Returns an empty dictionary if an error occurs.
+    :param kraken_pair: The asset pair for Kraken (e.g., 'XBTUSD').
+    :param bybit_symbol: The symbol for Bybit (e.g., 'BTCUSDT').
+    :return: A dictionary containing the merged data.
     """
-    params = {'pair': pair}
-
+    # --- 1. Fetch Price from Kraken ---
+    price_info = {}
     try:
-        response = requests.get(KRAKEN_API_URL, params=params)
+        kraken_params = {'pair': kraken_pair}
+        response = requests.get(KRAKEN_TICKER_URL, params=kraken_params)
         response.raise_for_status()
-        data = response.json()
+        kraken_data = response.json()
+        if kraken_data.get('error'):
+            raise ValueError(f"Kraken API error: {kraken_data['error']}")
 
-        if data.get('error'):
-            raise ValueError(f"Kraken API returned an error: {data['error']}")
-
-        result = data.get('result')
+        result = kraken_data.get('result')
         if not result:
-            raise ValueError("Kraken API response is missing 'result' field.")
+            raise ValueError("Kraken response missing 'result' field.")
 
-        # The key for the pair data in the result can be different from the input pair
-        # e.g., input 'XBTUSD', key might be 'XXBTZUSD'. We get the first key.
         actual_pair_key = next(iter(result))
         ticker_info = result[actual_pair_key]
+        # Get today's open and last trade price
+        price_info['open_price_today'] = float(ticker_info.get('o', 0))
+        price_info['last_trade_price'] = float(ticker_info.get('c', [0])[0])
 
-        return {
-            'price_data': ticker_info.get('p'),
-            'open_price': ticker_info.get('o'),
-            'volume_data': ticker_info.get('v')
+    except Exception as e:
+        print(f"Failed to fetch price data from Kraken: {e}")
+        # We can continue without price, the analyzer should handle it
+
+    # --- 2. Fetch Open Interest from Bybit ---
+    oi_info = {}
+    try:
+        bybit_params = {
+            'category': 'linear',
+            'symbol': bybit_symbol,
+            'intervalTime': '1h', # Hourly open interest
+            'limit': 2 # We need at least two points to see a change
         }
+        response = requests.get(BYBIT_OI_URL, params=bybit_params)
+        response.raise_for_status()
+        bybit_data = response.json()
+        if bybit_data.get('retCode') != 0:
+            raise ValueError(f"Bybit API error: {bybit_data.get('retMsg')}")
 
-    except requests.exceptions.RequestException as e:
-        print(f"An error occurred while fetching derivatives proxy data from Kraken: {e}")
-        return {}
-    except (ValueError, KeyError, StopIteration) as e:
-        print(f"An error occurred while parsing derivatives proxy data from Kraken: {e}")
-        return {}
+        oi_list = bybit_data.get('result', {}).get('list', [])
+        if len(oi_list) >= 2:
+            # Bybit returns data from newest to oldest
+            latest_oi = float(oi_list[0].get('openInterest', 0))
+            previous_oi = float(oi_list[1].get('openInterest', 0))
+            oi_info['latest_open_interest'] = latest_oi
+            oi_info['previous_open_interest'] = previous_oi
+        else:
+            raise ValueError("Not enough Open Interest data points from Bybit.")
+
+    except Exception as e:
+        print(f"Failed to fetch Open Interest data from Bybit: {e}")
+
+    # --- 3. Merge and Return ---
+    # The ** operator merges dictionaries.
+    return {**price_info, **oi_info}

@@ -19,6 +19,8 @@ from src.broker.position_manager import check_and_update_trades
 from src.learning.optimizer import adjust_weights
 from src.trade_recorder.recorder import record_trade
 from src.trade_recorder.performance_analyzer import analyze_performance
+from src.onchain.data_fetcher import get_exchange_netflow_data
+from src.onchain.analyzer import analyze_netflow_data, get_onchain_signal
 
 def run_analysis_cycle(config_manager: ConfigManager, news_client: NewsApiClient):
     """
@@ -33,9 +35,12 @@ def run_analysis_cycle(config_manager: ConfigManager, news_client: NewsApiClient
         print("CRITICAL ERROR: Could not fetch OHLC data. Skipping cycle.")
         return
 
-    derivatives_data = get_derivatives_data(pair=target_pair)
+    # TODO: Create a more robust mapping system for pairs/symbols
+    bybit_symbol = "BTCUSDT" if target_pair == "XBTUSD" else "ETHUSDT"
+    derivatives_data = get_derivatives_data(kraken_pair=target_pair, bybit_symbol=bybit_symbol)
     microstructure_data = get_ticker_data(pair=target_pair)
     news_headlines = get_crypto_news(query='cryptocurrency', client=news_client)
+    onchain_netflow_data = get_exchange_netflow_data()
 
     # --- Analysis & Signal Generation (The 5 Senses) ---
     engine = AnalysisEngine(weights=config_manager.get_weights())
@@ -63,6 +68,10 @@ def run_analysis_cycle(config_manager: ConfigManager, news_client: NewsApiClient
     narratives_to_check = ['AI', 'RWA', 'DePIN', 'Gaming', 'Memecoin']
     narrative_metrics = analyze_narratives(narratives_to_check, client=news_client)
     signals['narrative'] = get_narrative_signal(narrative_metrics)
+
+    # On-chain Analysis
+    onchain_metrics = analyze_netflow_data(onchain_netflow_data)
+    signals['onchain'] = get_onchain_signal(onchain_metrics)
 
     # --- Decision & Execution ---
     final_decision = engine.analyze(signals)

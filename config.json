@@ -9,6 +9,7 @@
         "technical": 1.5,
         "sentiment": 1.2,
         "derivatives": 1.3,
-        "microstructure": 0.8
+            "microstructure": 0.8,
+            "onchain": 1.0
     }
 }

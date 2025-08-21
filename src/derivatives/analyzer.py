@@ -1,41 +1,61 @@
-import pandas as pd
-
-def analyze_derivatives_data(ticker_data: dict) -> dict:
+def analyze_derivatives_data(data: dict) -> dict:
     """
-    Performs a basic analysis on Kraken ticker data to be used as a proxy
-    for derivatives market activity. Extracts 24-hour volume.
+    Analyzes price change and open interest change from the fetched data.
 
-    :param ticker_data: The ticker data dictionary from the Kraken API.
-    :return: A dictionary with calculated metrics.
+    :param data: The dictionary from the derivatives data fetcher.
+    :return: A dictionary with calculated metrics: 'price_increased',
+             'price_decreased', and 'oi_increased'.
     """
-    if not ticker_data or 'v' not in ticker_data:
-        return {}
+    metrics = {
+        'price_increased': None,
+        'price_decreased': None,
+        'oi_increased': None
+    }
 
-    try:
-        # 'v' is volume as [<today>, <last 24 hours>]
-        volume_24h = float(ticker_data['v'][1])
-        return {'volume_24h': volume_24h}
-    except (TypeError, IndexError, ValueError):
-        return {}
+    # Check for price change
+    last_price = data.get('last_trade_price')
+    open_price = data.get('open_price_today')
+    if last_price is not None and open_price is not None and open_price != 0:
+        metrics['price_increased'] = last_price > open_price
+        metrics['price_decreased'] = last_price < open_price
+
+    # Check for Open Interest change
+    latest_oi = data.get('latest_open_interest')
+    previous_oi = data.get('previous_open_interest')
+    if latest_oi is not None and previous_oi is not None:
+        metrics['oi_increased'] = latest_oi > previous_oi
+
+    return metrics
 
 def get_derivatives_signal(metrics: dict) -> int:
     """
-    Generates a trading signal based on 24-hour volume.
-    For this simple model, we are not generating a signal from volume alone,
-    as high volume can accompany both major upward and downward moves.
-    This is a placeholder for a more sophisticated model.
+    Generates a trading signal based on the Avizor Protocol logic
+    (adapted to not include Funding Rates).
 
-    :param metrics: A dictionary with 'volume_24h'.
-    :return: Always 0 (NEUTRAL) for now.
+    - SELL Signal (-1): Price is UP, and Open Interest is UP.
+    - BUY Signal (1): Price is DOWN, and Open Interest is UP.
+
+    :param metrics: A dictionary with calculated metrics.
+    :return: 1 for BUY, -1 for SELL, 0 for NEUTRAL.
     """
-    # A more complex model could compare the volume to a moving average of volume
-    # to detect unusual activity. For now, we remain neutral.
-    volume = metrics.get('volume_24h')
-    if volume is None:
+    price_up = metrics.get('price_increased')
+    price_down = metrics.get('price_decreased')
+    oi_up = metrics.get('oi_increased')
+
+    # If any data is missing, we can't make a decision.
+    if price_up is None or oi_up is None:
         return 0
 
-    # Example of a potential future rule:
-    # if volume > SOME_THRESHOLD:
-    #     return 1
+    # Avizor Protocol Logic
+    if price_up and oi_up:
+        # Price rises with more open positions: suggests longs are opening,
+        # potentially over-leveraged market ripe for a fall.
+        return -1 # SELL
 
+    if price_down and oi_up:
+        # Price falls with more open positions: suggests shorts are opening,
+        # potentially over-leveraged market ripe for a squeeze.
+        return 1 # BUY
+
+    # No other conditions generate a signal in this model.
     return 0

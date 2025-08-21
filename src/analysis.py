@@ -1,4 +1,5 @@
 import pandas as pd
+import pandas_ta as ta
 import numpy as np
 
 class AnalysisEngine:
@@ -16,23 +17,62 @@ class AnalysisEngine:
         self.weights = weights
         self.confluence_threshold = confluence_threshold
 
-    def _calculate_sma(self, df: pd.DataFrame, window: int = 20) -> pd.DataFrame:
-        """Calculates the Simple Moving Average."""
-        df[f'SMA_{window}'] = df['Close'].rolling(window=window).mean()
-        return df
-
     def get_technical_signal(self, price_df: pd.DataFrame) -> int:
-        """Generates a trading signal based on the price vs. SMA."""
-        if price_df.empty or len(price_df) < 20: return 0
+        """
+        Generates a trading signal based on a confluence of technical indicators.
+        A signal is generated if at least 2 of 3 indicators agree.
+        - Trend: Price vs. SMA(50)
+        - Momentum: RSI(14)
+        - Volatility: Bollinger Bands(20)
+        """
+        if price_df.empty or len(price_df) < 50:  # Need at least 50 periods for SMA(50)
+            return 0
 
-        df_with_sma = self._calculate_sma(price_df.copy())
-        latest_close = df_with_sma['Close'].iloc[-1]
-        latest_sma = df_with_sma['SMA_20'].iloc[-1]
+        # Create a copy to avoid modifying the original DataFrame
+        df = price_df.copy()
 
-        if np.isnan(latest_close) or np.isnan(latest_sma): return 0
-        if latest_close > latest_sma: return 1
-        elif latest_close < latest_sma: return -1
-        return 0
+        # Calculate indicators using pandas_ta
+        df.ta.sma(length=50, append=True)
+        df.ta.rsi(length=14, append=True)
+        df.ta.bbands(length=20, append=True)
+
+        # Get the latest values
+        latest = df.iloc[-1]
+        latest_close = latest['Close']
+
+        # Check for NaN values in the latest row for calculated indicators
+        if pd.isna(latest['SMA_50']) or pd.isna(latest['RSI_14']) or pd.isna(latest['BBL_20_2.0']):
+            return 0
+
+        # --- Define Buy/Sell conditions for each indicator ---
+        buy_signals = 0
+        sell_signals = 0
+
+        # 1. Trend Signal (SMA)
+        if latest_close > latest['SMA_50']:
+            buy_signals += 1
+        elif latest_close < latest['SMA_50']:
+            sell_signals += 1
+
+        # 2. Momentum Signal (RSI)
+        if latest['RSI_14'] < 30: # Oversold
+            buy_signals += 1
+        elif latest['RSI_14'] > 70: # Overbought
+            sell_signals += 1
+
+        # 3. Volatility Signal (Bollinger Bands)
+        if latest_close <= latest['BBL_20_2.0']: # Touches or breaks below lower band
+            buy_signals += 1
+        elif latest_close >= latest['BBU_20_2.0']: # Touches or breaks above upper band
+            sell_signals += 1
+
+        # --- Final Confluence Check ---
+        if buy_signals >= 2:
+            return 1  # BUY
+        elif sell_signals >= 2:
+            return -1 # SELL
+        else:
+            return 0  # NEUTRAL
 
     def analyze(self, market_data: dict) -> str:
         """
@@ -40,7 +80,6 @@ class AnalysisEngine:
         returns a final trading signal ('LONG', 'SHORT', 'NEUTRAL').
         """
         score = 0.0
-        # Ensure all possible layers are considered, defaulting to 0 if signal is missing
         all_layers = self.weights.keys()
         for layer in all_layers:
             signal = market_data.get(layer, 0)

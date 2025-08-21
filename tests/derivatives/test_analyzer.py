@@ -3,29 +3,58 @@ from src.derivatives.analyzer import analyze_derivatives_data, get_derivatives_s
 
 class TestDerivativesAnalyzer(unittest.TestCase):
 
-    def test_analyze_derivatives_data_success(self):
-        """Test successful analysis of Kraken ticker data."""
-        sample_ticker_data = {
-            "v": ["1234.5", "5678.9"] # [<today>, <last 24 hours>]
+    def test_analyze_derivatives_data(self):
+        """Test the analysis of the combined price and OI data."""
+        # Scenario: Price up, OI up
+        data1 = {
+            'last_trade_price': 105, 'open_price_today': 100,
+            'latest_open_interest': 1000, 'previous_open_interest': 900
         }
-        metrics = analyze_derivatives_data(sample_ticker_data)
-        self.assertIn('volume_24h', metrics)
-        self.assertEqual(metrics['volume_24h'], 5678.9)
+        metrics1 = analyze_derivatives_data(data1)
+        self.assertTrue(metrics1['price_increased'])
+        self.assertFalse(metrics1['price_decreased'])
+        self.assertTrue(metrics1['oi_increased'])
 
-    def test_analyze_derivatives_data_invalid(self):
-        """Test analysis with invalid or missing data."""
-        self.assertEqual(analyze_derivatives_data({}), {})
-        self.assertEqual(analyze_derivatives_data({'v': ['100']}), {}) # Malformed volume array
-        self.assertEqual(analyze_derivatives_data({'v': ['abc', 'def']}), {}) # Not a float
+        # Scenario: Price down, OI up
+        data2 = {
+            'last_trade_price': 95, 'open_price_today': 100,
+            'latest_open_interest': 1000, 'previous_open_interest': 900
+        }
+        metrics2 = analyze_derivatives_data(data2)
+        self.assertFalse(metrics2['price_increased'])
+        self.assertTrue(metrics2['price_decreased'])
+        self.assertTrue(metrics2['oi_increased'])
+
+        # Scenario: Price up, OI down
+        data3 = {
+            'last_trade_price': 105, 'open_price_today': 100,
+            'latest_open_interest': 800, 'previous_open_interest': 900
+        }
+        metrics3 = analyze_derivatives_data(data3)
+        self.assertTrue(metrics3['price_increased'])
+        self.assertFalse(metrics3['oi_increased'])
 
     def test_get_derivatives_signal(self):
-        """Test signal generation from derivatives metrics."""
-        # The current logic always returns NEUTRAL (0)
-        metrics = {'volume_24h': 10000}
-        self.assertEqual(get_derivatives_signal(metrics), 0)
+        """Test the Avizor Protocol signal generation."""
+        # SELL Signal: Price up, OI up
+        sell_metrics = {'price_increased': True, 'price_decreased': False, 'oi_increased': True}
+        self.assertEqual(get_derivatives_signal(sell_metrics), -1)
 
-        # Test with missing data
-        self.assertEqual(get_derivatives_signal({}), 0)
+        # BUY Signal: Price down, OI up
+        buy_metrics = {'price_increased': False, 'price_decreased': True, 'oi_increased': True}
+        self.assertEqual(get_derivatives_signal(buy_metrics), 1)
+
+        # NEUTRAL Signal: Price up, OI down
+        neutral_metrics1 = {'price_increased': True, 'price_decreased': False, 'oi_increased': False}
+        self.assertEqual(get_derivatives_signal(neutral_metrics1), 0)
+
+        # NEUTRAL Signal: Price down, OI down
+        neutral_metrics2 = {'price_increased': False, 'price_decreased': True, 'oi_increased': False}
+        self.assertEqual(get_derivatives_signal(neutral_metrics2), 0)
+
+        # NEUTRAL Signal: Missing data
+        neutral_metrics3 = {'price_increased': True} # Missing OI data
+        self.assertEqual(get_derivatives_signal(neutral_metrics3), 0)
 
 if __name__ == '__main__':
     unittest.main()

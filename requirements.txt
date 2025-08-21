@@ -1,6 +1,8 @@
+numpy==1.26.4
 pandas
+pandas-ta
 requests
-pycoingecko
 vaderSentiment
 newsapi-python
 python-dotenv
+setuptools
