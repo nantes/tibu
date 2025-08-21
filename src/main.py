@@ -1,16 +1,16 @@
-from dotenv import load_dotenv
-import pandas as pd
 import os
-
-from pycoingecko import CoinGeckoAPI
+import time
+from dotenv import load_dotenv
 from newsapi import NewsApiClient
 
+# Local module imports
+from src.config.manager import ConfigManager
 from src.data_ingestion import get_ohlc_data
 from src.analysis import AnalysisEngine
 from src.sentiment.news_fetcher import get_crypto_news
 from src.sentiment.analyzer import analyze_sentiment, get_sentiment_signal
-from src.derivatives.data_fetcher import get_market_data
-from src.derivatives.analyzer import analyze_market_data, get_market_data_signal
+from src.derivatives.data_fetcher import get_derivatives_data
+from src.derivatives.analyzer import analyze_derivatives_data, get_derivatives_signal
 from src.narrative.analyzer import analyze_narratives, get_narrative_signal
 from src.microstructure.data_fetcher import get_ticker_data
 from src.microstructure.analyzer import analyze_spread, get_microstructure_signal
@@ -19,70 +19,103 @@ from src.broker.position_manager import check_and_update_trades
 from src.learning.optimizer import adjust_weights
 from src.trade_recorder.recorder import record_trade
 from src.trade_recorder.performance_analyzer import analyze_performance
-from src.config.manager import is_paper_trading_mode
 
-def get_all_signals(engine: AnalysisEngine, price_df: pd.DataFrame, clients: dict) -> dict:
-    signals = {}
+def run_analysis_cycle(config_manager: ConfigManager, news_client: NewsApiClient):
+    """
+    Runs a single, complete analysis and trading cycle.
+    """
+    target_pair = config_manager.get_target_pair()
+    print(f"--- Analyzing Pair: {target_pair} ---")
 
-    # Layers 1, 2, 5, 4 are assumed correct from previous steps
-
-    # Layer 3: Microstructure (now Spread Analysis)
-    try:
-        ticker_data = get_ticker_data(coin_id='bitcoin', client=clients.get('coingecko'))
-        spread_metrics = analyze_spread(ticker_data)
-        signals['microstructure'] = get_microstructure_signal(spread_metrics)
-    except Exception as e:
-        print(f"ERROR in Layer 3 (Microstructure): {e}")
-        signals['microstructure'] = 0
-
-    # Placeholder for other signals for now
-    signals['narrative'] = 0
-    signals['technical'] = engine.get_technical_signal(price_df)
-    signals['sentiment'] = 0
-    signals['derivatives'] = 0
-
-    return signals
-
-def main(clients: dict = None):
-    load_dotenv()
-    print("--- TIBURON-01: ANALYSIS ENGINE START ---")
-
-    if clients is None:
-        clients = {
-            'coingecko': CoinGeckoAPI(),
-            'news': NewsApiClient(api_key=os.getenv('NEWS_API_KEY')) if os.getenv('NEWS_API_KEY') else None,
-        }
-
-    engine = AnalysisEngine()
-
-    try:
-        price_df = get_ohlc_data('bitcoin', 'usd', 90, client=clients['coingecko'])
-    except Exception as e:
-        print(f"CRITICAL ERROR: Could not fetch price data. Aborting. {e}")
+    # --- Data Ingestion ---
+    price_df = get_ohlc_data(pair=target_pair, interval=1440)
+    if price_df.empty:
+        print("CRITICAL ERROR: Could not fetch OHLC data. Skipping cycle.")
         return
 
-    if not price_df.empty:
-        check_and_update_trades(price_df['Close'].iloc[-1])
+    derivatives_data = get_derivatives_data(pair=target_pair)
+    microstructure_data = get_ticker_data(pair=target_pair)
+    news_headlines = get_crypto_news(query='cryptocurrency', client=news_client)
 
-    market_signals = get_all_signals(engine, price_df, clients)
-    final_decision = engine.analyze(market_signals)
+    # --- Analysis & Signal Generation (The 5 Senses) ---
+    engine = AnalysisEngine(weights=config_manager.get_weights())
+    signals = {}
 
-    print(f"\n--- TIBURON-01 FINAL DECISION: {final_decision} ---")
+    # Technical Analysis
+    signals['technical'] = engine.get_technical_signal(price_df)
+
+    # Derivatives Analysis
+    derivatives_metrics = analyze_derivatives_data(derivatives_data)
+    signals['derivatives'] = get_derivatives_signal(derivatives_metrics)
+
+    # Microstructure Analysis
+    spread_metrics = analyze_spread(microstructure_data)
+    signals['microstructure'] = get_microstructure_signal(spread_metrics)
+
+    # Sentiment Analysis
+    headlines = news_headlines.get('articles', [])
+    full_text = ". ".join(headlines)
+    sentiment_score = analyze_sentiment(full_text)
+    signals['sentiment'] = get_sentiment_signal(sentiment_score)
+
+    # Narrative Analysis
+    # Define a default list of narratives to check
+    narratives_to_check = ['AI', 'RWA', 'DePIN', 'Gaming', 'Memecoin']
+    narrative_metrics = analyze_narratives(narratives_to_check, client=news_client)
+    signals['narrative'] = get_narrative_signal(narrative_metrics)
+
+    # --- Decision & Execution ---
+    final_decision = engine.analyze(signals)
+    print(f"--- TIBURON-01 FINAL DECISION: {final_decision} ---")
 
     if final_decision in ['LONG', 'SHORT']:
-        entry_price = price_df['Close'].iloc[-1]
-        quantity = 0.001
-        side = 'BUY' if final_decision == 'LONG' else 'SELL'
-        if not is_paper_trading_mode():
-            place_order(symbol='BTCUSDT', side=side, order_type='MARKET', quantity=quantity)
+        entry_price = float(microstructure_data.get('c', [None])[0]) # Last trade price
+        if entry_price:
+            quantity = 0.001  # Example quantity
+            side = 'BUY' if final_decision == 'LONG' else 'SELL'
+            if not config_manager.is_paper_trading_mode():
+                place_order(symbol=f"{target_pair.replace('USD', '')}USDT", side=side, order_type='MARKET', quantity=quantity)
+            else:
+                print(f"PAPER TRADING MODE: Would place {side} order for {quantity} of {target_pair}.")
+            record_trade(final_decision, 'PENDING', entry_price, quantity, list(signals.values()))
         else:
-            print(f"PAPER TRADING MODE: Would place {side} order for {quantity} BTCUSDT.")
-        record_trade(final_decision, 'PENDING', entry_price, quantity, list(market_signals.values()))
+            print("Could not determine entry price, skipping trade recording.")
+
+    # --- Position Management & Learning ---
+    current_price = float(microstructure_data.get('c', [None])[0])
+    if current_price:
+        check_and_update_trades(current_price, config_manager)
 
     analyze_performance()
-    adjust_weights()
+    adjust_weights(config_manager)
 
-    print("\n--- END OF ANALYSIS ---")
+def main():
+    """
+    The main execution loop for the trading bot.
+    """
+    load_dotenv()
+    config_manager = ConfigManager()
+
+    # Instantiate clients once
+    news_api_key = os.getenv('NEWS_API_KEY')
+    if not news_api_key:
+        print("Warning: NEWS_API_KEY not found. Sentiment and Narrative analysis will be disabled.")
+        news_client = None
+    else:
+        news_client = NewsApiClient(api_key=news_api_key)
+
+    while True:
+        cycle_interval = config_manager.get_cycle_interval()
+        print(f"\n--- TIBURON-01: STARTING NEW ANALYSIS CYCLE ({time.ctime()}) ---")
+
+        try:
+            run_analysis_cycle(config_manager, news_client)
+        except Exception as e:
+            print(f"FATAL ERROR occurred during analysis cycle: {e}")
+            # Optionally add more robust error handling here, like sending a notification
+
+        print(f"--- CYCLE COMPLETE. SLEEPING FOR {cycle_interval} SECONDS ---")
+        time.sleep(cycle_interval)
 
 if __name__ == "__main__":
     main()

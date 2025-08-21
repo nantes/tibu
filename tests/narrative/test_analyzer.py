@@ -23,7 +23,7 @@ class TestNarrativeAnalyzer(unittest.TestCase):
         # 1. Setup the mock
         # This function will be called by the analyzer for each narrative.
         # We configure it to return different results based on the query.
-        def mock_side_effect(query, page_size):
+        def mock_side_effect(query, page_size, client=None):
             if query == 'AI':
                 return {'articles': [], 'totalResults': 1500}
             elif query == 'RWA':
@@ -37,7 +37,9 @@ class TestNarrativeAnalyzer(unittest.TestCase):
 
         # 2. Call the function
         narratives_to_test = ['AI', 'RWA', 'DePIN']
-        result = analyze_narratives(narratives_to_test)
+        # The client object is not used in this test because get_crypto_news is mocked,
+        # so we can pass None.
+        result = analyze_narratives(narratives_to_test, client=None)
 
         # 3. Assertions
         self.assertIsInstance(result, dict)

@@ -1,57 +1,73 @@
 import unittest
 from unittest.mock import patch, mock_open
 import json
-from src.config import manager
+from src.config.manager import ConfigManager
 
 class TestConfigManager(unittest.TestCase):
 
-    def test_is_paper_trading_mode(self):
-        """Test the paper trading mode check."""
-        # Test when flag is true
-        with patch('src.config.manager.load_weights', return_value={'paper_trading_mode': True}):
-            self.assertTrue(manager.is_paper_trading_mode())
+    def setUp(self):
+        """Set up a mock config for all tests."""
+        self.mock_config_data = {
+            "target_pair": "ETHUSD",
+            "paper_trading_mode": False,
+            "cycle_interval_seconds": 1800,
+            "learning_rate": 0.1,
+            "weights": {"technical": 2.0}
+        }
+        self.mock_config_json = json.dumps(self.mock_config_data)
 
-        # Test when flag is false
-        with patch('src.config.manager.load_weights', return_value={'paper_trading_mode': False}):
-            self.assertFalse(manager.is_paper_trading_mode())
+    def test_load_config_success(self):
+        """Test successful loading of a config file."""
+        with patch('builtins.open', mock_open(read_data=self.mock_config_json)):
+            manager = ConfigManager()
+            self.assertEqual(manager.get_target_pair(), "ETHUSD")
+            self.assertEqual(manager.is_paper_trading_mode(), False)
+            self.assertEqual(manager.get_cycle_interval(), 1800)
+            self.assertEqual(manager.get_learning_rate(), 0.1)
+            self.assertEqual(manager.get_weights(), {"technical": 2.0})
 
-        # Test when flag is missing (should default to True for safety)
-        with patch('src.config.manager.load_weights', return_value={'weights': {}}):
-            self.assertTrue(manager.is_paper_trading_mode())
-
-    def test_load_weights_success(self):
-        """Test successful loading of weights from a JSON file."""
-        mock_data = json.dumps({'signal_technical': 1.5})
-        with patch('builtins.open', mock_open(read_data=mock_data)) as mock_file:
-            weights = manager.load_weights()
-            mock_file.assert_called_once_with(manager.CONFIG_FILE_PATH, 'r')
-            self.assertEqual(weights['signal_technical'], 1.5)
-
-    def test_load_weights_file_not_found(self):
-        """Test that default weights are returned if the file is not found."""
+    def test_load_config_file_not_found(self):
+        """Test that default values are used when config file is not found."""
         with patch('builtins.open', side_effect=FileNotFoundError):
-            weights = manager.load_weights()
-            self.assertEqual(weights['signal_technical'], 1.0)
+            manager = ConfigManager()
+            # Assert that some default values are loaded
+            self.assertEqual(manager.get_target_pair(), "XBTUSD")
+            self.assertEqual(manager.is_paper_trading_mode(), True)
+            self.assertEqual(manager.get_cycle_interval(), 3600)
+            self.assertEqual(manager.get_weights()['technical'], 1.0)
+
+    def test_getters_with_missing_keys(self):
+        """Test that getters return default values if keys are missing from config."""
+        # Config data missing all keys
+        mock_data = json.dumps({})
+        with patch('builtins.open', mock_open(read_data=mock_data)):
+            manager = ConfigManager()
+            self.assertEqual(manager.get_target_pair(), "XBTUSD")
+            self.assertEqual(manager.is_paper_trading_mode(), True)
+            self.assertEqual(manager.get_cycle_interval(), 3600)
+            self.assertEqual(manager.get_learning_rate(), 0.05)
 
     @patch('src.config.manager.json.dump')
     def test_save_weights(self, mock_json_dump):
-        """Test successful saving of weights by checking json.dump call."""
-        weights_to_save = {'signal_technical': 1.2}
-        # We still need to mock open to prevent actual file I/O
-        with patch('builtins.open', mock_open()) as mock_file:
-            manager.save_weights(weights_to_save)
+        """Test that new weights are correctly saved to the config file."""
+        # Start with an initial config
+        with patch('builtins.open', mock_open(read_data=self.mock_config_json)) as mock_file:
+            manager = ConfigManager()
 
-            # Assert that open was called for writing
-            mock_file.assert_called_once_with(manager.CONFIG_FILE_PATH, 'w')
+            # Define new weights and save them
+            new_weights = {"technical": 2.5, "sentiment": 0.5}
+            manager.save_weights(new_weights)
 
-            # Assert that json.dump was called with the correct arguments
+            # Check that json.dump was called correctly
+            mock_file.assert_called_with(manager.config_path, 'w')
+
+            # The first argument to dump should be the updated config object
+            updated_config_data = self.mock_config_data.copy()
+            updated_config_data['weights'] = new_weights
+
             self.assertTrue(mock_json_dump.called)
-            # Get the arguments passed to json.dump
-            # args[0] is the data, args[1] is the file handle
-            call_args = mock_json_dump.call_args[0]
-            self.assertEqual(call_args[0], weights_to_save)
-            # Check if the second argument is the file handle from mock_open
-            self.assertEqual(call_args[1], mock_file())
+            # call_args[0][0] is the object that was passed to json.dump
+            self.assertEqual(mock_json_dump.call_args[0][0], updated_config_data)
 
 if __name__ == '__main__':
     unittest.main()

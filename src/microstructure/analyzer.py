@@ -2,45 +2,51 @@ import numpy as np
 
 def analyze_spread(ticker_data: dict) -> dict:
     """
-    Analyzes the average bid-ask spread from ticker data.
+    Analyzes the bid-ask spread from Kraken ticker data.
 
-    :param ticker_data: The dictionary of ticker data from get_ticker_data.
-    :return: A dictionary containing the average spread percentage.
+    :param ticker_data: The dictionary of ticker data from Kraken for a single pair.
+    :return: A dictionary containing the spread percentage.
     """
-    if not ticker_data or not ticker_data.get('tickers'):
+    if not ticker_data:
         return {}
 
-    spreads = []
-    for ticker in ticker_data['tickers']:
-        # The 'spread_percentage' key is provided by the CoinGecko API
-        spread = ticker.get('spread_percentage')
-        if spread is not None:
-            spreads.append(spread)
+    try:
+        # 'a' is the ask array [<price>, <whole lot volume>, <lot volume>]
+        # 'b' is the bid array [<price>, <whole lot volume>, <lot volume>]
+        ask_price = float(ticker_data.get('a', [None])[0])
+        bid_price = float(ticker_data.get('b', [None])[0])
 
-    if not spreads:
+        if ask_price is None or bid_price is None or ask_price == 0:
+            return {}
+
+        spread = ask_price - bid_price
+        spread_percent = (spread / ask_price) * 100
+
+        return {'spread_percent': spread_percent}
+
+    except (TypeError, IndexError, ValueError) as e:
+        print(f"Could not calculate spread from ticker_data: {ticker_data}. Error: {e}")
         return {}
-
-    return {'avg_spread_percent': np.mean(spreads)}
 
 
 def get_microstructure_signal(metrics: dict) -> int:
     """
-    Generates a signal based on the average bid-ask spread.
+    Generates a signal based on the bid-ask spread percentage.
     A tight spread suggests high liquidity (bullish), a wide spread suggests low liquidity (bearish).
 
-    :param metrics: A dictionary with 'avg_spread_percent'.
+    :param metrics: A dictionary with 'spread_percent'.
     :return: 1 for BUY, -1 for SELL, 0 for NEUTRAL.
     """
-    avg_spread = metrics.get('avg_spread_percent')
+    spread = metrics.get('spread_percent')
 
-    if avg_spread is None:
+    if spread is None:
         return 0
 
     # If spread is very tight (< 0.1%), it's a sign of a healthy, liquid market
-    if avg_spread < 0.1:
+    if spread < 0.1:
         return 1 # BUY
     # If spread is very wide (> 1%), it's a sign of low liquidity and high risk
-    elif avg_spread > 1.0:
+    elif spread > 1.0:
         return -1 # SELL
 
     return 0 # NEUTRAL

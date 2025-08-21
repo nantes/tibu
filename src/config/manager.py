@@ -2,38 +2,67 @@ import json
 
 CONFIG_FILE_PATH = 'config.json'
 
-def load_weights() -> dict:
+class ConfigManager:
     """
-    Loads the signal weights from the config file.
-    Returns default weights if the file doesn't exist or is invalid.
+    Manages loading, accessing, and saving the application's configuration.
     """
-    try:
-        with open(CONFIG_FILE_PATH, 'r') as f:
-            return json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError):
-        # Return default weights if config is missing or corrupt
+    def __init__(self, config_path=CONFIG_FILE_PATH):
+        self.config_path = config_path
+        self.config = self._load_config()
+
+    def _load_config(self) -> dict:
+        """Loads the entire configuration file."""
+        try:
+            with open(self.config_path, 'r') as f:
+                return json.load(f)
+        except (FileNotFoundError, json.JSONDecodeError):
+            print("Warning: Config file not found or invalid. Using default values.")
+            return self._get_default_config()
+
+    def _get_default_config(self) -> dict:
+        """Returns the default configuration dictionary."""
         return {
-            "signal_narrative": 1.0,
-            "signal_technical": 1.0,
-            "signal_sentiment": 1.0,
-            "signal_derivatives": 1.0,
-            "signal_microstructure": 1.0
+            "target_pair": "XBTUSD",
+            "paper_trading_mode": True,
+            "cycle_interval_seconds": 3600,
+            "confluence_threshold": 0.7,
+            "learning_rate": 0.05,
+            "weights": {
+                "narrative": 1.0,
+                "technical": 1.0,
+                "sentiment": 1.0,
+                "derivatives": 1.0,
+                "microstructure": 1.0
+            }
         }
 
-def is_paper_trading_mode() -> bool:
-    """
-    Checks the config file to see if paper trading mode is active.
-    Defaults to True (safe mode) if not found.
-    """
-    config = load_weights() # This function loads the whole config json
-    return config.get('paper_trading_mode', True)
+    def get_target_pair(self) -> str:
+        """Returns the target asset pair for Kraken."""
+        return self.config.get('target_pair', 'XBTUSD')
 
-def save_weights(weights: dict):
-    """
-    Saves the given weights dictionary to the config file.
-    """
-    try:
-        with open(CONFIG_FILE_PATH, 'w') as f:
-            json.dump(weights, f, indent=4)
-    except IOError as e:
-        print(f"Error saving weights to config file: {e}")
+    def get_cycle_interval(self) -> int:
+        """Returns the interval in seconds between analysis cycles."""
+        return self.config.get('cycle_interval_seconds', 3600)
+
+    def is_paper_trading_mode(self) -> bool:
+        """Checks if paper trading mode is active. Defaults to True (safe mode)."""
+        return self.config.get('paper_trading_mode', True)
+
+    def get_weights(self) -> dict:
+        """Returns the weights for the analysis layers."""
+        return self.config.get('weights', self._get_default_config()['weights'])
+
+    def get_learning_rate(self) -> float:
+        """Returns the learning rate for the optimizer."""
+        return self.config.get('learning_rate', 0.05)
+
+    def save_weights(self, new_weights: dict):
+        """
+        Updates the weights in the configuration and saves the entire config file.
+        """
+        self.config['weights'] = new_weights
+        try:
+            with open(self.config_path, 'w') as f:
+                json.dump(self.config, f, indent=4)
+        except IOError as e:
+            print(f"Error saving config file: {e}")

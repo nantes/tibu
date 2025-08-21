@@ -1,42 +1,41 @@
 import pandas as pd
 
-def analyze_market_data(market_data: list) -> dict:
+def analyze_derivatives_data(ticker_data: dict) -> dict:
     """
-    Performs a basic analysis on general market data from CoinGecko.
-    Extracts key metrics like volume and market cap change.
+    Performs a basic analysis on Kraken ticker data to be used as a proxy
+    for derivatives market activity. Extracts 24-hour volume.
 
-    :param market_data: The list of market data dicts from get_market_data.
+    :param ticker_data: The ticker data dictionary from the Kraken API.
     :return: A dictionary with calculated metrics.
     """
-    if not market_data or not isinstance(market_data, list) or not market_data[0]:
+    if not ticker_data or 'v' not in ticker_data:
         return {}
 
-    # We only get data for one coin, so we look at the first element
-    data = market_data[0]
+    try:
+        # 'v' is volume as [<today>, <last 24 hours>]
+        volume_24h = float(ticker_data['v'][1])
+        return {'volume_24h': volume_24h}
+    except (TypeError, IndexError, ValueError):
+        return {}
 
-    return {
-        'price_change_24h_percent': data.get('price_change_percentage_24h', 0),
-        'total_volume': data.get('total_volume', 0)
-    }
-
-def get_market_data_signal(metrics: dict) -> int:
+def get_derivatives_signal(metrics: dict) -> int:
     """
-    Generates a trading signal based on market data metrics.
-    A significant positive 24h price change is a BUY signal.
+    Generates a trading signal based on 24-hour volume.
+    For this simple model, we are not generating a signal from volume alone,
+    as high volume can accompany both major upward and downward moves.
+    This is a placeholder for a more sophisticated model.
 
-    :param metrics: A dictionary with calculated metrics.
-    :return: 1 for BUY, -1 for SELL, 0 for NEUTRAL.
+    :param metrics: A dictionary with 'volume_24h'.
+    :return: Always 0 (NEUTRAL) for now.
     """
-    price_change = metrics.get('price_change_24h_percent')
-
-    if price_change is None:
+    # A more complex model could compare the volume to a moving average of volume
+    # to detect unusual activity. For now, we remain neutral.
+    volume = metrics.get('volume_24h')
+    if volume is None:
         return 0
 
-    # If price change in the last 24h is > 5%, consider it a strong bullish signal
-    if price_change > 5.0:
-        return 1 # BUY
-    # If price change in the last 24h is < -5%, consider it a strong bearish signal
-    elif price_change < -5.0:
-        return -1 # SELL
+    # Example of a potential future rule:
+    # if volume > SOME_THRESHOLD:
+    #     return 1
 
-    return 0 # NEUTRAL
+    return 0

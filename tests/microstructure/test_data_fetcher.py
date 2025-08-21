@@ -1,38 +1,58 @@
 import unittest
-from unittest.mock import Mock
+from unittest.mock import patch, Mock
+import requests
 from src.microstructure.data_fetcher import get_ticker_data
 
 class TestMicrostructureDataFetcher(unittest.TestCase):
 
-    def test_get_ticker_data_success(self):
-        """Test successful fetching of ticker data with a mock client."""
-        # 1. Create mock client
-        mock_client = Mock()
-
-        # 2. Configure mock response
-        mock_response = {
-            'name': 'Bitcoin',
-            'tickers': [{'base': 'BTC', 'target': 'USD', 'spread_percentage': 0.1}]
+    @patch('requests.get')
+    def test_get_ticker_data_success(self, mock_get):
+        """Test successful fetching of ticker data from Kraken."""
+        # 1. Configure mock response
+        mock_response = Mock()
+        mock_kraken_payload = {
+            "error": [],
+            "result": {
+                "XXBTZUSD": {
+                    "a": ["29000.1", "1", "1.000"],
+                    "b": ["28999.9", "1", "1.000"],
+                }
+            }
         }
-        mock_client.get_coin_ticker_by_id.return_value = mock_response
+        mock_response.json.return_value = mock_kraken_payload
+        mock_response.raise_for_status = Mock()
+        mock_get.return_value = mock_response
 
-        # 3. Call function with injected client
-        ticker_data = get_ticker_data(coin_id='bitcoin', client=mock_client)
+        # 2. Call the function
+        data = get_ticker_data(pair='XBTUSD')
 
-        # 4. Assertions
-        mock_client.get_coin_ticker_by_id.assert_called_once_with(
-            id='bitcoin', exchange_ids='binance,kraken,coinbase'
+        # 3. Assertions
+        mock_get.assert_called_once_with(
+            "https://api.kraken.com/0/public/Ticker",
+            params={'pair': 'XBTUSD'}
         )
-        self.assertIn('tickers', ticker_data)
-        self.assertEqual(len(ticker_data['tickers']), 1)
+        self.assertIsInstance(data, dict)
+        self.assertIn('a', data)
+        self.assertEqual(data['a'][0], "29000.1")
 
-    def test_get_ticker_data_api_error(self):
-        """Test that an empty dict is returned on API exception."""
-        mock_client = Mock()
-        mock_client.get_coin_ticker_by_id.side_effect = Exception("API Error")
+    @patch('requests.get')
+    def test_get_ticker_data_api_error(self, mock_get):
+        """Test that an empty dict is returned on Kraken API error."""
+        mock_response = Mock()
+        mock_response.json.return_value = {"error": ["EGeneral:Invalid arguments"]}
+        mock_response.raise_for_status = Mock()
+        mock_get.return_value = mock_response
 
-        ticker_data = get_ticker_data(coin_id='bitcoin', client=mock_client)
-        self.assertEqual(ticker_data, {})
+        data = get_ticker_data(pair='XBTUSD')
+        self.assertEqual(data, {})
+
+    @patch('requests.get')
+    def test_get_ticker_data_request_exception(self, mock_get):
+        """Test that an empty dict is returned on a request exception."""
+        mock_get.side_effect = requests.exceptions.RequestException("Connection error")
+
+        data = get_ticker_data(pair='XBTUSD')
+        self.assertEqual(data, {})
 
 if __name__ == '__main__':
     unittest.main()

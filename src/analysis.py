@@ -1,16 +1,20 @@
 import pandas as pd
 import numpy as np
-from .config.manager import load_weights
 
 class AnalysisEngine:
     """
     The analytical brain of the TIBURON-01 system.
     It synthesizes signals from all layers into a final trading decision.
     """
-    def __init__(self):
-        config = load_weights()
-        self.weights = config.get('weights', {})
-        self.confluence_threshold = config.get('confluence_threshold', 0.7)
+    def __init__(self, weights: dict, confluence_threshold: float = 0.7):
+        """
+        Initializes the AnalysisEngine with specific weights and a threshold.
+
+        :param weights: A dictionary of weights for each analysis layer.
+        :param confluence_threshold: The score threshold to trigger a LONG/SHORT signal.
+        """
+        self.weights = weights
+        self.confluence_threshold = confluence_threshold
 
     def _calculate_sma(self, df: pd.DataFrame, window: int = 20) -> pd.DataFrame:
         """Calculates the Simple Moving Average."""
@@ -35,15 +39,14 @@ class AnalysisEngine:
         Calculates a final confluence score from all layer signals and
         returns a final trading signal ('LONG', 'SHORT', 'NEUTRAL').
         """
-        # market_data is expected to be a dict like:
-        # {'narrative': 1, 'technical': -1, 'sentiment': 1, ...}
-
         score = 0.0
-        for layer, signal in market_data.items():
+        # Ensure all possible layers are considered, defaulting to 0 if signal is missing
+        all_layers = self.weights.keys()
+        for layer in all_layers:
+            signal = market_data.get(layer, 0)
             weight = self.weights.get(layer, 1.0)
             score += signal * weight
 
-        # Normalize the score based on the sum of all possible weights
         total_weight = sum(self.weights.values())
         if total_weight == 0: return 'NEUTRAL'
 

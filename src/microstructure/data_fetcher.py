@@ -1,24 +1,37 @@
-from pycoingecko import CoinGeckoAPI
+import requests
 
-def get_ticker_data(coin_id: str, client=None) -> dict:
-    """
-    Fetches ticker data for a given coin from multiple exchanges via CoinGecko.
-    This replaces the previous order book snapshot fetcher.
+KRAKEN_API_URL = "https://api.kraken.com/0/public/Ticker"
 
-    :param coin_id: The coin ID to fetch data for (e.g., 'bitcoin').
-    :param client: An optional API client instance for testing.
-    :return: A dictionary containing the ticker data.
+def get_ticker_data(pair: str) -> dict:
     """
-    if client is None:
-        client = CoinGeckoAPI()
+    Fetches ticker data from Kraken for microstructure analysis.
+
+    :param pair: The asset pair to fetch data for (e.g., 'XBTUSD').
+    :return: A dictionary containing the ticker information for the specified pair.
+             Returns an empty dictionary if an error occurs.
+    """
+    params = {'pair': pair}
 
     try:
-        # The /tickers endpoint provides bid/ask info from multiple exchanges
-        ticker_data = client.get_coin_ticker_by_id(
-            id=coin_id,
-            exchange_ids='binance,kraken,coinbase' # Focus on major exchanges
-        )
-        return ticker_data
-    except Exception as e:
-        print(f"An error occurred while fetching CoinGecko ticker data: {e}")
+        response = requests.get(KRAKEN_API_URL, params=params)
+        response.raise_for_status()
+        data = response.json()
+
+        if data.get('error'):
+            raise ValueError(f"Kraken API returned an error: {data['error']}")
+
+        result = data.get('result')
+        if not result:
+            raise ValueError("Kraken API response is missing 'result' field.")
+
+        # The key for the pair data in the result can be different from the input pair
+        # e.g., input 'XBTUSD', key might be 'XXBTZUSD'. We get the first key.
+        actual_pair_key = next(iter(result))
+        return result[actual_pair_key]
+
+    except requests.exceptions.RequestException as e:
+        print(f"An error occurred while fetching microstructure data from Kraken: {e}")
+        return {}
+    except (ValueError, KeyError, StopIteration) as e:
+        print(f"An error occurred while parsing microstructure data from Kraken: {e}")
         return {}

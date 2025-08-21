@@ -1,5 +1,5 @@
 from src.trade_recorder.performance_analyzer import analyze_performance
-from src.config.manager import load_weights, save_weights
+from src.config.manager import ConfigManager # Import the class
 
 # Define constants for the learning algorithm
 MIN_TRADES_FOR_ADJUSTMENT = 5
@@ -8,19 +8,23 @@ WIN_RATE_LOWER_THRESHOLD = 45.0  # %
 MAX_WEIGHT = 2.0
 MIN_WEIGHT = 0.5
 
-def adjust_weights():
+def adjust_weights(config_manager: ConfigManager):
     """
     Adjusts weights using an incremental, normalized method based on performance.
+
+    :param config_manager: The configuration manager instance.
     """
     print("\n--- LEARNING CYCLE INITIATED ---")
 
-    config = load_weights()
-    learning_rate = config.get('learning_rate', 0.05)
-    current_weights = config.get('weights', {})
+    learning_rate = config_manager.get_learning_rate()
+    current_weights = config_manager.get_weights()
 
+    # We need to mock analyze_performance in the optimizer's tests,
+    # so we keep it here instead of moving it to main.
     performance_report = analyze_performance()
     if not performance_report or not performance_report.get('win_rate_by_layer'):
         print("Not enough performance data to adjust weights.")
+        print("--- LEARNING CYCLE COMPLETE ---")
         return
 
     new_weights = current_weights.copy()
@@ -32,33 +36,26 @@ def adjust_weights():
             current_weight = new_weights.get(layer, 1.0)
 
             if stats['win_rate'] > WIN_RATE_UPPER_THRESHOLD:
-                # Increase weight incrementally
                 new_weight = current_weight * (1 + learning_rate)
-                if new_weight != current_weight:
-                    new_weights[layer] = new_weight
-                    print(f"Layer '{layer}' is performing well. Proposing weight increase.")
-                    adjustments_made = True
+                new_weights[layer] = new_weight
+                print(f"Layer '{layer}' is performing well. Proposing weight increase.")
+                adjustments_made = True
 
             elif stats['win_rate'] < WIN_RATE_LOWER_THRESHOLD:
-                # Decrease weight incrementally
                 new_weight = current_weight * (1 - learning_rate)
-                if new_weight != current_weight:
-                    new_weights[layer] = new_weight
-                    print(f"Layer '{layer}' is underperforming. Proposing weight decrease.")
-                    adjustments_made = True
+                new_weights[layer] = new_weight
+                print(f"Layer '{layer}' is underperforming. Proposing weight decrease.")
+                adjustments_made = True
 
     if adjustments_made:
-        # Normalize weights to keep their sum constant
         current_total_weight = sum(new_weights.values())
         if current_total_weight > 0:
             for layer in new_weights:
-                # Scale weight and apply caps
                 adjusted_weight = (new_weights[layer] / current_total_weight) * initial_total_weight
                 capped_weight = max(MIN_WEIGHT, min(MAX_WEIGHT, adjusted_weight))
                 new_weights[layer] = round(capped_weight, 3)
 
-        config['weights'] = new_weights
-        save_weights(config)
+        config_manager.save_weights(new_weights)
         print(f"New weights have been calculated and saved: {new_weights}")
     else:
         print("No weight adjustments were necessary based on current performance.")

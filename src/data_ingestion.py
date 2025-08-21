@@ -1,40 +1,57 @@
 import pandas as pd
-from pycoingecko import CoinGeckoAPI
+import requests
 
-def get_ohlc_data(coin_id: str, vs_currency: str, days: int, client=None):
+KRAKEN_API_URL = "https://api.kraken.com/0/public/OHLC"
+
+def get_ohlc_data(pair: str, interval: int = 1440) -> pd.DataFrame:
     """
-    Fetches historical OHLC data from CoinGecko and returns it as a pandas DataFrame.
+    Fetches historical OHLC data from Kraken's public API and returns it as a pandas DataFrame.
 
-    :param coin_id: The coin ID to fetch data for (e.g., 'bitcoin').
-    :param vs_currency: The currency to compare against (e.g., 'usd').
-    :param days: The number of days to fetch data for.
-    :param client: An optional API client instance for testing.
+    :param pair: The asset pair to fetch data for (e.g., 'XBTUSD').
+    :param interval: The time frame interval in minutes. Default is 1440 (1 day).
     :return: A pandas DataFrame with the OHLC data.
     """
-    if client is None:
-        client = CoinGeckoAPI()
+    params = {
+        'pair': pair,
+        'interval': interval
+    }
 
-    # Fetch the ohlc data
-    ohlc_data = client.get_coin_ohlc_by_id(id=coin_id, vs_currency=vs_currency, days=days)
+    try:
+        response = requests.get(KRAKEN_API_URL, params=params)
+        response.raise_for_status()  # Raise an exception for bad status codes
+        data = response.json()
 
-    if not ohlc_data:
-        raise ValueError("No data returned from CoinGecko API.")
+        if data.get('error'):
+            raise ValueError(f"Kraken API returned an error: {data['error']}")
 
-    # Define the column names
-    columns = ['Open_time', 'Open', 'High', 'Low', 'Close']
+        # The actual OHLC data is nested under the pair name in the 'result' dict
+        ohlc_list = data.get('result', {}).get(pair)
+        if not ohlc_list:
+            raise ValueError(f"No OHLC data found for pair '{pair}' in Kraken API response.")
 
-    # Convert to DataFrame
-    df = pd.DataFrame(ohlc_data, columns=columns)
+        # Define the column names based on Kraken's response structure
+        columns = ['Open_time', 'Open', 'High', 'Low', 'Close', 'vwap', 'volume', 'count']
 
-    # Convert timestamp column to datetime objects
-    df['Open_time'] = pd.to_datetime(df['Open_time'], unit='ms')
+        df = pd.DataFrame(ohlc_list, columns=columns)
 
-    # Convert numeric columns to appropriate types
-    numeric_cols = ['Open', 'High', 'Low', 'Close']
-    for col in numeric_cols:
-        df[col] = pd.to_numeric(df[col], errors='coerce')
+        # We only need the core OHLC data
+        df = df[['Open_time', 'Open', 'High', 'Low', 'Close']]
 
-    # Set Open_time as the index
-    df.set_index('Open_time', inplace=True)
+        # Convert timestamp (seconds) to datetime objects and set as index
+        df['Open_time'] = pd.to_datetime(df['Open_time'], unit='s')
+        df.set_index('Open_time', inplace=True)
 
-    return df
+        # Convert numeric columns to appropriate types
+        numeric_cols = ['Open', 'High', 'Low', 'Close']
+        for col in numeric_cols:
+            df[col] = pd.to_numeric(df[col], errors='coerce')
+
+        return df
+
+    except requests.exceptions.RequestException as e:
+        print(f"An error occurred while fetching data from Kraken: {e}")
+        # Return an empty DataFrame or raise an exception, depending on desired error handling
+        return pd.DataFrame()
+    except (ValueError, KeyError) as e:
+        print(f"An error occurred while parsing data from Kraken: {e}")
+        return pd.DataFrame()

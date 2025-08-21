@@ -24,11 +24,12 @@ def get_narrative_signal(ranked_narratives: dict) -> int:
 
     return 0 # NEUTRAL
 
-def analyze_narratives(narratives: list) -> dict:
+def analyze_narratives(narratives: list, client) -> dict:
     """
     Analyzes the prominence of different narratives based on news article counts.
 
     :param narratives: A list of strings, where each string is a narrative keyword.
+    :param client: An initialized NewsApiClient instance.
     :return: A dictionary with narratives as keys and their news counts as values,
              sorted in descending order of counts.
     """
@@ -37,8 +38,8 @@ def analyze_narratives(narratives: list) -> dict:
     print("\nAnalyzing narrative prominence...")
     for narrative in narratives:
         print(f"  - Searching for '{narrative}'...")
-        # We use a small page_size because we only care about totalResults, not the articles themselves.
-        news_data = news_fetcher.get_crypto_news(query=narrative, page_size=1)
+        # Pass the client to the fetcher function
+        news_data = news_fetcher.get_crypto_news(query=narrative, page_size=1, client=client)
         count = news_data.get('totalResults', 0)
         narrative_counts[narrative] = count
 

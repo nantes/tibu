@@ -1,5 +1,7 @@
 {
+    "target_pair": "XBTUSD",
     "paper_trading_mode": true,
+    "cycle_interval_seconds": 3600,
     "confluence_threshold": 0.7,
     "learning_rate": 0.05,
     "weights": {

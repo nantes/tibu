@@ -1,35 +1,31 @@
 import unittest
-from src.derivatives.analyzer import analyze_market_data, get_market_data_signal
+from src.derivatives.analyzer import analyze_derivatives_data, get_derivatives_signal
 
 class TestDerivativesAnalyzer(unittest.TestCase):
 
-    def setUp(self):
-        """Set up sample data for testing."""
-        self.sample_market_data = [{
-            'id': 'bitcoin',
-            'price_change_percentage_24h': 6.5,
-            'total_volume': 50000000000
-        }]
+    def test_analyze_derivatives_data_success(self):
+        """Test successful analysis of Kraken ticker data."""
+        sample_ticker_data = {
+            "v": ["1234.5", "5678.9"] # [<today>, <last 24 hours>]
+        }
+        metrics = analyze_derivatives_data(sample_ticker_data)
+        self.assertIn('volume_24h', metrics)
+        self.assertEqual(metrics['volume_24h'], 5678.9)
 
-    def test_analyze_market_data(self):
-        """Test the extraction of metrics from market data."""
-        metrics = analyze_market_data(self.sample_market_data)
-        self.assertIn('price_change_24h_percent', metrics)
-        self.assertEqual(metrics['price_change_24h_percent'], 6.5)
+    def test_analyze_derivatives_data_invalid(self):
+        """Test analysis with invalid or missing data."""
+        self.assertEqual(analyze_derivatives_data({}), {})
+        self.assertEqual(analyze_derivatives_data({'v': ['100']}), {}) # Malformed volume array
+        self.assertEqual(analyze_derivatives_data({'v': ['abc', 'def']}), {}) # Not a float
 
-    def test_get_market_data_signal(self):
-        """Test the signal generation from market data metrics."""
-        # Test BUY signal (strong positive price change)
-        buy_metrics = {'price_change_24h_percent': 6.0}
-        self.assertEqual(get_market_data_signal(buy_metrics), 1)
+    def test_get_derivatives_signal(self):
+        """Test signal generation from derivatives metrics."""
+        # The current logic always returns NEUTRAL (0)
+        metrics = {'volume_24h': 10000}
+        self.assertEqual(get_derivatives_signal(metrics), 0)
 
-        # Test SELL signal (strong negative price change)
-        sell_metrics = {'price_change_24h_percent': -6.0}
-        self.assertEqual(get_market_data_signal(sell_metrics), -1)
-
-        # Test NEUTRAL signal (moderate change)
-        neutral_metrics = {'price_change_24h_percent': 2.0}
-        self.assertEqual(get_market_data_signal(neutral_metrics), 0)
+        # Test with missing data
+        self.assertEqual(get_derivatives_signal({}), 0)
 
 if __name__ == '__main__':
     unittest.main()
