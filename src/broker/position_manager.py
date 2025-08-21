@@ -53,8 +53,9 @@ def check_and_update_trades(current_price: float, config_manager: ConfigManager,
             print(f"Outcome determined for trade at index {index}: {outcome}. Attempting to close position...")
             closing_side = 'SELL' if decision == 'EXECUTE_LONG' else 'BUY'
             quantity_to_close = trade['quantity']
-            # This should ideally come from the trade log or config
-            symbol_to_close = config_manager.get_target_pair().replace('USD', '') + 'USDT'
+            # Convert slug to symbol, e.g. 'bitcoin' -> 'BTCUSDT'
+            slug = config_manager.get_target_slug()
+            symbol_to_close = slug.upper().replace("BITCOIN", "BTC") + 'USDT'
 
             if config_manager.is_paper_trading_mode():
                 print(f"PAPER TRADING MODE: Would place closing {closing_side} order.")

@@ -1,9 +1,7 @@
 numpy==1.26.4
 pandas
 pandas-ta
-requests
 vaderSentiment
-newsapi-python
 python-dotenv
 setuptools
-tweepy
+sanpy

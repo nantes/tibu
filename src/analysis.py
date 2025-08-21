@@ -31,14 +31,18 @@ class AnalysisEngine:
         # Create a copy to avoid modifying the original DataFrame
         df = price_df.copy()
 
-        # Calculate indicators using pandas_ta
-        df.ta.sma(length=50, append=True)
-        df.ta.rsi(length=14, append=True)
-        df.ta.bbands(length=20, append=True)
+        # Santiment data uses lowercase 'close'. Ensure our DataFrame does too.
+        if 'Close' in df.columns and 'close' not in df.columns:
+            df.rename(columns={'Close': 'close'}, inplace=True)
+
+        # Calculate indicators using pandas_ta on the 'close' column
+        df.ta.sma(close=df['close'], length=50, append=True)
+        df.ta.rsi(close=df['close'], length=14, append=True)
+        df.ta.bbands(close=df['close'], length=20, append=True)
 
         # Get the latest values
         latest = df.iloc[-1]
-        latest_close = latest['Close']
+        latest_close = latest['close']
 
         # Check for NaN values in the latest row for calculated indicators
         if pd.isna(latest['SMA_50']) or pd.isna(latest['RSI_14']) or pd.isna(latest['BBL_20_2.0']):

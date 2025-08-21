@@ -24,7 +24,7 @@ class TestPositionManager(unittest.TestCase):
         """Helper function to run a standard test case."""
         # Configure the mock ConfigManager for this specific test run
         self.mock_config_manager.is_paper_trading_mode.return_value = paper_mode
-        self.mock_config_manager.get_target_pair.return_value = 'XBTUSD'
+        self.mock_config_manager.get_target_slug.return_value = 'bitcoin'
 
         initial_quantity = 0.01
         initial_data = {
@@ -44,7 +44,7 @@ class TestPositionManager(unittest.TestCase):
             if should_place_order:
                 mock_place_order.assert_called_once()
                 # Check that the symbol was correctly constructed
-                self.assertEqual(mock_place_order.call_args[1]['symbol'], 'XBTUSDT')
+                self.assertEqual(mock_place_order.call_args[1]['symbol'], 'BTCUSDT')
             else:
                 mock_place_order.assert_not_called()
 

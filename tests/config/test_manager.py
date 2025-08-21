@@ -8,7 +8,7 @@ class TestConfigManager(unittest.TestCase):
     def setUp(self):
         """Set up a mock config for all tests."""
         self.mock_config_data = {
-            "target_pair": "ETHUSD",
+            "target_slug": "ethereum",
             "paper_trading_mode": False,
             "cycle_interval_seconds": 1800,
             "learning_rate": 0.1,
@@ -20,7 +20,7 @@ class TestConfigManager(unittest.TestCase):
         """Test successful loading of a config file."""
         with patch('builtins.open', mock_open(read_data=self.mock_config_json)):
             manager = ConfigManager()
-            self.assertEqual(manager.get_target_pair(), "ETHUSD")
+            self.assertEqual(manager.get_target_slug(), "ethereum")
             self.assertEqual(manager.is_paper_trading_mode(), False)
             self.assertEqual(manager.get_cycle_interval(), 1800)
             self.assertEqual(manager.get_learning_rate(), 0.1)
@@ -31,7 +31,7 @@ class TestConfigManager(unittest.TestCase):
         with patch('builtins.open', side_effect=FileNotFoundError):
             manager = ConfigManager()
             # Assert that some default values are loaded
-            self.assertEqual(manager.get_target_pair(), "XBTUSD")
+            self.assertEqual(manager.get_target_slug(), "bitcoin")
             self.assertEqual(manager.is_paper_trading_mode(), True)
             self.assertEqual(manager.get_cycle_interval(), 3600)
             self.assertEqual(manager.get_weights()['technical'], 1.0)
@@ -42,7 +42,7 @@ class TestConfigManager(unittest.TestCase):
         mock_data = json.dumps({})
         with patch('builtins.open', mock_open(read_data=mock_data)):
             manager = ConfigManager()
-            self.assertEqual(manager.get_target_pair(), "XBTUSD")
+            self.assertEqual(manager.get_target_slug(), "bitcoin")
             self.assertEqual(manager.is_paper_trading_mode(), True)
             self.assertEqual(manager.get_cycle_interval(), 3600)
             self.assertEqual(manager.get_learning_rate(), 0.05)

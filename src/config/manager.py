@@ -36,9 +36,9 @@ class ConfigManager:
             }
         }
 
-    def get_target_pair(self) -> str:
-        """Returns the target asset pair for Kraken."""
-        return self.config.get('target_pair', 'XBTUSD')
+    def get_target_slug(self) -> str:
+        """Returns the target asset slug for Santiment."""
+        return self.config.get('target_slug', 'bitcoin')
 
     def get_cycle_interval(self) -> int:
         """Returns the interval in seconds between analysis cycles."""
