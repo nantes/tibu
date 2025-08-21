@@ -8,12 +8,13 @@ from src.config.manager import ConfigManager
 from src.data_ingestion import get_ohlc_data
 from src.analysis import AnalysisEngine
 from src.sentiment.news_fetcher import get_crypto_news
-from src.sentiment.analyzer import analyze_sentiment, get_sentiment_signal
+from src.sentiment.twitter_fetcher import get_recent_tweets
+from src.sentiment.analyzer import get_blended_sentiment_score, get_sentiment_signal
 from src.derivatives.data_fetcher import get_derivatives_data
 from src.derivatives.analyzer import analyze_derivatives_data, get_derivatives_signal
 from src.narrative.analyzer import analyze_narratives, get_narrative_signal
-from src.microstructure.data_fetcher import get_ticker_data
-from src.microstructure.analyzer import analyze_spread, get_microstructure_signal
+from src.microstructure.data_fetcher import get_order_book_data
+from src.microstructure.analyzer import analyze_order_book, get_microstructure_signal
 from src.broker.mexc_client import place_order
 from src.broker.position_manager import check_and_update_trades
 from src.learning.optimizer import adjust_weights
@@ -38,8 +39,9 @@ def run_analysis_cycle(config_manager: ConfigManager, news_client: NewsApiClient
     # TODO: Create a more robust mapping system for pairs/symbols
     bybit_symbol = "BTCUSDT" if target_pair == "XBTUSD" else "ETHUSDT"
     derivatives_data = get_derivatives_data(kraken_pair=target_pair, bybit_symbol=bybit_symbol)
-    microstructure_data = get_ticker_data(pair=target_pair)
-    news_headlines = get_crypto_news(query='cryptocurrency', client=news_client)
+    microstructure_data = get_order_book_data(pair=target_pair)
+    news_data = get_crypto_news(query='cryptocurrency', client=news_client)
+    tweets = get_recent_tweets(query=f"${bybit_symbol.replace('USDT', '')}") # e.g., $BTC
     onchain_netflow_data = get_exchange_netflow_data()
 
     # --- Analysis & Signal Generation (The 5 Senses) ---
@@ -54,14 +56,14 @@ def run_analysis_cycle(config_manager: ConfigManager, news_client: NewsApiClient
     signals['derivatives'] = get_derivatives_signal(derivatives_metrics)
 
     # Microstructure Analysis
-    spread_metrics = analyze_spread(microstructure_data)
-    signals['microstructure'] = get_microstructure_signal(spread_metrics)
+    microstructure_metrics = analyze_order_book(microstructure_data)
+    current_price = derivatives_data.get('last_trade_price')
+    signals['microstructure'] = get_microstructure_signal(microstructure_metrics, current_price)
 
     # Sentiment Analysis
-    headlines = news_headlines.get('articles', [])
-    full_text = ". ".join(headlines)
-    sentiment_score = analyze_sentiment(full_text)
-    signals['sentiment'] = get_sentiment_signal(sentiment_score)
+    news_headlines = news_data.get('articles', [])
+    blended_score = get_blended_sentiment_score(news_headlines, tweets)
+    signals['sentiment'] = get_sentiment_signal(blended_score)
 
     # Narrative Analysis
     # Define a default list of narratives to check
@@ -78,7 +80,7 @@ def run_analysis_cycle(config_manager: ConfigManager, news_client: NewsApiClient
     print(f"--- TIBURON-01 FINAL DECISION: {final_decision} ---")
 
     if final_decision in ['LONG', 'SHORT']:
-        entry_price = float(microstructure_data.get('c', [None])[0]) # Last trade price
+        entry_price = derivatives_data.get('last_trade_price')
         if entry_price:
             quantity = 0.001  # Example quantity
             side = 'BUY' if final_decision == 'LONG' else 'SELL'
@@ -91,9 +93,9 @@ def run_analysis_cycle(config_manager: ConfigManager, news_client: NewsApiClient
             print("Could not determine entry price, skipping trade recording.")
 
     # --- Position Management & Learning ---
-    current_price = float(microstructure_data.get('c', [None])[0])
-    if current_price:
-        check_and_update_trades(current_price, config_manager)
+    price_for_pos_mgmt = derivatives_data.get('last_trade_price')
+    if price_for_pos_mgmt:
+        check_and_update_trades(price_for_pos_mgmt, config_manager)
 
     analyze_performance()
     adjust_weights(config_manager)

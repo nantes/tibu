@@ -3,6 +3,7 @@ import requests
 # Define API URLs
 KRAKEN_TICKER_URL = "https://api.kraken.com/0/public/Ticker"
 BYBIT_OI_URL = "https://api.bybit.com/v5/market/open-interest"
+BYBIT_FUNDING_URL = "https://api.bybit.com/v5/market/funding/history"
 
 def get_derivatives_data(kraken_pair: str, bybit_symbol: str) -> dict:
     """
@@ -66,6 +67,25 @@ def get_derivatives_data(kraken_pair: str, bybit_symbol: str) -> dict:
     except Exception as e:
         print(f"Failed to fetch Open Interest data from Bybit: {e}")
 
-    # --- 3. Merge and Return ---
+    # --- 3. Fetch Funding Rate from Bybit ---
+    funding_info = {}
+    try:
+        bybit_params = {'category': 'linear', 'symbol': bybit_symbol, 'limit': 1}
+        response = requests.get(BYBIT_FUNDING_URL, params=bybit_params)
+        response.raise_for_status()
+        bybit_data = response.json()
+        if bybit_data.get('retCode') != 0:
+            raise ValueError(f"Bybit API error: {bybit_data.get('retMsg')}")
+
+        funding_list = bybit_data.get('result', {}).get('list', [])
+        if funding_list:
+            funding_info['funding_rate'] = float(funding_list[0].get('fundingRate', 0))
+        else:
+            raise ValueError("No Funding Rate data found from Bybit.")
+
+    except Exception as e:
+        print(f"Failed to fetch Funding Rate data from Bybit: {e}")
+
+    # --- 4. Merge and Return ---
     # The ** operator merges dictionaries.
-    return {**price_info, **oi_info}
+    return {**price_info, **oi_info, **funding_info}

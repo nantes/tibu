@@ -1,53 +1,62 @@
+import numpy as np
 from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
 
 # Define a custom lexicon with scores for financial/crypto terms
 CRYPTO_LEXICON = {
-    'rally': 3.0,
-    'soaring': 3.0,
-    'highs': 2.0,
-    'moon': 3.5,
-    'bullish': 3.0,
-    'bearish': -3.0,
-    'crashing': -3.0,
-    'disaster': -3.0,
-    'plummeting': -3.0,
-    'dumping': -2.5,
+    'rally': 3.0, 'soaring': 3.0, 'highs': 2.0, 'moon': 3.5, 'bullish': 3.0,
+    'bearish': -3.0, 'crashing': -3.0, 'disaster': -3.0, 'plummeting': -3.0, 'dumping': -2.5,
 }
 
-# Create a single, reusable analyzer instance with the custom lexicon
+# Create a single, reusable analyzer instance
 _analyzer = SentimentIntensityAnalyzer()
 _analyzer.lexicon.update(CRYPTO_LEXICON)
 
-def get_sentiment_signal(average_score: float) -> int:
-    """
-    Generates a trading signal based on the average sentiment score.
-    This implements a contrarian strategy as per the TIBURON-01 protocol.
+def _get_text_sentiment(text: str) -> float:
+    """Helper function to analyze a single piece of text."""
+    if not isinstance(text, str): return 0.0
+    return _analyzer.polarity_scores(text)['compound']
 
-    :param average_score: The average sentiment score from news headlines.
+def get_blended_sentiment_score(
+    news_headlines: list[str],
+    tweets: list[str],
+    news_weight: float = 0.3,
+    twitter_weight: float = 0.7
+) -> float:
+    """
+    Calculates a blended sentiment score from news and Twitter,
+    giving more weight to the faster, more emotional Twitter data.
+
+    :param news_headlines: A list of news headline strings.
+    :param tweets: A list of tweet text strings.
+    :param news_weight: The weight to give to the news sentiment.
+    :param twitter_weight: The weight to give to the Twitter sentiment.
+    :return: A single, blended compound sentiment score.
+    """
+    # Calculate average sentiment for news
+    news_sentiments = [_get_text_sentiment(h) for h in news_headlines]
+    avg_news_sentiment = np.mean(news_sentiments) if news_sentiments else 0.0
+
+    # Calculate average sentiment for tweets
+    tweet_sentiments = [_get_text_sentiment(t) for t in tweets]
+    avg_tweet_sentiment = np.mean(tweet_sentiments) if tweet_sentiments else 0.0
+
+    # Calculate the weighted average
+    blended_score = (avg_news_sentiment * news_weight) + (avg_tweet_sentiment * twitter_weight)
+
+    return blended_score
+
+def get_sentiment_signal(blended_score: float) -> int:
+    """
+    Generates a trading signal based on the blended sentiment score.
+    This implements a contrarian strategy.
+
+    :param blended_score: The blended sentiment score from news and tweets.
     :return: 1 for BUY, -1 for SELL, 0 for NEUTRAL.
     """
     # Contrarian approach:
-    # Extreme Fear (very negative score) -> BUY signal
-    if average_score <= -0.5:
-        return 1 # BUY
-    # Extreme Greed (very positive score) -> SELL signal
-    elif average_score >= 0.5:
-        return -1 # SELL
-    # Otherwise, the market is not at an emotional extreme
+    if blended_score <= -0.5: # Extreme Fear -> BUY
+        return 1
+    elif blended_score >= 0.5: # Extreme Greed -> SELL
+        return -1
     else:
-        return 0 # NEUTRAL
-
-def analyze_sentiment(text: str) -> float:
-    """
-    Analyzes the sentiment of a given text using a VADER analyzer
-    customized with a crypto/financial lexicon.
-
-    :param text: The text string to analyze.
-    :return: A float representing the compound sentiment score.
-             Ranges from -1 (most negative) to +1 (most positive).
-    """
-    if not isinstance(text, str):
-        return 0.0
-
-    sentiment_dict = _analyzer.polarity_scores(text)
-    return sentiment_dict['compound']
+        return 0

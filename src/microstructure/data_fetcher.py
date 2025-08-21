@@ -1,19 +1,20 @@
 import requests
 
-KRAKEN_API_URL = "https://api.kraken.com/0/public/Ticker"
+KRAKEN_ORDER_BOOK_URL = "https://api.kraken.com/0/public/Depth"
 
-def get_ticker_data(pair: str) -> dict:
+def get_order_book_data(pair: str, count: int = 100) -> dict:
     """
-    Fetches ticker data from Kraken for microstructure analysis.
+    Fetches Level 2 order book data (bids and asks) from Kraken.
 
     :param pair: The asset pair to fetch data for (e.g., 'XBTUSD').
-    :return: A dictionary containing the ticker information for the specified pair.
+    :param count: The number of bid/ask levels to retrieve.
+    :return: A dictionary containing the 'bids' and 'asks' lists.
              Returns an empty dictionary if an error occurs.
     """
-    params = {'pair': pair}
+    params = {'pair': pair, 'count': count}
 
     try:
-        response = requests.get(KRAKEN_API_URL, params=params)
+        response = requests.get(KRAKEN_ORDER_BOOK_URL, params=params)
         response.raise_for_status()
         data = response.json()
 
@@ -30,8 +31,8 @@ def get_ticker_data(pair: str) -> dict:
         return result[actual_pair_key]
 
     except requests.exceptions.RequestException as e:
-        print(f"An error occurred while fetching microstructure data from Kraken: {e}")
+        print(f"An error occurred while fetching order book data from Kraken: {e}")
         return {}
     except (ValueError, KeyError, StopIteration) as e:
-        print(f"An error occurred while parsing microstructure data from Kraken: {e}")
+        print(f"An error occurred while parsing order book data from Kraken: {e}")
         return {}

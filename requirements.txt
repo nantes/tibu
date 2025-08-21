@@ -6,3 +6,4 @@ vaderSentiment
 newsapi-python
 python-dotenv
 setuptools
+tweepy
