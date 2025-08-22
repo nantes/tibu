@@ -47,7 +47,7 @@ def get_all_metrics(slug: str) -> dict:
 
     try:
         # Execute the query
-        response = san.graphql(query)
+        response = san.graphql.execute_gql(query)
 
         # The response is a nested dictionary. We parse it into a flat structure.
         # sanpy aliases metrics to getMetric_0, getMetric_1, etc.
