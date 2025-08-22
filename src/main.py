@@ -10,7 +10,8 @@ from src.analysis import AnalysisEngine
 from src.derivatives.analyzer import analyze_derivatives_data, get_derivatives_signal
 from src.sentiment.analyzer import analyze_sentiment_data, get_sentiment_signal
 from src.onchain.analyzer import analyze_onchain_data, get_onchain_signal
-from src.broker.mexc_client import place_order
+from src.broker.mexc_client import place_order, get_usdt_balance
+from src.risk.position_sizer import calculate_position_size
 from src.broker.position_manager import check_and_update_trades
 from src.learning.optimizer import adjust_weights
 from src.trade_recorder.recorder import record_trade
@@ -57,18 +58,43 @@ def run_analysis_cycle(config_manager: ConfigManager):
     if final_decision in ['LONG', 'SHORT']:
         entry_price = price_df['close'].iloc[-1] if not price_df.empty else None
         if entry_price:
-            # TODO: Make quantity and symbol mapping dynamic
-            quantity = 0.001
             symbol = "BTCUSDT" if target_slug == "bitcoin" else "ETHUSDT"
             side = 'BUY' if final_decision == 'LONG' else 'SELL'
 
-            if not config_manager.is_paper_trading_mode():
-                place_order(symbol=symbol, side=side, order_type='MARKET', quantity=quantity)
+            # Define Stop Loss (e.g., 2% away from entry price)
+            stop_loss_pct = 0.02
+            if side == 'BUY':
+                stop_loss_price = entry_price * (1 - stop_loss_pct)
+            else: # SHORT
+                stop_loss_price = entry_price * (1 + stop_loss_pct)
+
+            # Get Balance and Calculate Position Size
+            usdt_balance = get_usdt_balance()
+            risk_pct = config_manager.get_risk_pct()
+
+            if usdt_balance > 0:
+                quantity = calculate_position_size(
+                    account_balance_usdt=usdt_balance,
+                    risk_per_trade_pct=risk_pct,
+                    entry_price=entry_price,
+                    stop_loss_price=stop_loss_price,
+                    symbol=symbol
+                )
+                print(f"Calculated position size: {quantity} {symbol.replace('USDT', '')}")
             else:
-                print(f"PAPER TRADING MODE: Would place {side} order for {quantity} of {symbol}.")
-            record_trade(final_decision, 'PENDING', entry_price, quantity, list(signals.values()))
+                print("Could not retrieve USDT balance or balance is zero. Cannot calculate position size.")
+                quantity = 0 # Skip trade if balance is not available
+
+            if quantity > 0:
+                if not config_manager.is_paper_trading_mode():
+                    place_order(symbol=symbol, side=side, order_type='MARKET', quantity=quantity)
+                else:
+                    print(f"PAPER TRADING MODE: Would place {side} order for {quantity} of {symbol}.")
+                record_trade(final_decision, 'PENDING', entry_price, quantity, list(signals.values()))
+            else:
+                print("Skipping trade due to zero quantity.")
         else:
-            print("Could not determine entry price, skipping trade recording.")
+            print("Could not determine entry price, skipping trade execution.")
 
     # 5. Manage Positions & Learn
     current_price = price_df['close'].iloc[-1] if not price_df.empty else None
