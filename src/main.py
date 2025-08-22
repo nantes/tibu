@@ -11,8 +11,8 @@ from src.derivatives.analyzer import analyze_derivatives_data, get_derivatives_s
 from src.sentiment.analyzer import analyze_sentiment_data, get_sentiment_signal
 from src.sentiment.news_analyzer import fetch_asset_news, get_vader_sentiment_score
 from src.onchain.analyzer import analyze_onchain_data, get_onchain_signal
+from src.volatility.analyzer import get_normalized_atr, get_volatility_signal
 from src.broker.mexc_client import place_order, place_sl_tp_order, get_usdt_balance
-from src.broker.mexc_client import place_order, get_usdt_balance
 from src.risk.position_sizer import calculate_position_size
 from src.broker.position_manager import check_and_update_trades
 from src.learning.optimizer import adjust_weights
@@ -53,6 +53,14 @@ def run_analysis_cycle(config_manager: ConfigManager):
     # On-chain Analysis
     onchain_metrics = analyze_onchain_data(all_data)
     signals['onchain'] = get_onchain_signal(onchain_metrics)
+
+    # Volatility Analysis
+    min_volatility = config_manager.get('volatility_min_threshold_pct')
+    max_volatility = config_manager.get('volatility_max_threshold_pct')
+    normalized_atr = get_normalized_atr(price_df)
+    signals['volatility'] = get_volatility_signal(normalized_atr, min_volatility, max_volatility)
+    print(f"Volatility Signal: {signals['volatility']} (NATR: {normalized_atr:.4f}%)")
+
 
     # 3. Get Final Decision
     final_decision = engine.analyze(signals)

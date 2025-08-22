@@ -16,6 +16,8 @@
         "derivatives": 1.0,
         "onchain": 1.0
     },
+    "volatility_min_threshold_pct": 0.5,
+    "volatility_max_threshold_pct": 5.0,
     "sentiment_fusion_weights": {
         "santiment": 0.6,
         "vader": 0.4
