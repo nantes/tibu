@@ -60,9 +60,17 @@ class ConfigManager:
         """Returns the asset symbol mapping."""
         return self.config.get('asset_mapping', {})
 
-      def get_risk_pct(self) -> float:
+    def get_risk_pct(self) -> float:
         """Returns the risk percentage per trade."""
         return self.config.get('risk_per_trade_pct', 0.01)
+
+    def get_sentiment_fusion_weights(self) -> dict:
+        """Returns the fusion weights for sentiment analysis."""
+        return self.config.get('sentiment_fusion_weights', {'santiment': 0.5, 'vader': 0.5})
+
+    def get_extreme_sentiment_threshold(self) -> float:
+        """Returns the extreme sentiment threshold."""
+        return self.config.get('EXTREME_SENTIMENT_THRESHOLD', 0.5)
 
     def save_weights(self, new_weights: dict):
         """

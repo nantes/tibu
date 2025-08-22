@@ -13,7 +13,9 @@ class TestConfigManager(unittest.TestCase):
             "cycle_interval_seconds": 1800,
             "learning_rate": 0.1,
             "risk_per_trade_pct": 0.02,
-            "weights": {"technical": 2.0}
+            "weights": {"technical": 2.0},
+            "sentiment_fusion_weights": {"santiment": 0.7, "vader": 0.3},
+            "EXTREME_SENTIMENT_THRESHOLD": 0.6
         }
         self.mock_config_json = json.dumps(self.mock_config_data)
 
@@ -49,6 +51,17 @@ class TestConfigManager(unittest.TestCase):
             self.assertEqual(manager.get_cycle_interval(), 3600)
             self.assertEqual(manager.get_learning_rate(), 0.05)
             self.assertEqual(manager.get_risk_pct(), 0.01) # Default value
+            # Test new getters for default values
+            self.assertEqual(manager.get_sentiment_fusion_weights(), {'santiment': 0.5, 'vader': 0.5})
+            self.assertEqual(manager.get_extreme_sentiment_threshold(), 0.5)
+
+    def test_get_sentiment_fusion_config(self):
+        """Test the new getters for sentiment fusion configuration."""
+        with patch('builtins.open', mock_open(read_data=self.mock_config_json)):
+            manager = ConfigManager()
+            self.assertEqual(manager.get_sentiment_fusion_weights(), {"santiment": 0.7, "vader": 0.3})
+            self.assertEqual(manager.get_extreme_sentiment_threshold(), 0.6)
+
 
     @patch('src.config.manager.json.dump')
     def test_save_weights(self, mock_json_dump):
