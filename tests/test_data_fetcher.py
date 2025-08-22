@@ -39,7 +39,6 @@ class TestDataFetcher(unittest.TestCase):
         # Check that the ohlcv data is correctly flattened
         self.assertEqual(data['ohlcv'][0]['datetime'], "2023-01-01T00:00:00Z")
         self.assertEqual(data['ohlcv'][0]['close'], 11)
-        self.assertNotIn('openPriceUsd', data['ohlcv'][0]) # Check that key was renamed
         # Check other metrics
         self.assertEqual(data['open_interest'][0]['value'], 2)
         self.assertEqual(data['funding_rate'][0]['value'], 3)

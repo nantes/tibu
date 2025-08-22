@@ -7,27 +7,20 @@ def get_all_metrics(slug: str) -> dict:
     Fetches all required metrics for a given asset from the Santiment API
     using a single, unified GraphQL query.
     """
-    # Set the Santiment API key from environment variables
-    # The sanpy library automatically picks it up if it's set
     if not os.getenv("SANTIMENT_API_KEY"):
         print("Warning: SANTIMENT_API_KEY not found. Fetching data will fail.")
         return {}
 
-    # Define time range for the query. Santiment API requires UTC datetime strings.
     to_date = datetime.now(timezone.utc)
     from_date_60d = to_date - timedelta(days=60)
     from_date_30d = to_date - timedelta(days=30)
     from_date_2d = to_date - timedelta(days=2)
 
-    # Format dates to ISO 8601 with 'Z' for UTC
     to_date_str = to_date.isoformat().replace('+00:00', 'Z')
     from_date_60d_str = from_date_60d.isoformat().replace('+00:00', 'Z')
     from_date_30d_str = from_date_30d.isoformat().replace('+00:00', 'Z')
     from_date_2d_str = from_date_2d.isoformat().replace('+00:00', 'Z')
 
-
-    # This is a large, multi-part GraphQL query constructed as a string.
-    # It fetches all the data we need in a single API call.
     query = f"""
     {{
       ohlc(
@@ -112,13 +105,8 @@ def get_all_metrics(slug: str) -> dict:
     """
 
     try:
-        # Execute the query
         response = san.graphql.execute_gql(query)
-
-        # The response contains a direct 'ohlc' field and aliased getMetric fields
         ohlc_data = response.get('ohlc', [])
-
-        # Rename keys to match the expected format (e.g., 'openPriceUsd' -> 'open')
         parsed_ohlcv = [
             {
                 'datetime': item['datetime'],
