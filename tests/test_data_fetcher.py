@@ -17,7 +17,7 @@ class TestDataFetcher(unittest.TestCase):
                 "timeseriesData": [
                     {
                         "datetime": "2023-01-01T00:00:00Z",
-                        "valueOhlc": {"open": 10, "high": 12, "low": 9, "close": 11, "volume": 1000}
+                        "valueOhlc": {"open": 10, "high": 12, "low": 9, "close": 11}
                     }
                 ]
             },
@@ -38,7 +38,7 @@ class TestDataFetcher(unittest.TestCase):
         # Check that the ohlcv data is correctly flattened
         self.assertEqual(data['ohlcv'][0]['datetime'], "2023-01-01T00:00:00Z")
         self.assertEqual(data['ohlcv'][0]['close'], 11)
-        self.assertEqual(data['ohlcv'][0]['volume'], 1000)
+        self.assertNotIn('volume', data['ohlcv'][0])
         # Check other metrics
         self.assertEqual(data['open_interest'][0]['value'], 2)
         self.assertEqual(data['funding_rate'][0]['value'], 3)

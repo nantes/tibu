@@ -1,6 +1,6 @@
 import os
 import san
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 def get_all_metrics(slug: str) -> dict:
     """
@@ -13,9 +13,18 @@ def get_all_metrics(slug: str) -> dict:
         print("Warning: SANTIMENT_API_KEY not found. Fetching data will fail.")
         return {}
 
-    # Define time range for the query (last 60 days for TA)
-    to_date = datetime.now()
-    from_date = to_date - timedelta(days=60)
+    # Define time range for the query. Santiment API requires UTC datetime strings.
+    to_date = datetime.now(timezone.utc)
+    from_date_60d = to_date - timedelta(days=60)
+    from_date_30d = to_date - timedelta(days=30)
+    from_date_2d = to_date - timedelta(days=2)
+
+    # Format dates to ISO 8601 with 'Z' for UTC
+    to_date_str = to_date.isoformat().replace('+00:00', 'Z')
+    from_date_60d_str = from_date_60d.isoformat().replace('+00:00', 'Z')
+    from_date_30d_str = from_date_30d.isoformat().replace('+00:00', 'Z')
+    from_date_2d_str = from_date_2d.isoformat().replace('+00:00', 'Z')
+
 
     # This is a large, multi-part GraphQL query constructed as a string.
     # It fetches all the data we need in a single API call.
@@ -24,19 +33,19 @@ def get_all_metrics(slug: str) -> dict:
       getMetric(metric: "price_ohlcv") {{
         timeseriesData(
           slug: "{slug}",
-          from: "{from_date.isoformat()}",
-          to: "{to_date.isoformat()}",
+          from: "{from_date_60d_str}",
+          to: "{to_date_str}",
           interval: "1d"
         ) {{
           datetime
-          valueOhlc {{ open high low close volume }}
+          valueOhlc {{ open high low close }}
         }}
       }}
       getMetric(metric: "open_interest_aggregated") {{
         timeseriesData(
           slug: "{slug}",
-          from: "{(to_date - timedelta(days=2)).isoformat()}",
-          to: "{to_date.isoformat()}",
+          from: "{from_date_2d_str}",
+          to: "{to_date_str}",
           interval: "1d"
         ) {{
           datetime
@@ -46,8 +55,8 @@ def get_all_metrics(slug: str) -> dict:
       getMetric(metric: "funding_rates_aggregated_by_exchange") {{
         timeseriesData(
           slug: "{slug}",
-          from: "{(to_date - timedelta(days=2)).isoformat()}",
-          to: "{to_date.isoformat()}",
+          from: "{from_date_2d_str}",
+          to: "{to_date_str}",
           interval: "8h"
         ) {{
           datetime
@@ -57,8 +66,8 @@ def get_all_metrics(slug: str) -> dict:
       getMetric(metric: "social_volume_total") {{
         timeseriesData(
           slug: "{slug}",
-          from: "{(to_date - timedelta(days=2)).isoformat()}",
-          to: "{to_date.isoformat()}",
+          from: "{from_date_2d_str}",
+          to: "{to_date_str}",
           interval: "1d"
         ) {{
           datetime
@@ -68,8 +77,8 @@ def get_all_metrics(slug: str) -> dict:
       getMetric(metric: "sentiment_balance_total") {{
         timeseriesData(
           slug: "{slug}",
-          from: "{(to_date - timedelta(days=2)).isoformat()}",
-          to: "{to_date.isoformat()}",
+          from: "{from_date_2d_str}",
+          to: "{to_date_str}",
           interval: "1d"
         ) {{
           datetime
@@ -79,8 +88,8 @@ def get_all_metrics(slug: str) -> dict:
       getMetric(metric: "exchange_inflow") {{
         timeseriesData(
           slug: "{slug}",
-          from: "{(to_date - timedelta(days=30)).isoformat()}",
-          to: "{to_date.isoformat()}",
+          from: "{from_date_30d_str}",
+          to: "{to_date_str}",
           interval: "1d"
         ) {{
           datetime
@@ -90,8 +99,8 @@ def get_all_metrics(slug: str) -> dict:
       getMetric(metric: "exchange_outflow") {{
         timeseriesData(
           slug: "{slug}",
-          from: "{(to_date - timedelta(days=30)).isoformat()}",
-          to: "{to_date.isoformat()}",
+          from: "{from_date_30d_str}",
+          to: "{to_date_str}",
           interval: "1d"
         ) {{
           datetime
