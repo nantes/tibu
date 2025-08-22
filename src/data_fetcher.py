@@ -30,16 +30,17 @@ def get_all_metrics(slug: str) -> dict:
     # It fetches all the data we need in a single API call.
     query = f"""
     {{
-      getMetric(metric: "price_ohlcv") {{
-        timeseriesData(
+      ohlc(
           slug: "{slug}",
           from: "{from_date_60d_str}",
           to: "{to_date_str}",
           interval: "1d"
-        ) {{
-          datetime
-          valueOhlc {{ open high low close }}
-        }}
+      ) {{
+        datetime
+        openPriceUsd
+        highPriceUsd
+        lowPriceUsd
+        closePriceUsd
       }}
       getMetric(metric: "open_interest_aggregated") {{
         timeseriesData(
@@ -114,24 +115,29 @@ def get_all_metrics(slug: str) -> dict:
         # Execute the query
         response = san.graphql.execute_gql(query)
 
-        # The response is a nested dictionary. We parse it into a flat structure.
-        # sanpy aliases metrics to getMetric_0, getMetric_1, etc.
+        # The response contains a direct 'ohlc' field and aliased getMetric fields
+        ohlc_data = response.get('ohlc', [])
 
-        # Handle the nested 'valueOhlc' field for the ohlcv metric
-        ohlcv_data = response.get('getMetric_0', {}).get('timeseriesData', [])
+        # Rename keys to match the expected format (e.g., 'openPriceUsd' -> 'open')
         parsed_ohlcv = [
-            {'datetime': item['datetime'], **item['valueOhlc']}
-            for item in ohlcv_data if 'valueOhlc' in item and item['valueOhlc']
+            {
+                'datetime': item['datetime'],
+                'open': item.get('openPriceUsd'),
+                'high': item.get('highPriceUsd'),
+                'low': item.get('lowPriceUsd'),
+                'close': item.get('closePriceUsd')
+            }
+            for item in ohlc_data
         ]
 
         parsed_data = {
             "ohlcv": parsed_ohlcv,
-            "open_interest": response.get('getMetric_1', {}).get('timeseriesData', []),
-            "funding_rate": response.get('getMetric_2', {}).get('timeseriesData', []),
-            "social_volume": response.get('getMetric_3', {}).get('timeseriesData', []),
-            "sentiment_balance": response.get('getMetric_4', {}).get('timeseriesData', []),
-            "exchange_inflow": response.get('getMetric_5', {}).get('timeseriesData', []),
-            "exchange_outflow": response.get('getMetric_6', {}).get('timeseriesData', []),
+            "open_interest": response.get('getMetric_0', {}).get('timeseriesData', []),
+            "funding_rate": response.get('getMetric_1', {}).get('timeseriesData', []),
+            "social_volume": response.get('getMetric_2', {}).get('timeseriesData', []),
+            "sentiment_balance": response.get('getMetric_3', {}).get('timeseriesData', []),
+            "exchange_inflow": response.get('getMetric_4', {}).get('timeseriesData', []),
+            "exchange_outflow": response.get('getMetric_5', {}).get('timeseriesData', []),
         }
         return parsed_data
 
