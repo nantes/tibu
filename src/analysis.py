@@ -83,14 +83,23 @@ class AnalysisEngine:
         Calculates a final confluence score from all layer signals and
         returns a final trading signal ('LONG', 'SHORT', 'NEUTRAL').
         """
+        # --- Volatility Filter ---
+        # If volatility is unfavorable, immediately return NEUTRAL.
+        if market_data.get('volatility', 1) == 0:
+            print("Volatility filter activated. Market conditions unfavorable. Decision: NEUTRAL.")
+            return 'NEUTRAL'
+
         score = 0.0
-        all_layers = self.weights.keys()
-        for layer in all_layers:
+        # Exclude 'volatility' from score calculation; it's a filter, not a directional signal.
+        directional_layers = [k for k in self.weights.keys() if k != 'volatility']
+
+        for layer in directional_layers:
             signal = market_data.get(layer, 0)
             weight = self.weights.get(layer, 1.0)
             score += signal * weight
 
-        total_weight = sum(self.weights.values())
+        # Adjust total_weight to only include directional layers
+        total_weight = sum(self.weights.get(layer, 1.0) for layer in directional_layers)
         if total_weight == 0: return 'NEUTRAL'
 
         normalized_score = score / total_weight
