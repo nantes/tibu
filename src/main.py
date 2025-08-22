@@ -9,6 +9,7 @@ from src.data_fetcher import get_all_metrics
 from src.analysis import AnalysisEngine
 from src.derivatives.analyzer import analyze_derivatives_data, get_derivatives_signal
 from src.sentiment.analyzer import analyze_sentiment_data, get_sentiment_signal
+from src.sentiment.news_analyzer import fetch_asset_news, get_vader_sentiment_score
 from src.onchain.analyzer import analyze_onchain_data, get_onchain_signal
 from src.broker.mexc_client import place_order, place_sl_tp_order, get_usdt_balance
 from src.broker.mexc_client import place_order, get_usdt_balance
@@ -44,8 +45,10 @@ def run_analysis_cycle(config_manager: ConfigManager):
     signals['derivatives'] = get_derivatives_signal(derivatives_metrics)
 
     # Sentiment Analysis
+    news = fetch_asset_news(target_slug)
+    vader_score = get_vader_sentiment_score(news)
     sentiment_metrics = analyze_sentiment_data(all_data)
-    signals['sentiment'] = get_sentiment_signal(sentiment_metrics)
+    signals['sentiment'] = get_sentiment_signal(sentiment_metrics, vader_score=vader_score)
 
     # On-chain Analysis
     onchain_metrics = analyze_onchain_data(all_data)
