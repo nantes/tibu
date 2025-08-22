@@ -1,6 +1,6 @@
 import os
 import san
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 def get_all_metrics(slug: str) -> dict:
     """
@@ -13,46 +13,120 @@ def get_all_metrics(slug: str) -> dict:
         print("Warning: SANTIMENT_API_KEY not found. Fetching data will fail.")
         return {}
 
-    # Define time range for the query (last 60 days for TA)
-    to_date = datetime.now()
-    from_date = to_date - timedelta(days=60)
+    # Define time range for the query. Santiment API requires UTC datetime strings.
+    to_date = datetime.now(timezone.utc)
+    from_date_60d = to_date - timedelta(days=60)
+    from_date_30d = to_date - timedelta(days=30)
+    from_date_2d = to_date - timedelta(days=2)
+
+    # Format dates to ISO 8601 with 'Z' for UTC
+    to_date_str = to_date.isoformat().replace('+00:00', 'Z')
+    from_date_60d_str = from_date_60d.isoformat().replace('+00:00', 'Z')
+    from_date_30d_str = from_date_30d.isoformat().replace('+00:00', 'Z')
+    from_date_2d_str = from_date_2d.isoformat().replace('+00:00', 'Z')
+
 
     # This is a large, multi-part GraphQL query constructed as a string.
     # It fetches all the data we need in a single API call.
     query = f"""
     {{
-      getMetric(metric: "price_ohlcv", slug: "{slug}", from: "{from_date.isoformat()}", to: "{to_date.isoformat()}", interval: "1d") {{
-        timeseriesData {{ datetime open high low close volume }}
+      getMetric(metric: "price_ohlcv") {{
+        timeseriesData(
+          slug: "{slug}",
+          from: "{from_date_60d_str}",
+          to: "{to_date_str}",
+          interval: "1d",
+          aggregation: "OHLC"
+        ) {{
+          datetime
+          valueOhlc {{ open high low close }}
+        }}
       }}
-      getMetric(metric: "open_interest_aggregated", slug: "{slug}", from: "{to_date - timedelta(days=2)}", to: "{to_date.isoformat()}", interval: "1d") {{
-        timeseriesData {{ datetime value }}
+      getMetric(metric: "open_interest_aggregated") {{
+        timeseriesData(
+          slug: "{slug}",
+          from: "{from_date_2d_str}",
+          to: "{to_date_str}",
+          interval: "1d"
+        ) {{
+          datetime
+          value
+        }}
       }}
-      getMetric(metric: "funding_rates_aggregated_by_exchange", slug: "{slug}", from: "{to_date - timedelta(days=2)}", to: "{to_date.isoformat()}", interval: "8h") {{
-        timeseriesData {{ datetime value }}
+      getMetric(metric: "funding_rates_aggregated_by_exchange") {{
+        timeseriesData(
+          slug: "{slug}",
+          from: "{from_date_2d_str}",
+          to: "{to_date_str}",
+          interval: "8h"
+        ) {{
+          datetime
+          value
+        }}
       }}
-      getMetric(metric: "social_volume_total", slug: "{slug}", from: "{to_date - timedelta(days=2)}", to: "{to_date.isoformat()}", interval: "1d") {{
-        timeseriesData {{ datetime value }}
+      getMetric(metric: "social_volume_total") {{
+        timeseriesData(
+          slug: "{slug}",
+          from: "{from_date_2d_str}",
+          to: "{to_date_str}",
+          interval: "1d"
+        ) {{
+          datetime
+          value
+        }}
       }}
-      getMetric(metric: "sentiment_balance_total", slug: "{slug}", from: "{to_date - timedelta(days=2)}", to: "{to_date.isoformat()}", interval: "1d") {{
-        timeseriesData {{ datetime value }}
+      getMetric(metric: "sentiment_balance_total") {{
+        timeseriesData(
+          slug: "{slug}",
+          from: "{from_date_2d_str}",
+          to: "{to_date_str}",
+          interval: "1d"
+        ) {{
+          datetime
+          value
+        }}
       }}
-      getMetric(metric: "exchange_inflow", slug: "{slug}", from: "{to_date - timedelta(days=30)}", to: "{to_date.isoformat()}", interval: "1d") {{
-        timeseriesData {{ datetime value }}
+      getMetric(metric: "exchange_inflow") {{
+        timeseriesData(
+          slug: "{slug}",
+          from: "{from_date_30d_str}",
+          to: "{to_date_str}",
+          interval: "1d"
+        ) {{
+          datetime
+          value
+        }}
       }}
-      getMetric(metric: "exchange_outflow", slug: "{slug}", from: "{to_date - timedelta(days=30)}", to: "{to_date.isoformat()}", interval: "1d") {{
-        timeseriesData {{ datetime value }}
+      getMetric(metric: "exchange_outflow") {{
+        timeseriesData(
+          slug: "{slug}",
+          from: "{from_date_30d_str}",
+          to: "{to_date_str}",
+          interval: "1d"
+        ) {{
+          datetime
+          value
+        }}
       }}
     }}
     """
 
     try:
         # Execute the query
-        response = san.graphql(query)
+        response = san.graphql.execute_gql(query)
 
         # The response is a nested dictionary. We parse it into a flat structure.
         # sanpy aliases metrics to getMetric_0, getMetric_1, etc.
+
+        # Handle the nested 'valueOhlc' field for the ohlcv metric
+        ohlcv_data = response.get('getMetric_0', {}).get('timeseriesData', [])
+        parsed_ohlcv = [
+            {'datetime': item['datetime'], **item['valueOhlc']}
+            for item in ohlcv_data if 'valueOhlc' in item and item['valueOhlc']
+        ]
+
         parsed_data = {
-            "ohlcv": response.get('getMetric_0', {}).get('timeseriesData', []),
+            "ohlcv": parsed_ohlcv,
             "open_interest": response.get('getMetric_1', {}).get('timeseriesData', []),
             "funding_rate": response.get('getMetric_2', {}).get('timeseriesData', []),
             "social_volume": response.get('getMetric_3', {}).get('timeseriesData', []),
