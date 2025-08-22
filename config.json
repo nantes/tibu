@@ -4,6 +4,11 @@
     "cycle_interval_seconds": 3600,
     "confluence_threshold": 0.7,
     "learning_rate": 0.05,
+    "asset_mapping": {
+        "bitcoin": "BTCUSDT",
+        "ethereum": "ETHUSDT",
+        "solana": "SOLUSDT"
+    },
     "weights": {
         "technical": 1.0,
         "sentiment": 1.0,
