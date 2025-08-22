@@ -58,7 +58,16 @@ def run_analysis_cycle(config_manager: ConfigManager):
     if final_decision in ['LONG', 'SHORT']:
         entry_price = price_df['close'].iloc[-1] if not price_df.empty else None
         if entry_price:
-            symbol = "BTCUSDT" if target_slug == "bitcoin" else "ETHUSDT"
+            # Get symbol from mapping
+            asset_map = config_manager.get_symbol_mapping()
+            symbol = asset_map.get(target_slug)
+
+            if not symbol:
+                print(f"ERROR: No symbol mapping found for slug {target_slug}. Skipping trade.")
+                return
+
+            # TODO: Make quantity dynamic
+            quantity = 0.001
             side = 'BUY' if final_decision == 'LONG' else 'SELL'
 
             # Define Stop Loss (e.g., 2% away from entry price)
