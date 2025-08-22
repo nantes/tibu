@@ -7,10 +7,13 @@ from dotenv import load_dotenv
 from src.config.manager import ConfigManager
 from src.data_fetcher import get_all_metrics
 from src.analysis import AnalysisEngine
-from src.derivatives.analyzer import analyze_derivatives_data, get_derivatives_signal
-from src.sentiment.analyzer import analyze_sentiment_data, get_sentiment_signal
+from src.derivatives.analyzer import analyze_derivatives_data
+from src.sentiment.analyzer import analyze_sentiment_data
 from src.sentiment.news_analyzer import fetch_asset_news, get_vader_sentiment_score
-from src.onchain.analyzer import analyze_onchain_data, get_onchain_signal
+from src.onchain.analyzer import analyze_onchain_data
+from src.signals.derivatives import get_derivatives_signal
+from src.signals.sentiment import get_sentiment_signal
+from src.signals.onchain import get_onchain_signal
 from src.broker.mexc_client import place_order, place_sl_tp_order, get_usdt_balance
 from src.broker.mexc_client import place_order, get_usdt_balance
 from src.risk.position_sizer import calculate_position_size
