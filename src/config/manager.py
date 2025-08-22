@@ -60,6 +60,10 @@ class ConfigManager:
         """Returns the asset symbol mapping."""
         return self.config.get('asset_mapping', {})
 
+      def get_risk_pct(self) -> float:
+        """Returns the risk percentage per trade."""
+        return self.config.get('risk_per_trade_pct', 0.01)
+
     def save_weights(self, new_weights: dict):
         """
         Updates the weights in the configuration and saves the entire config file.

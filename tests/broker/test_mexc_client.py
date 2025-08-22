@@ -87,5 +87,34 @@ class TestMexcClient(unittest.TestCase):
         self.assertIn('error', result)
         self.assertEqual(result['error'], 'API credentials not set.')
 
+    @patch('src.broker.mexc_client.get_account_info')
+    def test_get_usdt_balance(self, mock_get_account_info):
+        """Test the parsing of USDT balance from the account info response."""
+        # Case 1: Successful retrieval
+        mock_get_account_info.return_value = {
+            'balances': [
+                {'asset': 'BTC', 'free': '0.1', 'locked': '0.0'},
+                {'asset': 'USDT', 'free': '1234.56', 'locked': '100.0'},
+                {'asset': 'ETH', 'free': '2.5', 'locked': '0.0'}
+            ]
+        }
+        self.assertEqual(mexc_client.get_usdt_balance(), 1234.56)
+
+        # Case 2: USDT not in balances
+        mock_get_account_info.return_value = {
+            'balances': [
+                {'asset': 'BTC', 'free': '0.1', 'locked': '0.0'}
+            ]
+        }
+        self.assertEqual(mexc_client.get_usdt_balance(), 0.0)
+
+        # Case 3: API error
+        mock_get_account_info.return_value = {"error": "API key is invalid."}
+        self.assertEqual(mexc_client.get_usdt_balance(), 0.0)
+
+        # Case 4: Malformed response
+        mock_get_account_info.return_value = {"data": "malformed"}
+        self.assertEqual(mexc_client.get_usdt_balance(), 0.0)
+
 if __name__ == '__main__':
     unittest.main()

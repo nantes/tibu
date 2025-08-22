@@ -12,6 +12,7 @@ class TestConfigManager(unittest.TestCase):
             "paper_trading_mode": False,
             "cycle_interval_seconds": 1800,
             "learning_rate": 0.1,
+            "risk_per_trade_pct": 0.02,
             "weights": {"technical": 2.0}
         }
         self.mock_config_json = json.dumps(self.mock_config_data)
@@ -24,6 +25,7 @@ class TestConfigManager(unittest.TestCase):
             self.assertEqual(manager.is_paper_trading_mode(), False)
             self.assertEqual(manager.get_cycle_interval(), 1800)
             self.assertEqual(manager.get_learning_rate(), 0.1)
+            self.assertEqual(manager.get_risk_pct(), 0.02)
             self.assertEqual(manager.get_weights(), {"technical": 2.0})
 
     def test_load_config_file_not_found(self):
@@ -46,6 +48,7 @@ class TestConfigManager(unittest.TestCase):
             self.assertEqual(manager.is_paper_trading_mode(), True)
             self.assertEqual(manager.get_cycle_interval(), 3600)
             self.assertEqual(manager.get_learning_rate(), 0.05)
+            self.assertEqual(manager.get_risk_pct(), 0.01) # Default value
 
     @patch('src.config.manager.json.dump')
     def test_save_weights(self, mock_json_dump):

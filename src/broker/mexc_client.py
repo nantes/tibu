@@ -42,6 +42,27 @@ def get_account_info() -> dict:
         print(f"Error fetching account info: {e}")
         return {"error": str(e)}
 
+def get_usdt_balance() -> float:
+    """
+    Retrieves the free USDT balance from the account.
+    :return: The available USDT balance as a float, or 0.0 if not found or on error.
+    """
+    account_info = get_account_info()
+    if "error" in account_info or 'balances' not in account_info:
+        print("Could not retrieve account info or balances.")
+        return 0.0
+
+    for balance in account_info['balances']:
+        if balance['asset'] == 'USDT':
+            try:
+                return float(balance['free'])
+            except (ValueError, KeyError):
+                print("Error converting USDT balance to float.")
+                return 0.0
+
+    print("USDT balance not found.")
+    return 0.0
+
 def place_order(symbol: str, side: str, order_type: str, quantity: float) -> dict:
     """
     Places an order on the MEXC exchange.

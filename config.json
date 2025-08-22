@@ -3,6 +3,7 @@
     "paper_trading_mode": true,
     "cycle_interval_seconds": 3600,
     "confluence_threshold": 0.7,
+    "risk_per_trade_pct": 0.01,
     "learning_rate": 0.05,
     "asset_mapping": {
         "bitcoin": "BTCUSDT",
