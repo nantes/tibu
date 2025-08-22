@@ -1,26 +1,57 @@
-"""
-Placeholder for news fetching and VADER sentiment analysis.
-In a real scenario, this module would fetch news from an API
-and perform sentiment analysis on the headlines.
-"""
+import os
+from newsapi import NewsApiClient
+from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
+from dotenv import load_dotenv
 
-def fetch_asset_news(asset_slug: str) -> list:
-    """
-    Placeholder function to fetch news for a given asset.
-    """
-    print(f"INFO: (Placeholder) Fetching news for {asset_slug}...")
-    # In a real implementation, this would return a list of news articles.
-    return [
-        {"headline": "Crypto Market Surges as Bitcoin Hits New High"},
-        {"headline": "Regulatory Concerns Grow Over Stablecoins"},
-    ]
+load_dotenv()
 
-def get_vader_sentiment_score(news: list) -> float:
+def fetch_asset_news(asset_slug: str) -> list[str]:
     """
-    Placeholder function to calculate a VADER sentiment score from news.
-    Returns a fixed score for demonstration purposes.
+    Fetches news headlines for a given asset.
+
+    Args:
+        asset_slug: The slug of the asset (e.g., "bitcoin").
+
+    Returns:
+        A list of news headlines.
     """
-    print("INFO: (Placeholder) Calculating VADER score...")
-    # In a real implementation, this would perform VADER analysis on the news.
-    # Returning a slightly positive score for demonstration.
-    return 0.2
+    newsapi = NewsApiClient(api_key=os.getenv('NEWS_API_KEY'))
+    all_articles = newsapi.get_everything(q=asset_slug, language='en', sort_by='publishedAt', page_size=20)
+    headlines = [article['title'] for article in all_articles['articles']]
+    return headlines
+
+def get_vader_sentiment_score(headlines: list[str]) -> float:
+    """
+    Calculates the average VADER sentiment score for a list of headlines.
+
+    Args:
+        headlines: A list of news headlines.
+
+    Returns:
+        The average sentiment score.
+    """
+    sid = SentimentIntensityAnalyzer()
+    if not headlines:
+        return 0.0
+
+    sum_of_scores = 0
+    for headline in headlines:
+        sum_of_scores += sid.polarity_scores(headline)['compound']
+
+    average_score = sum_of_scores / len(headlines)
+    return average_score
+
+if __name__ == "__main__":
+    asset = "bitcoin"
+    print(f"Fetching news for {asset}...")
+    news_headlines = fetch_asset_news(asset)
+
+    if news_headlines:
+        print("\nRecent Headlines:")
+        for i, headline in enumerate(news_headlines):
+            print(f"{i+1}. {headline}")
+
+        sentiment_score = get_vader_sentiment_score(news_headlines)
+        print(f"\nAverage sentiment score: {sentiment_score}")
+    else:
+        print("No news found.")
