@@ -10,16 +10,23 @@ class TestDataFetcher(unittest.TestCase):
         """Test successful fetching and parsing of all metrics from Santiment."""
         # 1. Setup mocks
         mock_getenv.return_value = "dummy_api_key"
-        # This mock response simulates the structure of the GraphQL response
-        # where each metric is aliased to getMetric_<index>
+        # This mock response simulates the new nested structure for OHLCV
+        # and the flat structure for other metrics.
         mock_execute_gql.return_value = {
-            "getMetric_0": {"timeseriesData": [{"value": 1}]},
-            "getMetric_1": {"timeseriesData": [{"value": 2}]},
-            "getMetric_2": {"timeseriesData": [{"value": 3}]},
-            "getMetric_3": {"timeseriesData": [{"value": 4}]},
-            "getMetric_4": {"timeseriesData": [{"value": 5}]},
-            "getMetric_5": {"timeseriesData": [{"value": 6}]},
-            "getMetric_6": {"timeseriesData": [{"value": 7}]},
+            "getMetric_0": {
+                "timeseriesData": [
+                    {
+                        "datetime": "2023-01-01T00:00:00Z",
+                        "valueOhlc": {"open": 10, "high": 12, "low": 9, "close": 11, "volume": 1000}
+                    }
+                ]
+            },
+            "getMetric_1": {"timeseriesData": [{"datetime": "2023-01-01T00:00:00Z", "value": 2}]},
+            "getMetric_2": {"timeseriesData": [{"datetime": "2023-01-01T00:00:00Z", "value": 3}]},
+            "getMetric_3": {"timeseriesData": [{"datetime": "2023-01-01T00:00:00Z", "value": 4}]},
+            "getMetric_4": {"timeseriesData": [{"datetime": "2023-01-01T00:00:00Z", "value": 5}]},
+            "getMetric_5": {"timeseriesData": [{"datetime": "2023-01-01T00:00:00Z", "value": 6}]},
+            "getMetric_6": {"timeseriesData": [{"datetime": "2023-01-01T00:00:00Z", "value": 7}]},
         }
 
         # 2. Call the function
@@ -28,7 +35,11 @@ class TestDataFetcher(unittest.TestCase):
         # 3. Assertions
         self.assertTrue(mock_execute_gql.called)
         self.assertEqual(len(data), 7)
-        self.assertEqual(data['ohlcv'][0]['value'], 1)
+        # Check that the ohlcv data is correctly flattened
+        self.assertEqual(data['ohlcv'][0]['datetime'], "2023-01-01T00:00:00Z")
+        self.assertEqual(data['ohlcv'][0]['close'], 11)
+        self.assertEqual(data['ohlcv'][0]['volume'], 1000)
+        # Check other metrics
         self.assertEqual(data['open_interest'][0]['value'], 2)
         self.assertEqual(data['funding_rate'][0]['value'], 3)
         self.assertEqual(data['exchange_outflow'][0]['value'], 7)
