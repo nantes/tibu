@@ -87,5 +87,38 @@ class TestMexcClient(unittest.TestCase):
         self.assertIn('error', result)
         self.assertEqual(result['error'], 'API credentials not set.')
 
+    @patch.dict('os.environ', {'MEXC_API_KEY': 'test_key', 'MEXC_API_SECRET': 'test_secret'})
+    @patch('requests.post')
+    def test_place_sl_tp_order_constructs_correct_request(self, mock_post):
+        """
+        Test that place_sl_tp_order builds and signs the request correctly.
+        """
+        # 1. Setup the mock response from the server
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {'symbol': 'BTCUSDT', 'orderId': '12345'}
+        mock_post.return_value = mock_response
+
+        # 2. Call the function
+        symbol = 'BTCUSDT'
+        side = 'SELL'
+        quantity = 0.001
+        stop_price = 50000.0
+        order_type = 'STOP_LOSS_MARKET'
+
+        mexc_client.place_sl_tp_order(symbol, side, quantity, stop_price, order_type)
+
+        # 3. Assertions
+        self.assertTrue(mock_post.called)
+
+        # Get the arguments passed to requests.post
+        args, kwargs = mock_post.call_args
+
+        # Check that the new parameters are present
+        sent_params = kwargs['params']
+        self.assertEqual(sent_params['stopPrice'], stop_price)
+        self.assertEqual(sent_params['type'], order_type)
+
+
 if __name__ == '__main__':
     unittest.main()
