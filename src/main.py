@@ -10,6 +10,7 @@ from src.analysis import AnalysisEngine
 from src.derivatives.analyzer import analyze_derivatives_data, get_derivatives_signal
 from src.sentiment.analyzer import analyze_sentiment_data, get_sentiment_signal
 from src.onchain.analyzer import analyze_onchain_data, get_onchain_signal
+from src.broker.mexc_client import place_order, place_sl_tp_order, get_usdt_balance
 from src.broker.mexc_client import place_order, get_usdt_balance
 from src.risk.position_sizer import calculate_position_size
 from src.broker.position_manager import check_and_update_trades
@@ -58,6 +59,24 @@ def run_analysis_cycle(config_manager: ConfigManager):
     if final_decision in ['LONG', 'SHORT']:
         entry_price = price_df['close'].iloc[-1] if not price_df.empty else None
         if entry_price:
+            stop_loss_pct = config_manager.config.get('stop_loss_pct')
+            take_profit_pct = config_manager.config.get('take_profit_pct')
+
+            stop_loss_price = None
+            take_profit_price = None
+
+            if final_decision == 'LONG':
+                if stop_loss_pct is not None:
+                    stop_loss_price = entry_price * (1 - stop_loss_pct)
+                if take_profit_pct is not None:
+                    take_profit_price = entry_price * (1 + take_profit_pct)
+            elif final_decision == 'SHORT':
+                if stop_loss_pct is not None:
+                    stop_loss_price = entry_price * (1 + stop_loss_pct)
+                if take_profit_pct is not None:
+                    take_profit_price = entry_price * (1 - take_profit_pct)
+
+            # TODO: Make quantity and symbol mapping dynamic
             # Get symbol from mapping
             asset_map = config_manager.get_symbol_mapping()
             symbol = asset_map.get(target_slug)
@@ -70,6 +89,23 @@ def run_analysis_cycle(config_manager: ConfigManager):
             quantity = 0.001
             side = 'BUY' if final_decision == 'LONG' else 'SELL'
 
+            if not config_manager.is_paper_trading_mode():
+                main_order = place_order(symbol=symbol, side=side, order_type='MARKET', quantity=quantity)
+                if main_order and 'orderId' in main_order:
+                    if stop_loss_price:
+                        sl_side = 'SELL' if final_decision == 'LONG' else 'BUY'
+                        place_sl_tp_order(symbol=symbol, side=sl_side, quantity=quantity, stop_price=stop_loss_price, order_type='STOP_LOSS_MARKET')
+                    if take_profit_price:
+                        tp_side = 'SELL' if final_decision == 'LONG' else 'BUY'
+                        place_sl_tp_order(symbol=symbol, side=tp_side, quantity=quantity, stop_price=take_profit_price, order_type='TAKE_PROFIT_MARKET')
+            else:
+                print(f"PAPER TRADING MODE: Would place {side} order for {quantity} of {symbol}.")
+                if stop_loss_price:
+                    print(f"PAPER TRADING MODE: Would place STOP_LOSS_MARKET order at {stop_loss_price}.")
+                if take_profit_price:
+                    print(f"PAPER TRADING MODE: Would place TAKE_PROFIT_MARKET order at {take_profit_price}.")
+
+            record_trade(final_decision, 'PENDING', entry_price, quantity, list(signals.values()))
             # Define Stop Loss (e.g., 2% away from entry price)
             stop_loss_pct = 0.02
             if side == 'BUY':
