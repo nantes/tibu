@@ -24,5 +24,7 @@
     },
     "EXTREME_SENTIMENT_THRESHOLD": 0.5,
     "stop_loss_pct": 0.02,
-    "take_profit_pct": 0.04
+    "take_profit_pct": 0.04,
+    "long_term_sma_period": 200,
+    "threshold_pct": 0.05
 }
