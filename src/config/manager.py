@@ -60,7 +60,7 @@ class ConfigManager:
         """Returns the asset symbol mapping."""
         return self.config.get('asset_mapping', {})
 
-      def get_risk_pct(self) -> float:
+    def get_risk_pct(self) -> float:
         """Returns the risk percentage per trade."""
         return self.config.get('risk_per_trade_pct', 0.01)
 
