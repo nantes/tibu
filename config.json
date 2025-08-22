@@ -16,6 +16,11 @@
         "derivatives": 1.0,
         "onchain": 1.0
     },
+    "sentiment_fusion_weights": {
+        "santiment": 0.6,
+        "vader": 0.4
+    },
+    "EXTREME_SENTIMENT_THRESHOLD": 0.5,
     "stop_loss_pct": 0.02,
     "take_profit_pct": 0.04
 }
