@@ -116,3 +116,59 @@ def place_order(symbol: str, side: str, order_type: str, quantity: float) -> dic
         if e.response:
             print("Error response:", e.response.json())
         return {"error": str(e)}
+
+def place_sl_tp_order(symbol: str, side: str, quantity: float, stop_price: float, order_type: str) -> dict:
+    """
+    Places a Stop Loss or Take Profit order on the MEXC exchange.
+    Note: This function is designed to be called after a main order has been placed.
+
+    :param symbol: The trading symbol (e.g., 'BTCUSDT').
+    :param side: 'BUY' or 'SELL'.
+    :param quantity: The quantity to trade.
+    :param stop_price: The price at which to trigger the order.
+    :param order_type: 'STOP_LOSS_MARKET' or 'TAKE_PROFIT_MARKET'.
+    :return: A dictionary containing the API response.
+    """
+    api_key = os.getenv('MEXC_API_KEY')
+    api_secret = os.getenv('MEXC_API_SECRET')
+
+    if not api_key or not api_secret:
+        print("Error: MEXC API Key and/or Secret not configured.")
+        return {"error": "API credentials not set."}
+
+    endpoint = "/api/v3/order"
+    url = BASE_URL + endpoint
+
+    timestamp = int(time.time() * 1000)
+
+    params = {
+        'symbol': symbol,
+        'side': side,
+        'type': order_type,
+        'quantity': quantity,
+        'stopPrice': stop_price,
+        'timestamp': timestamp
+    }
+
+    query_string = '&'.join([f"{key}={value}" for key, value in params.items()])
+
+    signature = hmac.new(api_secret.encode('utf-8'), query_string.encode('utf-8'), hashlib.sha256).hexdigest()
+    params['signature'] = signature
+
+    headers = {
+        'X-MEXC-APIKEY': api_key,
+        'Content-Type': 'application/json'
+    }
+
+    try:
+        print(f"Placing {order_type} order for {quantity} {symbol} at {stop_price}...")
+        response = requests.post(url, headers=headers, params=params)
+        response.raise_for_status()
+        response_data = response.json()
+        print("Order placed successfully:", response_data)
+        return response_data
+    except requests.exceptions.RequestException as e:
+        print(f"Error placing order: {e}")
+        if e.response:
+            print("Error response:", e.response.json())
+        return {"error": str(e)}

@@ -10,6 +10,8 @@ class TestDataFetcher(unittest.TestCase):
         """Test successful fetching and parsing of all metrics from Santiment."""
         # 1. Setup mocks
         mock_getenv.return_value = "dummy_api_key"
+        # This mock response simulates the actual GraphQL structure, with a
+        # dedicated 'ohlc' field and aliased 'getMetric' fields.
         mock_execute_gql.return_value = {
             "ohlc": [
                 {

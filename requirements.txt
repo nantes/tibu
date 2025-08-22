@@ -5,3 +5,5 @@ vaderSentiment
 python-dotenv
 setuptools
 sanpy
+newsapi-python
+backtesting

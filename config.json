@@ -5,6 +5,11 @@
     "confluence_threshold": 0.7,
     "risk_per_trade_pct": 0.01,
     "learning_rate": 0.05,
+    "asset_mapping": {
+        "bitcoin": "BTCUSDT",
+        "ethereum": "ETHUSDT",
+        "solana": "SOLUSDT"
+    },
     "weights": {
         "technical": 1.0,
         "sentiment": 1.0,
@@ -12,5 +17,12 @@
         "onchain": 1.0
     },
     "volatility_min_threshold_pct": 0.5,
-    "volatility_max_threshold_pct": 5.0
+    "volatility_max_threshold_pct": 5.0,
+    "sentiment_fusion_weights": {
+        "santiment": 0.6,
+        "vader": 0.4
+    },
+    "EXTREME_SENTIMENT_THRESHOLD": 0.5,
+    "stop_loss_pct": 0.02,
+    "take_profit_pct": 0.04
 }
