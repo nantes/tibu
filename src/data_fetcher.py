@@ -35,8 +35,7 @@ def get_all_metrics(slug: str) -> dict:
           slug: "{slug}",
           from: "{from_date_60d_str}",
           to: "{to_date_str}",
-          interval: "1d",
-          aggregation: "OHLC"
+          interval: "1d"
         ) {{
           datetime
           valueOhlc {{ open high low close }}
