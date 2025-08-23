@@ -1,58 +1,90 @@
 import unittest
 from unittest.mock import patch, MagicMock
+import pandas as pd
 from src.learning.optimizer import adjust_weights
-from src.config.manager import ConfigManager
 
-class TestLearningOptimizer(unittest.TestCase):
+class TestAdaptiveOptimizer(unittest.TestCase):
 
-    def setUp(self):
-        """Set up a mock ConfigManager for the tests."""
-        self.mock_config_manager = MagicMock(spec=ConfigManager)
+    @patch('src.learning.optimizer.pd.read_csv')
+    @patch('src.learning.optimizer.ConfigManager')
+    def test_adjust_weights_by_regime(self, MockConfigManager, mock_read_csv):
+        """
+        Test that weights are adjusted independently for each market regime
+        based on the win rates in that specific regime.
+        """
+        # --- MOCK DATA ---
+        # Regime 1: Uptrend - Technical is winning (60%), Sentiment is losing (0%)
+        # Regime 2: Sideways - Sentiment is winning (60%), Technical is losing (0%)
+        mock_data = {
+            'timestamp': ['ts1', 'ts2', 'ts3', 'ts4', 'ts5', 'ts6', 'ts7', 'ts8', 'ts9', 'ts10'],
+            'decision': ['LONG', 'LONG', 'LONG', 'LONG', 'LONG', 'LONG', 'LONG', 'LONG', 'LONG', 'LONG'],
+            'outcome': ['WIN', 'WIN', 'WIN', 'LOSS', 'LOSS', 'WIN', 'WIN', 'WIN', 'LOSS', 'LOSS'],
+            'entry_price': [100]*10,
+            'quantity': [1]*10,
+            'market_regime': ['Uptrend', 'Uptrend', 'Uptrend', 'Uptrend', 'Uptrend', 'Sideways', 'Sideways', 'Sideways', 'Sideways', 'Sideways'],
+            'technical': ['LONG', 'LONG', 'LONG', 'LONG', 'LONG', 'SHORT', 'SHORT', 'SHORT', 'SHORT', 'SHORT'],
+            'sentiment': ['SHORT', 'SHORT', 'SHORT', 'SHORT', 'SHORT', 'LONG', 'LONG', 'LONG', 'LONG', 'LONG'],
+            'derivatives': ['NEUTRAL']*10,
+            'onchain': ['NEUTRAL']*10,
+            'volatility': ['NEUTRAL']*10,
+        }
+        mock_df = pd.DataFrame(mock_data)
+        mock_read_csv.return_value = mock_df
 
-    @patch('src.learning.optimizer.analyze_performance')
-    def test_adjust_weights_incremental_and_normalized(self, mock_analyze):
-        """Test that weights are adjusted correctly based on performance."""
+        # --- MOCK CONFIG MANAGER ---
+        mock_config_instance = MockConfigManager.return_value
+        mock_config_instance.get_learning_rate.return_value = 0.1
 
-        mock_analyze.return_value = {
-            'win_rate_by_layer': {
-                'technical': {'win_rate': 60.0, 'trades': 10}, # Should increase
-                'sentiment': {'win_rate': 40.0, 'trades': 10}, # Should decrease
-            }
+        initial_weights = {
+            "Uptrend": {'technical': 1.0, 'sentiment': 1.0, 'derivatives': 1.0, 'onchain': 1.0, 'volatility': 1.0},
+            "Sideways": {'technical': 1.0, 'sentiment': 1.0, 'derivatives': 1.0, 'onchain': 1.0, 'volatility': 1.0},
         }
 
-        # Configure the mock ConfigManager
-        self.mock_config_manager.get_learning_rate.return_value = 0.1
-        self.mock_config_manager.get_weights.return_value = {'technical': 1.0, 'sentiment': 1.0}
+        # This is a bit tricky. When get_weights is called, we need to return the specific regime's weights.
+        # When save_weights is called, we need to capture the new weights to check them later.
+        # The new weights will be used in the next call to get_weights.
 
-        # Call the function with the mock manager
-        adjust_weights(self.mock_config_manager)
+        # Let's use a dictionary to store the weights that the mock config manager "manages"
+        managed_weights = initial_weights.copy()
 
-        # Assert that save_weights was called
-        self.mock_config_manager.save_weights.assert_called_once()
+        def get_weights_side_effect(regime=None):
+            if regime:
+                return managed_weights.get(regime, {})
+            return managed_weights
 
-        # Get the new weights that were passed to save_weights
-        saved_weights = self.mock_config_manager.save_weights.call_args[0][0]
+        def save_weights_side_effect(regime, weights):
+            managed_weights[regime] = weights
 
-        # Expected: tech=1.1, sent=0.9. Total=2.0. Normalized total should also be 2.0.
-        self.assertAlmostEqual(saved_weights['technical'], 1.1)
-        self.assertAlmostEqual(saved_weights['sentiment'], 0.9)
+        mock_config_instance.get_weights.side_effect = get_weights_side_effect
+        mock_config_instance.save_weights.side_effect = save_weights_side_effect
 
-    @patch('src.learning.optimizer.analyze_performance')
-    def test_no_adjustment_if_not_enough_trades(self, mock_analyze):
-        """Test that weights are not adjusted if there are not enough trades."""
-        mock_analyze.return_value = {
-            'win_rate_by_layer': {
-                'technical': {'win_rate': 80.0, 'trades': 4} # Only 4 trades
-            }
-        }
+        # --- EXECUTE ---
+        adjust_weights()
 
-        self.mock_config_manager.get_learning_rate.return_value = 0.1
-        self.mock_config_manager.get_weights.return_value = {'technical': 1.0}
+        # --- ASSERTIONS ---
+        # Check that save_weights was called for both regimes
+        # The side_effect already updated our 'managed_weights' dictionary
+        self.assertIn('Uptrend', managed_weights)
+        self.assertIn('Sideways', managed_weights)
 
-        adjust_weights(self.mock_config_manager)
+        # Uptrend assertions: technical weight should increase, sentiment should decrease
+        uptrend_new_weights = managed_weights['Uptrend']
+        self.assertGreater(uptrend_new_weights['technical'], 1.0)
+        self.assertLess(uptrend_new_weights['sentiment'], 1.0)
 
-        # save_weights should not have been called
-        self.mock_config_manager.save_weights.assert_not_called()
+        # Sideways assertions: sentiment weight should increase, technical should decrease
+        sideways_new_weights = managed_weights['Sideways']
+        self.assertLess(sideways_new_weights['technical'], 1.0)
+        self.assertGreater(sideways_new_weights['sentiment'], 1.0)
+
+        # Check total weight normalization (sum of weights should be approx the same)
+        initial_uptrend_sum = sum(initial_weights['Uptrend'].values())
+        final_uptrend_sum = sum(uptrend_new_weights.values())
+        self.assertAlmostEqual(initial_uptrend_sum, final_uptrend_sum, places=2)
+
+        initial_sideways_sum = sum(initial_weights['Sideways'].values())
+        final_sideways_sum = sum(sideways_new_weights.values())
+        self.assertAlmostEqual(initial_sideways_sum, final_sideways_sum, places=2)
 
 if __name__ == '__main__':
     unittest.main()

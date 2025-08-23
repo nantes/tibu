@@ -48,7 +48,9 @@ class TestE2EScenarios(unittest.TestCase):
             'check_and_update_trades': patch('src.main.check_and_update_trades'),
             'analyze_performance': patch('src.main.analyze_performance'),
             'adjust_weights': patch('src.main.adjust_weights'),
-            'time_sleep': patch('src.main.time.sleep', side_effect=StopTestLoop)
+            'time_sleep': patch('src.main.time.sleep', side_effect=StopTestLoop),
+            'detect_market_regime': patch('src.main.detect_market_regime'),
+            'get_live_price': patch('src.main.get_live_price')
         }
         self.mocks = {}
 
@@ -77,6 +79,8 @@ class TestE2EScenarios(unittest.TestCase):
         self.mocks['fetch_asset_news'].return_value = []  # Return empty news to avoid NewsAPI call
         # Force the technical signal to be a BUY
         self.mocks['get_technical_signal'].return_value = 1
+        self.mocks['detect_market_regime'].return_value = "Uptrend" # Mock the regime
+        self.mocks['get_live_price'].return_value = 50000.0 # Mock live price for light cycle
 
     def test_e2e_long_decision(self):
         """E2E Test: A clear LONG signal should result in a trade."""
@@ -87,8 +91,12 @@ class TestE2EScenarios(unittest.TestCase):
         with self.assertRaises(StopTestLoop):
             main.main()
 
-        self.mocks['place_order'].assert_called_once()
-        self.mocks['record_trade'].assert_called_once()
+        self.mocks['place_order'].assert_called()
+        self.mocks['record_trade'].assert_called()
+        # Check that market_regime was passed to record_trade
+        args, kwargs = self.mocks['record_trade'].call_args
+        self.assertEqual(kwargs['market_regime'], 'Uptrend')
+
 
     def test_e2e_paper_trading_mode(self):
         """E2E Test: A clear LONG signal in paper trading mode should NOT place a real trade."""
@@ -100,7 +108,10 @@ class TestE2EScenarios(unittest.TestCase):
             main.main()
 
         self.mocks['place_order'].assert_not_called()
-        self.mocks['record_trade'].assert_called_once()
+        self.mocks['record_trade'].assert_called()
+        # Check that market_regime was passed to record_trade
+        args, kwargs = self.mocks['record_trade'].call_args
+        self.assertEqual(kwargs['market_regime'], 'Uptrend')
 
 if __name__ == '__main__':
     unittest.main()

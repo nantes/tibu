@@ -14,10 +14,27 @@
         "solana": "SOLUSDT"
     },
     "weights": {
-        "technical": 1.0,
-        "sentiment": 1.0,
-        "derivatives": 1.0,
-        "onchain": 1.0
+        "Uptrend": {
+            "technical": 1.0,
+            "sentiment": 0.5,
+            "derivatives": 1.0,
+            "onchain": 1.0,
+            "volatility": 1.0
+        },
+        "Downtrend": {
+            "technical": 1.0,
+            "sentiment": 0.5,
+            "derivatives": 1.0,
+            "onchain": 1.0,
+            "volatility": 1.0
+        },
+        "Sideways": {
+            "technical": 0.5,
+            "sentiment": 1.0,
+            "derivatives": 0.8,
+            "onchain": 1.0,
+            "volatility": 1.0
+        }
     },
     "volatility_min_threshold_pct": 0.5,
     "volatility_max_threshold_pct": 5.0,
