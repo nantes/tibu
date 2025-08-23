@@ -26,18 +26,22 @@ class TestE2EScenarios(unittest.TestCase):
 
         # Mock data designed to produce BUY signals from each layer
         self.mock_santiment_data = {
-            "ohlcv": [{'close': 50000}], # Provide a price for the execution module
-            "open_interest": [{'value': 900, 'datetime': '2025-09-29'}, {'value': 1000, 'datetime': '2025-09-30'}],
-            "funding_rate": [{'value': -0.1, 'datetime': '2025-09-30'}],
-            "sentiment_balance": [{'value': -0.6, 'datetime': '2025-09-30'}],
-            "exchange_inflow": [{'datetime': f'2025-08-{10+i}', 'value': i%5} for i in range(15)],
-            "exchange_outflow": [{'datetime': f'2025-08-{10+i}', 'value': i%2} for i in range(14)] + [{'datetime': '2025-08-24', 'value': 10000}]
+            # Price down, OI up, funding negative -> BUY
+            "ohlcv": [{'open': 52000, 'close': 51000, 'high': 52000, 'low': 51000}, {'open': 51000, 'close': 50000, 'high': 51000, 'low': 50000}],
+            "open_interest": [{'value': 900}, {'value': 1000}],
+            "funding_rate": [{'value': -0.1}],
+            # Extreme fear -> BUY
+            "sentiment_balance": [{'value': -0.9}],
+            # Extreme outflow -> BUY
+            "exchange_inflow": [{'datetime': f'2025-08-{10+i}', 'value': 100} for i in range(15)],
+            "exchange_outflow": [{'datetime': f'2025-08-{10+i}', 'value': 100} for i in range(14)] + [{'datetime': '2025-08-24', 'value': 10000}]
         }
 
         self.patchers = {
             'os_getenv': patch('src.data_fetcher.os.getenv'),
             'ConfigManager': patch('src.main.ConfigManager'),
             'get_all_metrics': patch('src.main.get_all_metrics'),
+            'fetch_asset_news': patch('src.main.fetch_asset_news'), # Mocking the news fetcher
             'get_technical_signal': patch('src.main.AnalysisEngine.get_technical_signal'), # Mocking the method directly
             'place_order': patch('src.main.place_order'),
             'record_trade': patch('src.main.record_trade'),
@@ -61,8 +65,12 @@ class TestE2EScenarios(unittest.TestCase):
         mock_cm_instance.get_target_slug.return_value = self.mock_config['target_slug']
         mock_cm_instance.get_cycle_interval.return_value = self.mock_config['cycle_interval_seconds']
         mock_cm_instance.get_weights.return_value = self.mock_config['weights']
+        # Configure the generic .get() method for volatility thresholds
+        mock_cm_instance.get.side_effect = lambda key: -1.0 if key == 'volatility_min_threshold_pct' else (1.0 if key == 'volatility_max_threshold_pct' else MagicMock())
+
 
         self.mocks['get_all_metrics'].return_value = self.mock_santiment_data
+        self.mocks['fetch_asset_news'].return_value = []  # Return empty news to avoid NewsAPI call
         # Force the technical signal to be a BUY
         self.mocks['get_technical_signal'].return_value = 1
 
