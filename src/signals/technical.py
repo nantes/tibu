@@ -1,30 +1,20 @@
 import pandas as pd
-import pandas_ta as ta
+from src.data.context import MarketDataContext
 
-def get_technical_signal(price_df: pd.DataFrame) -> int:
+def get_technical_signal(context: MarketDataContext) -> int:
     """
-    Generates a trading signal based on a confluence of technical indicators.
+    Generates a trading signal based on a confluence of technical indicators
+    using pre-computed data from the MarketDataContext.
     A signal is generated if at least 2 of 3 indicators agree.
     - Trend: Price vs. SMA(50)
     - Momentum: RSI(14)
     - Volatility: Bollinger Bands(20)
     """
-    if price_df.empty or len(price_df) < 50:  # Need at least 50 periods for SMA(50)
+    df = context.price_df
+    if df.empty or len(df) < 50:  # Need at least 50 periods for SMA(50)
         return 0
 
-    # Create a copy to avoid modifying the original DataFrame
-    df = price_df.copy()
-
-    # Santiment data uses lowercase 'close'. Ensure our DataFrame does too.
-    if 'Close' in df.columns and 'close' not in df.columns:
-        df.rename(columns={'Close': 'close'}, inplace=True)
-
-    # Calculate indicators using pandas_ta on the 'close' column
-    df.ta.sma(close=df['close'], length=50, append=True)
-    df.ta.rsi(close=df['close'], length=14, append=True)
-    df.ta.bbands(close=df['close'], length=20, append=True)
-
-    # Get the latest values
+    # Get the latest values from the context's DataFrame
     latest = df.iloc[-1]
     latest_close = latest['close']
 

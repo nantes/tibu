@@ -51,5 +51,5 @@ class AnalysisEngine:
         else:
             return 'NEUTRAL'
 
-    def get_technical_signal(self, price_df: pd.DataFrame) -> int:
-        return get_technical_signal(price_df)
+    def get_technical_signal(self, context) -> int: # Changed to accept context
+        return get_technical_signal(context)
