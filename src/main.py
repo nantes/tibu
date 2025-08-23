@@ -59,8 +59,8 @@ def run_analysis_cycle(config_manager: ConfigManager):
     signals['onchain'] = get_onchain_signal(onchain_metrics)
 
     # Volatility Analysis
-    min_volatility = config_manager.get('volatility_min_threshold_pct')
-    max_volatility = config_manager.get('volatility_max_threshold_pct')
+    min_volatility = config_manager.get_volatility_min_threshold_pct()
+    max_volatility = config_manager.get_volatility_max_threshold_pct()
     normalized_atr = get_normalized_atr(price_df)
     signals['volatility'] = get_volatility_signal(normalized_atr, min_volatility, max_volatility)
     print(f"Volatility Signal: {signals['volatility']} (NATR: {normalized_atr:.4f}%)")
@@ -74,8 +74,8 @@ def run_analysis_cycle(config_manager: ConfigManager):
     if final_decision in ['LONG', 'SHORT']:
         entry_price = price_df['close'].iloc[-1] if not price_df.empty else None
         if entry_price:
-            stop_loss_pct = config_manager.config.get('stop_loss_pct')
-            take_profit_pct = config_manager.config.get('take_profit_pct')
+            stop_loss_pct = config_manager.get_stop_loss_pct()
+            take_profit_pct = config_manager.get_take_profit_pct()
 
             stop_loss_price = None
             take_profit_price = None
