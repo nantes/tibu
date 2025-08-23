@@ -40,24 +40,26 @@ def run_analysis_cycle(config_manager: ConfigManager):
         print("CRITICAL ERROR: Could not fetch data from Santiment. Skipping cycle.")
         return None, None
 
-    # 2. Detect Market Regime
+    # 2. Create Market Context
     price_df = pd.DataFrame(all_data.get('ohlcv', []))
     if price_df.empty:
         print("CRITICAL ERROR: Price data is empty. Skipping cycle.")
         return None, None, None
 
+    market_context = MarketDataContext(price_df)
+
+    # 3. Detect Market Regime
     long_term_sma = config_manager.config.get('long_term_sma_period', 200)
     threshold_pct = config_manager.config.get('threshold_pct', 0.05)
-    current_regime = detect_market_regime(price_df, long_term_sma, threshold_pct)
+    current_regime = detect_market_regime(market_context, long_term_sma, threshold_pct)
     print(f"--- Detected Market Regime: {current_regime} ---")
 
-    # 3. Analyze all layers using regime-specific weights
+    # 4. Analyze all layers using regime-specific weights
     regime_weights = config_manager.get_weights(regime=current_regime)
     engine = AnalysisEngine(weights=regime_weights)
     signals = {}
 
-    # Technical Analysis & Context Creation
-    market_context = MarketDataContext(price_df)
+    # Technical Analysis
     signals['technical'] = engine.get_technical_signal(market_context)
 
     # Derivatives Analysis
