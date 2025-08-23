@@ -22,8 +22,9 @@ class MarketDataContext:
         """
         Calculates and attaches all necessary technical indicators to the internal DataFrame.
         """
-        # Simple Moving Average
+        # Simple Moving Averages
         self.price_df.ta.sma(length=50, append=True)
+        self.price_df.ta.sma(length=200, append=True)
 
         # Relative Strength Index
         self.price_df.ta.rsi(length=14, append=True)
