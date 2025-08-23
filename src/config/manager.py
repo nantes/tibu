@@ -60,9 +60,17 @@ class ConfigManager:
         """Checks if paper trading mode is active. Defaults to True (safe mode)."""
         return self.config.get('paper_trading_mode', True)
 
-    def get_weights(self) -> dict:
-        """Returns the weights for the analysis layers."""
-        return self.config.get('weights', self._get_default_config()['weights'])
+    def get_weights(self, regime: str = None) -> dict:
+        """
+        Returns the weights for the analysis layers.
+        If a regime is provided, it returns the weights for that specific regime.
+        Otherwise, it returns the entire weights dictionary.
+        """
+        all_weights = self.config.get('weights', {})
+        if regime:
+            default_weights = { "technical": 1.0, "sentiment": 1.0, "derivatives": 1.0, "onchain": 1.0, "volatility": 1.0 }
+            return all_weights.get(regime, default_weights)
+        return all_weights
 
     def get_learning_rate(self) -> float:
         """Returns the learning rate for the optimizer."""
@@ -100,13 +108,22 @@ class ConfigManager:
         """Returns the take profit percentage."""
         return self.config.get('take_profit_pct', 0.04)
 
-    def save_weights(self, new_weights: dict):
-        """
-        Updates the weights in the configuration and saves the entire config file.
-        """
-        self.config['weights'] = new_weights
+    def _save_config(self):
+        """Saves the current in-memory config to the JSON file."""
         try:
             with open(self.config_path, 'w') as f:
                 json.dump(self.config, f, indent=4)
         except IOError as e:
             print(f"Error saving config file: {e}")
+
+    def save_weights(self, regime: str, new_weights: dict):
+        """
+        Updates the weights for a specific regime and saves the config file.
+        """
+        if 'weights' not in self.config:
+            self.config['weights'] = {}
+        if regime not in self.config['weights']:
+            self.config['weights'][regime] = {}
+
+        self.config['weights'][regime] = new_weights
+        self._save_config()

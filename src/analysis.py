@@ -15,6 +15,8 @@ class AnalysisEngine:
         :param weights: A dictionary of weights for each analysis layer.
         :param confluence_threshold: The score threshold to trigger a LONG/SHORT signal.
         """
+        assert all(not isinstance(v, dict) for v in weights.values()), \
+            "FATAL: AnalysisEngine received a nested dictionary of weights instead of a specific regime's weights."
         self.weights = weights
         self.confluence_threshold = confluence_threshold
 

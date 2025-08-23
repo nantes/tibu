@@ -76,26 +76,50 @@ class TestConfigManager(unittest.TestCase):
 
 
     @patch('src.config.manager.json.dump')
-    def test_save_weights(self, mock_json_dump):
-        """Test that new weights are correctly saved to the config file."""
-        # Start with an initial config
-        with patch('builtins.open', mock_open(read_data=self.mock_config_json)) as mock_file:
+    def test_save_weights_for_regime(self, mock_json_dump):
+        """Test that new weights for a specific regime are correctly saved."""
+        # Use a config with the new structure
+        self.mock_config_data['weights'] = {
+            "Uptrend": {"technical": 1.0, "sentiment": 1.0},
+            "Downtrend": {"technical": 1.0, "sentiment": 1.0}
+        }
+        mock_config_json_regime = json.dumps(self.mock_config_data)
+
+        with patch('builtins.open', mock_open(read_data=mock_config_json_regime)) as mock_file:
             manager = ConfigManager()
 
-            # Define new weights and save them
-            new_weights = {"technical": 2.5, "sentiment": 0.5}
-            manager.save_weights(new_weights)
+            # Define new weights for a regime and save them
+            new_uptrend_weights = {"technical": 1.5, "sentiment": 0.8}
+            manager.save_weights("Uptrend", new_uptrend_weights)
 
             # Check that json.dump was called correctly
             mock_file.assert_called_with(manager.config_path, 'w')
 
             # The first argument to dump should be the updated config object
             updated_config_data = self.mock_config_data.copy()
-            updated_config_data['weights'] = new_weights
+            updated_config_data['weights']['Uptrend'] = new_uptrend_weights
 
             self.assertTrue(mock_json_dump.called)
-            # call_args[0][0] is the object that was passed to json.dump
             self.assertEqual(mock_json_dump.call_args[0][0], updated_config_data)
+
+    def test_get_weights_for_regime(self):
+        """Test that get_weights returns the correct weights for a given regime."""
+        self.mock_config_data['weights'] = {
+            "Uptrend": {"technical": 1.1, "sentiment": 1.2},
+            "Downtrend": {"technical": 0.8, "sentiment": 0.9}
+        }
+        mock_config_json_regime = json.dumps(self.mock_config_data)
+        with patch('builtins.open', mock_open(read_data=mock_config_json_regime)):
+            manager = ConfigManager()
+
+            uptrend_weights = manager.get_weights(regime="Uptrend")
+            self.assertEqual(uptrend_weights, {"technical": 1.1, "sentiment": 1.2})
+
+            downtrend_weights = manager.get_weights(regime="Downtrend")
+            self.assertEqual(downtrend_weights, {"technical": 0.8, "sentiment": 0.9})
+
+            all_weights = manager.get_weights()
+            self.assertEqual(all_weights, self.mock_config_data['weights'])
 
 if __name__ == '__main__':
     unittest.main()

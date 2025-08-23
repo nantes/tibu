@@ -25,6 +25,7 @@ from src.broker.position_manager import check_and_update_trades
 from src.learning.optimizer import adjust_weights
 from src.trade_recorder.recorder import record_trade
 from src.trade_recorder.performance_analyzer import analyze_performance
+from src.market_regime.detector import detect_market_regime
 
 def run_analysis_cycle(config_manager: ConfigManager):
     """
@@ -39,17 +40,26 @@ def run_analysis_cycle(config_manager: ConfigManager):
         print("CRITICAL ERROR: Could not fetch data from Santiment. Skipping cycle.")
         return None, None
 
-    # 2. Analyze all layers
-    engine = AnalysisEngine(weights=config_manager.get_weights())
-    signals = {}
-
-    # Technical Analysis & Context Creation
+    # 2. Create Market Context
     price_df = pd.DataFrame(all_data.get('ohlcv', []))
     if price_df.empty:
         print("CRITICAL ERROR: Price data is empty. Skipping cycle.")
-        return None, None
+        return None, None, None
 
     market_context = MarketDataContext(price_df)
+
+    # 3. Detect Market Regime
+    long_term_sma = config_manager.config.get('long_term_sma_period', 200)
+    threshold_pct = config_manager.config.get('threshold_pct', 0.05)
+    current_regime = detect_market_regime(market_context, long_term_sma, threshold_pct)
+    print(f"--- Detected Market Regime: {current_regime} ---")
+
+    # 4. Analyze all layers using regime-specific weights
+    regime_weights = config_manager.get_weights(regime=current_regime)
+    engine = AnalysisEngine(weights=regime_weights)
+    signals = {}
+
+    # Technical Analysis
     signals['technical'] = engine.get_technical_signal(market_context)
 
     # Derivatives Analysis
@@ -128,7 +138,7 @@ def run_analysis_cycle(config_manager: ConfigManager):
                 if take_profit_price:
                     print(f"PAPER TRADING MODE: Would place TAKE_PROFIT_MARKET order at {take_profit_price}.")
 
-            record_trade(final_decision, 'PENDING', entry_price, quantity, list(signals.values()))
+            record_trade(final_decision, 'PENDING', entry_price, quantity, list(signals.values()), market_regime=current_regime)
             # Define Stop Loss (e.g., 2% away from entry price)
             stop_loss_pct = 0.02
             if side == 'BUY':
@@ -158,7 +168,7 @@ def run_analysis_cycle(config_manager: ConfigManager):
                     place_order(symbol=symbol, side=side, order_type='MARKET', quantity=quantity)
                 else:
                     print(f"PAPER TRADING MODE: Would place {side} order for {quantity} of {symbol}.")
-                record_trade(final_decision, 'PENDING', entry_price, quantity, list(signals.values()))
+                record_trade(final_decision, 'PENDING', entry_price, quantity, list(signals.values()), market_regime=current_regime)
             else:
                 print("Skipping trade due to zero quantity.")
         else:
@@ -170,9 +180,9 @@ def run_analysis_cycle(config_manager: ConfigManager):
         check_and_update_trades(current_price, config_manager)
 
     analyze_performance()
-    adjust_weights(config_manager)
+    adjust_weights() # No longer needs config_manager passed directly
 
-    return all_data, market_context
+    return all_data, market_context, current_regime
 
 def run_light_analysis_cycle(config_manager: ConfigManager, last_full_data: dict, last_market_context: MarketDataContext):
     """
@@ -211,8 +221,15 @@ def run_light_analysis_cycle(config_manager: ConfigManager, last_full_data: dict
     updated_price_df = pd.concat([last_market_context.price_df, pd.DataFrame([new_price_row])], ignore_index=True)
     market_context = MarketDataContext(updated_price_df)
 
-    # 3. Reuse other data and run analysis
-    engine = AnalysisEngine(weights=config_manager.get_weights())
+    # 3. Detect Market Regime for Light Cycle
+    long_term_sma = config_manager.config.get('long_term_sma_period', 200)
+    threshold_pct = config_manager.config.get('threshold_pct', 0.05)
+    current_regime = detect_market_regime(market_context, long_term_sma, threshold_pct)
+    print(f"--- Detected Light Cycle Market Regime: {current_regime} ---")
+
+    # 4. Analyze all layers using regime-specific weights
+    regime_weights = config_manager.get_weights(regime=current_regime)
+    engine = AnalysisEngine(weights=regime_weights)
     signals = {}
 
     # Use updated technical signal
@@ -280,7 +297,7 @@ def run_light_analysis_cycle(config_manager: ConfigManager, last_full_data: dict
             if take_profit_price:
                 print(f"PAPER TRADING MODE: Would place TAKE_PROFIT_MARKET order at {take_profit_price}.")
 
-        record_trade(final_decision, 'PENDING', entry_price, quantity, list(signals.values()))
+        record_trade(final_decision, 'PENDING', entry_price, quantity, list(signals.values()), market_regime=current_regime)
 
     # 6. Manage Positions
     check_and_update_trades(live_price, config_manager)
@@ -308,7 +325,7 @@ def main():
                 # Determine if it's time for a full cycle
                 if cycle_counter % light_cycles_per_full == 0:
                     print(f"\n--- TIBURON-01: STARTING NEW FULL ANALYSIS CYCLE ({time.ctime()}) ---")
-                    full_data, market_context = run_analysis_cycle(config_manager)
+                    full_data, market_context, _ = run_analysis_cycle(config_manager) # Regime is handled internally now
                     if full_data and market_context:
                         last_full_data = full_data
                         last_market_context = market_context
@@ -329,7 +346,7 @@ def main():
             else:
                 # Original behavior: only full cycles
                 print(f"\n--- TIBURON-01: STARTING NEW ANALYSIS CYCLE ({time.ctime()}) ---")
-                run_analysis_cycle(config_manager)
+                run_analysis_cycle(config_manager) # Returns are not needed here
                 sleep_interval = config_manager.get_full_cycle_interval()
                 print(f"--- CYCLE COMPLETE. SLEEPING FOR {sleep_interval} SECONDS ---")
                 time.sleep(sleep_interval)

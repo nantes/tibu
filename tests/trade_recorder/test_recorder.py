@@ -20,8 +20,9 @@ class TestTradeRecorder(unittest.TestCase):
         signals = ['BUY', 'BUY', 'NEUTRAL', 'SELL', 'NEUTRAL']
         entry_price = 10000.0
         quantity = 0.001
+        market_regime = 'Uptrend'
 
-        record_trade('EXECUTE_LONG', 'PENDING', entry_price, quantity, signals, filepath=self.test_log_path)
+        record_trade('LONG', 'PENDING', entry_price, quantity, signals, market_regime, filepath=self.test_log_path)
 
         self.assertTrue(os.path.exists(self.test_log_path))
 
@@ -30,24 +31,24 @@ class TestTradeRecorder(unittest.TestCase):
             header = next(reader)
             row1 = next(reader)
 
-            self.assertIn('quantity', header)
-            self.assertEqual(row1[2], 'PENDING')
+            self.assertIn('market_regime', header)
+            self.assertEqual(row1[5], market_regime)
             self.assertEqual(float(row1[3]), entry_price)
             self.assertEqual(float(row1[4]), quantity)
 
     def test_record_trade_appends_to_existing_file(self):
         """Test that data is correctly appended to an existing log file."""
         signals1 = ['BUY', 'BUY', 'NEUTRAL', 'BUY', 'NEUTRAL']
-        record_trade('EXECUTE_LONG', 'WIN', 10000.0, 0.001, signals1, filepath=self.test_log_path)
+        record_trade('LONG', 'WIN', 10000.0, 0.001, signals1, 'Uptrend', filepath=self.test_log_path)
 
         signals2 = ['SELL', 'SELL', 'NEUTRAL', 'SELL', 'NEUTRAL']
-        record_trade('EXECUTE_SHORT', 'LOSS', 11000.0, 0.002, signals2, filepath=self.test_log_path)
+        record_trade('SHORT', 'LOSS', 11000.0, 0.002, signals2, 'Downtrend', filepath=self.test_log_path)
 
         with open(self.test_log_path, 'r') as f:
             lines = f.readlines()
 
         self.assertEqual(len(lines), 3)
-        self.assertIn('EXECUTE_SHORT,LOSS,11000.0,0.002', lines[-1])
+        self.assertIn('SHORT,LOSS,11000.0,0.002,Downtrend', lines[-1])
 
 if __name__ == '__main__':
     unittest.main()
