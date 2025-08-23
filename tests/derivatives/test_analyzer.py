@@ -1,5 +1,6 @@
 import unittest
-from src.derivatives.analyzer import analyze_derivatives_data, get_derivatives_signal
+from src.derivatives.analyzer import analyze_derivatives_data
+from src.signals.derivatives import get_derivatives_signal
 
 class TestDerivativesAnalyzer(unittest.TestCase):
 

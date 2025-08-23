@@ -1,5 +1,6 @@
 import unittest
-from src.onchain.analyzer import analyze_onchain_data, get_onchain_signal
+from src.onchain.analyzer import analyze_onchain_data
+from src.signals.onchain import get_onchain_signal
 
 class TestOnchainAnalyzer(unittest.TestCase):
 

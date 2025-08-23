@@ -1,3 +1,4 @@
+# Forcing a recompile to clear any stale .pyc files.
 import os
 import time
 import pandas as pd
@@ -13,7 +14,7 @@ from src.sentiment.news_analyzer import fetch_asset_news, get_vader_sentiment_sc
 from src.signals.derivatives import get_derivatives_signal
 from src.signals.sentiment import get_sentiment_signal
 from src.signals.onchain import get_onchain_signal
-from src.onchain.analyzer import analyze_onchain_data, get_onchain_signal
+from src.onchain.analyzer import analyze_onchain_data
 from src.volatility.analyzer import get_normalized_atr, get_volatility_signal
 from src.broker.mexc_client import place_order, place_sl_tp_order, get_usdt_balance
 from src.risk.position_sizer import calculate_position_size
