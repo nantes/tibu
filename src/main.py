@@ -221,8 +221,15 @@ def run_light_analysis_cycle(config_manager: ConfigManager, last_full_data: dict
     updated_price_df = pd.concat([last_market_context.price_df, pd.DataFrame([new_price_row])], ignore_index=True)
     market_context = MarketDataContext(updated_price_df)
 
-    # 3. Reuse other data and run analysis
-    engine = AnalysisEngine(weights=config_manager.get_weights())
+    # 3. Detect Market Regime for Light Cycle
+    long_term_sma = config_manager.config.get('long_term_sma_period', 200)
+    threshold_pct = config_manager.config.get('threshold_pct', 0.05)
+    current_regime = detect_market_regime(market_context, long_term_sma, threshold_pct)
+    print(f"--- Detected Light Cycle Market Regime: {current_regime} ---")
+
+    # 4. Analyze all layers using regime-specific weights
+    regime_weights = config_manager.get_weights(regime=current_regime)
+    engine = AnalysisEngine(weights=regime_weights)
     signals = {}
 
     # Use updated technical signal
@@ -290,10 +297,7 @@ def run_light_analysis_cycle(config_manager: ConfigManager, last_full_data: dict
             if take_profit_price:
                 print(f"PAPER TRADING MODE: Would place TAKE_PROFIT_MARKET order at {take_profit_price}.")
 
-        # Note: Light cycle should ideally also detect regime, but for now we pass 'Sideways' as a default
-        # to avoid breaking the recorder function signature. A more robust implementation would
-        # re-calculate the regime with the new live price.
-        record_trade(final_decision, 'PENDING', entry_price, quantity, list(signals.values()), market_regime='Sideways')
+        record_trade(final_decision, 'PENDING', entry_price, quantity, list(signals.values()), market_regime=current_regime)
 
     # 6. Manage Positions
     check_and_update_trades(live_price, config_manager)
