@@ -1,6 +1,7 @@
 import unittest
 from unittest.mock import patch, MagicMock
-from src.sentiment.analyzer import analyze_sentiment_data, get_sentiment_signal
+from src.sentiment.analyzer import analyze_sentiment_data
+from src.signals.sentiment import get_sentiment_signal
 
 # Mock config values for testing
 MOCK_FUSION_WEIGHTS = {"santiment": 0.6, "vader": 0.4}
