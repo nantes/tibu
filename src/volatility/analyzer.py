@@ -1,29 +1,21 @@
-import pandas as pd
-import pandas_ta as ta
+from src.data.context import MarketDataContext
 
-def get_normalized_atr(price_df: pd.DataFrame, length: int = 14) -> float:
+def get_normalized_atr(context: MarketDataContext, length: int = 14) -> float:
     """
-    Calculates the Normalized Average True Range (NATR).
+    Calculates the Normalized Average True Range (NATR) using pre-computed
+    indicator data from the MarketDataContext.
 
     Args:
-        price_df: DataFrame with price data, must contain 'high', 'low', 'close' columns.
-        length: The period for the ATR calculation.
+        context: The MarketDataContext containing the price DataFrame with pre-computed ATR.
+        length: The period for the ATR calculation (must match pre-computed value).
 
     Returns:
         The normalized ATR as a percentage.
     """
-    if price_df.empty or not all(col in price_df.columns for col in ['high', 'low', 'close']):
-        return 0.0
-
-    # Create a copy to work with, preventing modification of the original DataFrame
-    df = price_df.copy()
-
-    # Calculate ATR using pandas-ta
-    df.ta.atr(length=length, append=True)
-
-    # Normalize ATR
+    df = context.price_df
     atr_col = f'ATRr_{length}'
-    if atr_col not in df.columns or df[atr_col].isnull().all():
+
+    if df.empty or atr_col not in df.columns or df[atr_col].isnull().all():
         return 0.0
 
     # Ensure there's a valid close price to avoid division by zero
@@ -31,7 +23,10 @@ def get_normalized_atr(price_df: pd.DataFrame, length: int = 14) -> float:
     if last_close == 0:
         return 0.0
 
-    normalized_atr = df[atr_col].iloc[-1] / last_close * 100
+    # Get the pre-calculated ATR from the DataFrame
+    last_atr = df[atr_col].iloc[-1]
+
+    normalized_atr = (last_atr / last_close) * 100
     return normalized_atr
 
 def get_volatility_signal(normalized_atr: float, min_threshold_pct: float, max_threshold_pct: float) -> int:

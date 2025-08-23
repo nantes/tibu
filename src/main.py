@@ -7,6 +7,7 @@ from dotenv import load_dotenv
 # Local module imports
 from src.config.manager import ConfigManager
 from src.data_fetcher import get_all_metrics
+from src.data.context import MarketDataContext
 from src.analysis import AnalysisEngine
 from src.derivatives.analyzer import analyze_derivatives_data
 from src.sentiment.analyzer import analyze_sentiment_data
@@ -40,9 +41,14 @@ def run_analysis_cycle(config_manager: ConfigManager):
     engine = AnalysisEngine(weights=config_manager.get_weights())
     signals = {}
 
-    # Technical Analysis
+    # Technical Analysis & Context Creation
     price_df = pd.DataFrame(all_data.get('ohlcv', []))
-    signals['technical'] = engine.get_technical_signal(price_df)
+    if price_df.empty:
+        print("CRITICAL ERROR: Price data is empty. Skipping cycle.")
+        return
+
+    market_context = MarketDataContext(price_df)
+    signals['technical'] = engine.get_technical_signal(market_context)
 
     # Derivatives Analysis
     derivatives_metrics = analyze_derivatives_data(all_data)
@@ -61,7 +67,7 @@ def run_analysis_cycle(config_manager: ConfigManager):
     # Volatility Analysis
     min_volatility = config_manager.get_volatility_min_threshold_pct()
     max_volatility = config_manager.get_volatility_max_threshold_pct()
-    normalized_atr = get_normalized_atr(price_df)
+    normalized_atr = get_normalized_atr(market_context)
     signals['volatility'] = get_volatility_signal(normalized_atr, min_volatility, max_volatility)
     print(f"Volatility Signal: {signals['volatility']} (NATR: {normalized_atr:.4f}%)")
 
