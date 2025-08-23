@@ -10,7 +10,10 @@ class TestConfigManager(unittest.TestCase):
         self.mock_config_data = {
             "target_slug": "ethereum",
             "paper_trading_mode": False,
-            "cycle_interval_seconds": 1800,
+            "full_cycle_interval_seconds": 1800,
+            "light_cycle_enabled": True,
+            "light_cycles_per_full_cycle": 5,
+            "light_cycle_interval_seconds": 300,
             "learning_rate": 0.1,
             "risk_per_trade_pct": 0.02,
             "weights": {"technical": 2.0},
@@ -25,7 +28,10 @@ class TestConfigManager(unittest.TestCase):
             manager = ConfigManager()
             self.assertEqual(manager.get_target_slug(), "ethereum")
             self.assertEqual(manager.is_paper_trading_mode(), False)
-            self.assertEqual(manager.get_cycle_interval(), 1800)
+            self.assertEqual(manager.get_full_cycle_interval(), 1800)
+            self.assertEqual(manager.is_light_cycle_enabled(), True)
+            self.assertEqual(manager.get_light_cycles_per_full_cycle(), 5)
+            self.assertEqual(manager.get_light_cycle_interval(), 300)
             self.assertEqual(manager.get_learning_rate(), 0.1)
             self.assertEqual(manager.get_risk_pct(), 0.02)
             self.assertEqual(manager.get_weights(), {"technical": 2.0})
@@ -37,7 +43,10 @@ class TestConfigManager(unittest.TestCase):
             # Assert that some default values are loaded
             self.assertEqual(manager.get_target_slug(), "bitcoin")
             self.assertEqual(manager.is_paper_trading_mode(), True)
-            self.assertEqual(manager.get_cycle_interval(), 3600)
+            self.assertEqual(manager.get_full_cycle_interval(), 7200)
+            self.assertEqual(manager.is_light_cycle_enabled(), False)
+            self.assertEqual(manager.get_light_cycles_per_full_cycle(), 10)
+            self.assertEqual(manager.get_light_cycle_interval(), 360)
             self.assertEqual(manager.get_weights()['technical'], 1.0)
 
     def test_getters_with_missing_keys(self):
@@ -48,7 +57,10 @@ class TestConfigManager(unittest.TestCase):
             manager = ConfigManager()
             self.assertEqual(manager.get_target_slug(), "bitcoin")
             self.assertEqual(manager.is_paper_trading_mode(), True)
-            self.assertEqual(manager.get_cycle_interval(), 3600)
+            self.assertEqual(manager.get_full_cycle_interval(), 7200)
+            self.assertEqual(manager.is_light_cycle_enabled(), False)
+            self.assertEqual(manager.get_light_cycles_per_full_cycle(), 10)
+            self.assertEqual(manager.get_light_cycle_interval(), 360)
             self.assertEqual(manager.get_learning_rate(), 0.05)
             self.assertEqual(manager.get_risk_pct(), 0.01) # Default value
             # Test new getters for default values
