@@ -40,9 +40,21 @@ class ConfigManager:
         """Returns the target asset slug for Santiment."""
         return self.config.get('target_slug', 'bitcoin')
 
-    def get_cycle_interval(self) -> int:
-        """Returns the interval in seconds between analysis cycles."""
-        return self.config.get('cycle_interval_seconds', 3600)
+    def get_full_cycle_interval(self) -> int:
+        """Returns the interval in seconds between full analysis cycles."""
+        return self.config.get('full_cycle_interval_seconds', 7200)
+
+    def is_light_cycle_enabled(self) -> bool:
+        """Checks if the light cycle is enabled."""
+        return self.config.get('light_cycle_enabled', False)
+
+    def get_light_cycles_per_full_cycle(self) -> int:
+        """Returns the number of light cycles to run per full cycle."""
+        return self.config.get('light_cycles_per_full_cycle', 10)
+
+    def get_light_cycle_interval(self) -> int:
+        """Returns the interval in seconds between light analysis cycles."""
+        return self.config.get('light_cycle_interval_seconds', 360)
 
     def is_paper_trading_mode(self) -> bool:
         """Checks if paper trading mode is active. Defaults to True (safe mode)."""
