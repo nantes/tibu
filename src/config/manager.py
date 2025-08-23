@@ -72,6 +72,22 @@ class ConfigManager:
         """Returns the extreme sentiment threshold."""
         return self.config.get('EXTREME_SENTIMENT_THRESHOLD', 0.5)
 
+    def get_volatility_min_threshold_pct(self) -> float:
+        """Returns the minimum volatility threshold in percent."""
+        return self.config.get('volatility_min_threshold_pct', 0.5)
+
+    def get_volatility_max_threshold_pct(self) -> float:
+        """Returns the maximum volatility threshold in percent."""
+        return self.config.get('volatility_max_threshold_pct', 5.0)
+
+    def get_stop_loss_pct(self) -> float:
+        """Returns the stop loss percentage."""
+        return self.config.get('stop_loss_pct', 0.02)
+
+    def get_take_profit_pct(self) -> float:
+        """Returns the take profit percentage."""
+        return self.config.get('take_profit_pct', 0.04)
+
     def save_weights(self, new_weights: dict):
         """
         Updates the weights in the configuration and saves the entire config file.
