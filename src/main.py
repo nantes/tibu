@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 from src.config.manager import ConfigManager
 from src.data_fetcher import get_all_metrics
 from src.data.price_fetcher import get_live_price
+from src.database.manager import initialize_database, save_timeseries_data, update_latest_price
 from src.data.context import MarketDataContext
 from src.analysis import AnalysisEngine
 from src.derivatives.analyzer import analyze_derivatives_data
@@ -71,6 +72,12 @@ def run_analysis_cycle(config_manager: ConfigManager):
     vader_score = get_vader_sentiment_score(news)
     sentiment_metrics = analyze_sentiment_data(all_data)
     signals['sentiment'] = get_sentiment_signal(sentiment_metrics, vader_score=vader_score)
+
+    # Persist all fetched and calculated data
+    asset_map = config_manager.get_symbol_mapping()
+    symbol = asset_map.get(target_slug)
+    if symbol and all_data:
+        save_timeseries_data(symbol, all_data, vader_score)
 
     # On-chain Analysis
     onchain_metrics = analyze_onchain_data(all_data)
@@ -204,6 +211,10 @@ def run_light_analysis_cycle(config_manager: ConfigManager, last_full_data: dict
 
     print(f"--- Light Cycle Update for {symbol}: Live Price is ${live_price:.2f} ---")
 
+    # Persist the latest price
+    current_timestamp = int(datetime.now(timezone.utc).timestamp())
+    update_latest_price(current_timestamp, symbol, live_price)
+
     # 2. Update technical context
 
     # Create a new row for the live price. We need to make sure the columns match the original DataFrame.
@@ -309,6 +320,7 @@ def main():
     """
     load_dotenv()
     config_manager = ConfigManager()
+    initialize_database()
 
     # State variables to hold the results of the last full analysis
     last_full_data = None
