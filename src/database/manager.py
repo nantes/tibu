@@ -1,0 +1,128 @@
+# This file will contain the database management logic.
+import sqlite3
+import pandas as pd
+from datetime import datetime
+import os
+
+DB_FILE = "data/tiburon_lair.db"
+
+
+def initialize_database():
+    """Initializes the database and creates the market_data table if it doesn't exist."""
+    # Ensure the data directory exists
+    os.makedirs(os.path.dirname(DB_FILE), exist_ok=True)
+
+    with sqlite3.connect(DB_FILE) as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS market_data (
+                timestamp INTEGER PRIMARY KEY,
+                symbol TEXT,
+                open REAL,
+                high REAL,
+                low REAL,
+                close REAL,
+                volume REAL,
+                sentiment_santiment REAL,
+                sentiment_vader REAL,
+                onchain_netflow REAL,
+                derivatives_open_interest REAL,
+                funding_rate REAL,
+                social_volume REAL,
+                exchange_inflow REAL,
+                exchange_outflow REAL,
+                UNIQUE(timestamp, symbol)
+            )
+        """)
+        conn.commit()
+
+def save_timeseries_data(symbol: str, data: dict, vader_score: float):
+    """
+    Processes and saves the complete timeseries data into the database.
+    """
+    if not data or not data.get('ohlcv'):
+        print("DB Manager: No data or OHLCV data to save.")
+        return
+
+    # Convert all timeseries data to pandas DataFrames
+    dfs = {}
+    for key, value in data.items():
+        if isinstance(value, list) and value:
+            df = pd.DataFrame(value)
+            df['datetime'] = pd.to_datetime(df['datetime'])
+            df.set_index('datetime', inplace=True)
+            # Rename 'value' column to the metric name for clarity after merging
+            if 'value' in df.columns:
+                df.rename(columns={'value': key}, inplace=True)
+            dfs[key] = df
+
+    if 'ohlcv' not in dfs:
+        print("DB Manager: OHLCV DataFrame could not be created.")
+        return
+
+    # Merge all dataframes on the datetime index
+    merged_df = dfs['ohlcv']
+    for key, df in dfs.items():
+        if key != 'ohlcv':
+            merged_df = merged_df.join(df, how='left')
+
+    # Fill NaNs that may result from different time intervals
+    merged_df.fillna(method='ffill', inplace=True)
+
+    # Calculate onchain_netflow
+    if 'exchange_inflow' in merged_df.columns and 'exchange_outflow' in merged_df.columns:
+        merged_df['onchain_netflow'] = merged_df['exchange_inflow'] - merged_df['exchange_outflow']
+    else:
+        merged_df['onchain_netflow'] = None
+
+    # Add other metrics
+    merged_df['symbol'] = symbol
+    merged_df['sentiment_vader'] = vader_score
+    merged_df['volume'] = None # Not available from the source
+
+    # Rename columns to match DB schema
+    merged_df.rename(columns={
+        'open_interest': 'derivatives_open_interest',
+        'sentiment_balance': 'sentiment_santiment'
+    }, inplace=True)
+
+
+    # Prepare data for insertion
+    merged_df['timestamp'] = (merged_df.index.astype(int) / 10**9).astype(int)
+
+    db_columns = [
+        'timestamp', 'symbol', 'open', 'high', 'low', 'close', 'volume',
+        'sentiment_santiment', 'sentiment_vader', 'onchain_netflow',
+        'derivatives_open_interest', 'funding_rate', 'social_volume',
+        'exchange_inflow', 'exchange_outflow'
+    ]
+
+    for col in db_columns:
+        if col not in merged_df.columns:
+            merged_df[col] = None
+
+    final_df = merged_df[db_columns]
+
+    with sqlite3.connect(DB_FILE) as conn:
+        cursor = conn.cursor()
+        for _, row in final_df.iterrows():
+            cursor.execute("""
+                INSERT OR IGNORE INTO market_data VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, tuple(row))
+        conn.commit()
+    print(f"DB Manager: Saved {len(final_df)} rows of timeseries data for {symbol}.")
+
+
+def update_latest_price(timestamp: int, symbol: str, price: float):
+    """
+    Inserts a new price record for the light cycle.
+    This function will create a new row with the live price, leaving other metrics null.
+    """
+    with sqlite3.connect(DB_FILE) as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT OR IGNORE INTO market_data (timestamp, symbol, open, high, low, close)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (timestamp, symbol, price, price, price, price))
+        conn.commit()
+        print(f"DB Manager: Inserted new light-cycle price for {symbol} at {price}.")
