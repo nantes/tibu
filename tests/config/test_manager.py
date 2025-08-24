@@ -121,5 +121,33 @@ class TestConfigManager(unittest.TestCase):
             all_weights = manager.get_weights()
             self.assertEqual(all_weights, self.mock_config_data['weights'])
 
+    def test_get_optimized_parameters(self):
+        """Test getting optimized parameters for a given regime."""
+        self.mock_config_data['optimized_parameters'] = {
+            "Uptrend": {"rsi_len": 12, "sma_len": 45},
+            "Downtrend": {"rsi_len": 18, "sma_len": 60}
+        }
+        mock_config_json_optimized = json.dumps(self.mock_config_data)
+        with patch('builtins.open', mock_open(read_data=mock_config_json_optimized)):
+            manager = ConfigManager()
+
+            # Test getting params for an existing regime
+            uptrend_params = manager.get_optimized_parameters("Uptrend")
+            self.assertEqual(uptrend_params, {"rsi_len": 12, "sma_len": 45})
+
+            # Test getting params for another existing regime
+            downtrend_params = manager.get_optimized_parameters("Downtrend")
+            self.assertEqual(downtrend_params, {"rsi_len": 18, "sma_len": 60})
+
+            # Test fallback to default params for a non-existing regime
+            unknown_params = manager.get_optimized_parameters("UnknownRegime")
+            default_params = {
+                'rsi_len': 14,
+                'sma_len': 50,
+                'bband_len': 20,
+                'confluence_n_signals': 2
+            }
+            self.assertEqual(unknown_params, default_params)
+
 if __name__ == '__main__':
     unittest.main()

@@ -46,5 +46,25 @@
     "stop_loss_pct": 0.02,
     "take_profit_pct": 0.04,
     "long_term_sma_period": 200,
-    "threshold_pct": 0.05
+    "threshold_pct": 0.05,
+    "optimized_parameters": {
+        "Uptrend": {
+            "rsi_len": 16,
+            "sma_len": 79,
+            "bband_len": 13,
+            "confluence_n_signals": 1
+        },
+        "Downtrend": {
+            "rsi_len": 9,
+            "sma_len": 29,
+            "bband_len": 10,
+            "confluence_n_signals": 2
+        },
+        "Sideways": {
+            "rsi_len": 15,
+            "sma_len": 35,
+            "bband_len": 19,
+            "confluence_n_signals": 1
+        }
+    }
 }

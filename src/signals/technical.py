@@ -1,53 +1,76 @@
 import pandas as pd
+import pandas_ta as ta
 from src.data.context import MarketDataContext
 
-def get_technical_signal(context: MarketDataContext) -> int:
+def get_technical_signal(context: MarketDataContext, params: dict) -> int:
     """
     Generates a trading signal based on a confluence of technical indicators
-    using pre-computed data from the MarketDataContext.
-    A signal is generated if at least 2 of 3 indicators agree.
-    - Trend: Price vs. SMA(50)
-    - Momentum: RSI(14)
-    - Volatility: Bollinger Bands(20)
+    calculated on-the-fly using dynamically provided parameters.
     """
-    df = context.price_df
-    if df.empty or len(df) < 50:  # Need at least 50 periods for SMA(50)
+    # Extraer parámetros con valores por defecto por si no se proporcionan
+    rsi_len = params.get('rsi_len', 14)
+    sma_len = params.get('sma_len', 50)
+    bband_len = params.get('bband_len', 20)
+    confluence_n_signals = params.get('confluence_n_signals', 2)
+
+    df = context.price_df.copy() # Trabajar con una copia para no modificar el original
+
+    # Requisito mínimo de datos para el indicador más largo
+    min_data_len = max(rsi_len, sma_len, bband_len)
+    if df.empty or len(df) < min_data_len:
         return 0
 
-    # Get the latest values from the context's DataFrame
-    latest = df.iloc[-1]
-    latest_close = latest['close']
+    # --- Calcular indicadores sobre la marcha ---
+    # Asegurarse de que las columnas son minúsculas para pandas_ta
+    df.rename(columns={'Open': 'open', 'High': 'high', 'Low': 'low', 'Close': 'close', 'Volume': 'volume'}, inplace=True)
 
-    # Check for NaN values in the latest row for calculated indicators
-    if pd.isna(latest['SMA_50']) or pd.isna(latest['RSI_14']) or pd.isna(latest['BBL_20_2.0']):
+    # Calcular SMA
+    sma_val = ta.sma(df['close'], length=sma_len).iloc[-1]
+
+    # Calcular RSI
+    rsi_val = ta.rsi(df['close'], length=rsi_len).iloc[-1]
+
+    # Calcular Bollinger Bands
+    bbands = ta.bbands(df['close'], length=bband_len)
+    if bbands is None or bbands.empty:
+        return 0 # No se pudieron calcular las bandas
+
+    bbl_val = bbands[f'BBL_{bband_len}_2.0'].iloc[-1]
+    bbu_val = bbands[f'BBU_{bband_len}_2.0'].iloc[-1]
+
+    # Último precio de cierre
+    latest_close = df['close'].iloc[-1]
+
+    # Comprobar si alguno de los indicadores es NaN
+    if pd.isna(sma_val) or pd.isna(rsi_val) or pd.isna(bbl_val):
         return 0
 
-    # --- Define Buy/Sell conditions for each indicator ---
+    # --- Definir condiciones de Compra/Venta ---
     buy_signals = 0
     sell_signals = 0
 
-    # 1. Trend Signal (SMA)
-    if latest_close > latest['SMA_50']:
+    # 1. Señal de Tendencia (SMA)
+    if latest_close > sma_val:
         buy_signals += 1
-    elif latest_close < latest['SMA_50']:
+    elif latest_close < sma_val:
         sell_signals += 1
 
-    # 2. Momentum Signal (RSI)
-    if latest['RSI_14'] < 30: # Oversold
+    # 2. Señal de Momentum (RSI)
+    if rsi_val < 30: # Sobreventa
         buy_signals += 1
-    elif latest['RSI_14'] > 70: # Overbought
+    elif rsi_val > 70: # Sobrecompra
         sell_signals += 1
 
-    # 3. Volatility Signal (Bollinger Bands)
-    if latest_close <= latest['BBL_20_2.0']: # Touches or breaks below lower band
+    # 3. Señal de Volatilidad (Bollinger Bands)
+    if latest_close <= bbl_val:
         buy_signals += 1
-    elif latest_close >= latest['BBU_20_2.0']: # Touches or breaks above upper band
+    elif latest_close >= bbu_val:
         sell_signals += 1
 
-    # --- Final Confluence Check ---
-    if buy_signals >= 2:
+    # --- Comprobación Final de Confluencia ---
+    if buy_signals >= confluence_n_signals:
         return 1  # BUY
-    elif sell_signals >= 2:
+    elif sell_signals >= confluence_n_signals:
         return -1 # SELL
     else:
         return 0  # NEUTRAL
