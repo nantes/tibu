@@ -44,6 +44,7 @@
     },
     "sentiment_frenzy_threshold": 2.5,
     "sentiment_frenzy_multiplier": 2.0,
+    "sentiment_baseline_window": 200,
     "EXTREME_SENTIMENT_THRESHOLD": 0.5,
     "stop_loss_pct": 0.02,
     "take_profit_pct": 0.04,
