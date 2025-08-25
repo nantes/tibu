@@ -87,15 +87,15 @@ class TestAnalysisEngineIntegration(unittest.TestCase):
         self.engine = AnalysisEngine(weights=self.test_weights, confluence_threshold=0.7)
 
     def test_analyze_long_signal(self):
-        market_data = {'technical': 1, 'sentiment': 1, 'narrative': 1, 'derivatives': 1, 'microstructure': 0}
+        market_data = {'technical': 1, 'sentiment': {'signal': 1, 'frenzy_mode_active': False}, 'narrative': 1, 'derivatives': 1, 'microstructure': 0}
         self.assertEqual(self.engine.analyze(market_data), 'LONG')
 
     def test_analyze_short_signal(self):
-        market_data = {'technical': -1, 'sentiment': -1, 'narrative': 0, 'derivatives': -1, 'microstructure': -1}
+        market_data = {'technical': -1, 'sentiment': {'signal': -1, 'frenzy_mode_active': False}, 'narrative': 0, 'derivatives': -1, 'microstructure': -1}
         self.assertEqual(self.engine.analyze(market_data), 'SHORT')
 
     def test_analyze_neutral_signal(self):
-        market_data = {'technical': 1, 'sentiment': -1, 'narrative': 0, 'derivatives': 0, 'microstructure': 1}
+        market_data = {'technical': 1, 'sentiment': {'signal': -1, 'frenzy_mode_active': False}, 'narrative': 0, 'derivatives': 0, 'microstructure': 1}
         self.assertEqual(self.engine.analyze(market_data), 'NEUTRAL')
 
 

@@ -19,7 +19,7 @@ class TestAnalysisEngineCalibration(unittest.TestCase):
         unequivocally bullish signal vector.
         """
         perfect_buy_signals = {
-            'narrative': 1, 'technical': 1, 'sentiment': 1,
+            'narrative': 1, 'technical': 1, 'sentiment': {'signal': 1, 'frenzy_mode_active': False},
             'derivatives': 1, 'microstructure': 1
         }
         decision = self.engine.analyze(perfect_buy_signals)
@@ -31,7 +31,7 @@ class TestAnalysisEngineCalibration(unittest.TestCase):
         unequivocally bearish signal vector.
         """
         perfect_sell_signals = {
-            'narrative': -1, 'technical': -1, 'sentiment': -1,
+            'narrative': -1, 'technical': -1, 'sentiment': {'signal': -1, 'frenzy_mode_active': False},
             'derivatives': -1, 'microstructure': -1
         }
         decision = self.engine.analyze(perfect_sell_signals)

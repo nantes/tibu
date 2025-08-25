@@ -1,0 +1,109 @@
+import unittest
+import pandas as pd
+from unittest.mock import patch, MagicMock
+
+from src.signals.sentiment import SentimentAnalyzer
+
+class TestSentimentFrenzyMode(unittest.TestCase):
+
+    def setUp(self):
+        """Set up a common mock for ConfigManager for all tests."""
+        self.mock_config_manager = MagicMock()
+        self.mock_config_manager.get_sentiment_fusion_weights.return_value = {'santiment': 0.6, 'vader': 0.4}
+        self.mock_config_manager.get_extreme_sentiment_threshold.return_value = 0.5
+        self.mock_config_manager.get_sentiment_frenzy_threshold.return_value = 2.5
+
+    @patch('src.signals.sentiment.get_historical_fused_sentiment')
+    @patch('src.signals.sentiment.ConfigManager')
+    def test_frenzy_mode_activation(self, mock_config, mock_get_historical):
+        """
+        Verify that frenzy mode activates when the fused score exceeds the std dev threshold.
+        """
+        # Arrange
+        mock_config.return_value = self.mock_config_manager
+
+        # Historical data: mean=0, std=0.1
+        historical_data = pd.Series([0.1, -0.1, 0.05, -0.05] * 50)
+        mock_get_historical.return_value = historical_data
+
+        analyzer = SentimentAnalyzer(historical_window_size=200)
+
+        # Act: This score should trigger frenzy mode. Fused score will be (1.0 * 0.6) + (0.0 * 0.4) = 0.6
+        # Deviation |0.6 - 0.0| = 0.6. Threshold = 2.5 * ~0.08 = 0.2. 0.6 > 0.2, so frenzy should be active.
+        # Note: pandas std of the series is ~0.081
+        result = analyzer.analyze_sentiment(metrics={'sentiment_balance': 1.0}, vader_score=0.0)
+
+        # Assert
+        self.assertTrue(result['frenzy_mode_active'])
+        self.assertEqual(result['signal'], -1) # Extreme greed -> SELL
+
+    @patch('src.signals.sentiment.get_historical_fused_sentiment')
+    @patch('src.signals.sentiment.ConfigManager')
+    def test_frenzy_mode_deactivation(self, mock_config, mock_get_historical):
+        """
+        Verify that frenzy mode does not activate for normal sentiment scores.
+        """
+        # Arrange
+        mock_config.return_value = self.mock_config_manager
+        historical_data = pd.Series([0.1, -0.1, 0.05, -0.05] * 50)
+        mock_get_historical.return_value = historical_data
+
+        analyzer = SentimentAnalyzer(historical_window_size=200)
+
+        # Act: This score is well within the normal range. Fused score = (0.1 * 0.6) + (0.1 * 0.4) = 0.1
+        result = analyzer.analyze_sentiment(metrics={'sentiment_balance': 0.1}, vader_score=0.1)
+
+        # Assert
+        self.assertFalse(result['frenzy_mode_active'])
+        self.assertEqual(result['signal'], 0) # Neutral score
+
+    @patch('src.signals.sentiment.get_historical_fused_sentiment')
+    @patch('src.signals.sentiment.ConfigManager')
+    def test_signal_generation_logic(self, mock_config, mock_get_historical):
+        """
+        Test the standard contrarian signal generation logic.
+        """
+        # Arrange
+        mock_config.return_value = self.mock_config_manager
+        mock_get_historical.return_value = pd.Series([0.0] * 200) # No variance, no frenzy
+
+        analyzer = SentimentAnalyzer(historical_window_size=200)
+
+        # Act & Assert
+        # Extreme Greed -> SELL
+        result_sell = analyzer.analyze_sentiment(metrics={'sentiment_balance': 1.0}, vader_score=0.8) # fused > 0.5
+        self.assertEqual(result_sell['signal'], -1)
+
+        # Extreme Fear -> BUY
+        result_buy = analyzer.analyze_sentiment(metrics={'sentiment_balance': -1.0}, vader_score=-0.8) # fused < -0.5
+        self.assertEqual(result_buy['signal'], 1)
+
+        # Neutral
+        result_neutral = analyzer.analyze_sentiment(metrics={'sentiment_balance': 0.1}, vader_score=-0.1) # fused near 0
+        self.assertEqual(result_neutral['signal'], 0)
+
+    @patch('src.signals.sentiment.get_historical_fused_sentiment')
+    @patch('src.signals.sentiment.ConfigManager')
+    def test_empty_historical_data_handling(self, mock_config, mock_get_historical):
+        """
+        Test that the analyzer handles empty historical data gracefully.
+        """
+        # Arrange
+        mock_config.return_value = self.mock_config_manager
+        mock_get_historical.return_value = pd.Series([], dtype=float)
+
+        analyzer = SentimentAnalyzer(historical_window_size=200)
+
+        # Assert initial state
+        self.assertEqual(analyzer.baseline_mean, 0)
+        self.assertEqual(analyzer.baseline_std, 0)
+
+        # Act
+        result = analyzer.analyze_sentiment(metrics={'sentiment_balance': 1.0}, vader_score=1.0)
+
+        # Assert
+        self.assertFalse(result['frenzy_mode_active']) # Should not activate with 0 std dev
+        self.assertEqual(result['signal'], -1) # Signal logic should still work
+
+if __name__ == '__main__':
+    unittest.main()
