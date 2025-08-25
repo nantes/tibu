@@ -4,6 +4,8 @@ import pandas as pd
 from datetime import datetime
 import os
 
+from src.config.manager import ConfigManager
+
 DB_FILE = "data/tiburon_lair.db"
 
 
@@ -126,3 +128,29 @@ def update_latest_price(timestamp: int, symbol: str, price: float):
         """, (timestamp, symbol, price, price, price, price))
         conn.commit()
         print(f"DB Manager: Inserted new light-cycle price for {symbol} at {price}.")
+
+
+def get_historical_fused_sentiment() -> pd.Series:
+    """
+    Retrieves historical sentiment data, calculates the fused score,
+    and returns it as a pandas Series.
+    """
+    with sqlite3.connect(DB_FILE) as conn:
+        # Query for the raw sentiment scores
+        query = "SELECT sentiment_santiment, sentiment_vader FROM market_data"
+        df = pd.read_sql_query(query, conn)
+
+    # Get fusion weights from config
+    config_manager = ConfigManager()
+    weights = config_manager.get_sentiment_fusion_weights()
+    santiment_weight = weights.get('santiment', 0.5)
+    vader_weight = weights.get('vader', 0.5)
+
+    # Calculate the fused score
+    fused_score = (df['sentiment_santiment'] * santiment_weight) + \
+                  (df['sentiment_vader'] * vader_weight)
+
+    # Drop any rows that couldn't be calculated
+    fused_score.dropna(inplace=True)
+
+    return fused_score
