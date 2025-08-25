@@ -61,6 +61,12 @@ def adjust_weights():
         print("--- ADAPTIVE LEARNING CYCLE COMPLETE ---")
         return
 
+    # Check if the required column exists before proceeding
+    if 'market_regime' not in completed_trades_df.columns:
+        print("Warning: 'market_regime' column not found in trade log. Skipping regime-based weight adjustment.")
+        print("--- ADAPTIVE LEARNING CYCLE COMPLETE ---")
+        return
+
     unique_regimes = completed_trades_df['market_regime'].unique()
     print(f"Found unique market regimes in trade log: {unique_regimes}")
 
