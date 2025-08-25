@@ -2,6 +2,7 @@ print("--- Loading analysis module ---")
 import pandas as pd
 import pandas_ta as ta
 
+from src.config.manager import ConfigManager
 from src.signals.technical import get_technical_signal
 
 class AnalysisEngine:
@@ -27,22 +28,38 @@ class AnalysisEngine:
         returns a final trading signal ('LONG', 'SHORT', 'NEUTRAL').
         """
         # --- Volatility Filter ---
-        # If volatility is unfavorable, immediately return NEUTRAL.
         if market_data.get('volatility', 1) == 0:
             print("Volatility filter activated. Market conditions unfavorable. Decision: NEUTRAL.")
             return 'NEUTRAL'
 
+        # --- Dynamic Weight Adjustment for Sentiment Frenzy ---
+        local_weights = self.weights.copy() # Work with a copy to avoid side effects
+        sentiment_data = market_data.get('sentiment', {'frenzy_mode_active': False})
+
+        if sentiment_data.get('frenzy_mode_active', False):
+            config = ConfigManager()
+            frenzy_multiplier = config.get_sentiment_frenzy_multiplier()
+            original_weight = local_weights.get('sentiment', 0)
+            amplified_weight = original_weight * frenzy_multiplier
+            local_weights['sentiment'] = amplified_weight
+            print(f"SENTIMENT FRENZY DETECTED! Amplifying sentiment weight from {original_weight} to {amplified_weight}")
+
+        # --- Score Calculation ---
         score = 0.0
-        # Exclude 'volatility' from score calculation; it's a filter, not a directional signal.
-        directional_layers = [k for k in self.weights.keys() if k != 'volatility']
+        directional_layers = [k for k in local_weights.keys() if k != 'volatility']
 
         for layer in directional_layers:
-            signal = market_data.get(layer, 0)
-            weight = self.weights.get(layer, 1.0)
+            # The sentiment signal is now nested in a dict
+            if layer == 'sentiment':
+                signal = sentiment_data.get('signal', 0)
+            else:
+                signal = market_data.get(layer, 0)
+
+            weight = local_weights.get(layer, 1.0)
             score += signal * weight
 
         # Adjust total_weight to only include directional layers
-        total_weight = sum(self.weights.get(layer, 1.0) for layer in directional_layers)
+        total_weight = sum(local_weights.get(layer, 1.0) for layer in directional_layers)
         if total_weight == 0: return 'NEUTRAL'
 
         normalized_score = score / total_weight
