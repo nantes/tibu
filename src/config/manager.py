@@ -108,6 +108,20 @@ class ConfigManager:
         """Returns the take profit percentage."""
         return self.config.get('take_profit_pct', 0.04)
 
+    def get_optimized_parameters(self, regime: str) -> dict:
+        """
+        Returns the optimized strategy parameters for a given market regime.
+        """
+        all_params = self.config.get('optimized_parameters', {})
+        # Proporcionar un conjunto de parámetros por defecto si el régimen no se encuentra
+        default_params = {
+            'rsi_len': 14,
+            'sma_len': 50,
+            'bband_len': 20,
+            'confluence_n_signals': 2
+        }
+        return all_params.get(regime, default_params)
+
     def _save_config(self):
         """Saves the current in-memory config to the JSON file."""
         try:
