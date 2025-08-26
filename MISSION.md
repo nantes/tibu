@@ -37,10 +37,10 @@ Esta es la primera mutación para desarrollar un **sentido puramente interno**, 
 ### Fase 4: El Sueño del Depredador (Calibración de Instintos)
 - **Objetivo:** Ejecutar el `optimize.py` para encontrar los parámetros más letales para los nuevos instintos.
 - **Estado:** Completado. Se ejecutó un estudio de 50 pruebas.
-- **Inteligencia Adquirida:** El proceso de optimización es funcional. Aunque el entorno de datos limitado del `shark_tank` no permitió encontrar una configuración rentable (Mejor Sharpe Ratio: -1.0), el sistema identificó los siguientes parámetros como los de mayor rendimiento bajo esas condiciones:
-    - **`sentiment_frenzy_threshold`**: 3.45
-    - **`sentiment_frenzy_multiplier`**: 3.52
-    - **`echo_similarity_threshold`**: 0.70
-    - **`weight_echo`**: 1.61
-    - **`weight_sentiment`**: 0.21
-- **Conclusión:** Los instintos son calibrables. La próxima fase debería centrarse en aplicar estos parámetros a un entorno de datos más rico o en mejorar el entorno de simulación.
+- **Inteligencia Adquirida:** El proceso de optimización es funcional. El "Sueño del Depredador" (50 pruebas) ha revelado la siguiente configuración como la de mayor rendimiento en el entorno de simulación actual (Mejor Sharpe Ratio: -1.0330):
+    - **`sentiment_frenzy_threshold`**: 2.98
+    - **`sentiment_frenzy_multiplier`**: 2.51
+    - **`echo_similarity_threshold`**: 0.80
+    - **`weight_echo`**: 0.69
+    - **`weight_sentiment`**: 1.43
+- **Conclusión:** Los instintos son calibrables. Aunque no son rentables en el entorno de simulación simplificado, hemos identificado un punto de partida para la calibración en entornos de datos más ricos. La próxima fase de la misión podría implicar la aplicación de estos parámetros o una optimización más profunda.
