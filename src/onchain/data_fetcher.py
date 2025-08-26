@@ -1,4 +1,7 @@
 import requests
+import logging
+
+logger = logging.getLogger(__name__)
 
 CRYPTOQUANT_NETFLOW_URL = "https://api.cryptoquant.com/v1/btc/exchange-flow/netflow/daily"
 
@@ -20,8 +23,8 @@ def get_exchange_netflow_data() -> list:
         return api_data.get('data', [])
 
     except requests.exceptions.RequestException as e:
-        print(f"An error occurred while fetching netflow data from CryptoQuant: {e}")
+        logger.error(f"An error occurred while fetching netflow data from CryptoQuant: {e}", exc_info=True)
         return []
     except (ValueError, KeyError) as e:
-        print(f"An error occurred while parsing netflow data from CryptoQuant: {e}")
+        logger.error(f"An error occurred while parsing netflow data from CryptoQuant: {e}", exc_info=True)
         return []

@@ -1,5 +1,8 @@
 import numpy as np
 import pandas as pd
+import logging
+
+logger = logging.getLogger(__name__)
 
 def analyze_onchain_data(data: dict, window: int = 14) -> dict:
     """
@@ -37,6 +40,6 @@ def analyze_onchain_data(data: dict, window: int = 14) -> dict:
         metrics['std_dev_netflow'] = std_dev
 
     except (TypeError, KeyError, IndexError, pd.errors.EmptyDataError) as e:
-        print(f"Error analyzing on-chain data: {e}")
+        logger.error(f"Error analyzing on-chain data: {e}", exc_info=True)
 
     return metrics

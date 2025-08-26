@@ -3,13 +3,16 @@ import pandas as pd
 import numpy as np
 from unittest.mock import patch, MagicMock
 from src.analysis import AnalysisEngine
+from src.signals.echo import EchoAnalyzer
 from src.data.context import MarketDataContext
 
 class TestAnalysisEngineTechnicalSignal(unittest.TestCase):
 
     def setUp(self):
         """Set up a base engine and dataframe for all technical signal tests."""
-        self.engine = AnalysisEngine(weights={}, confluence_threshold=0.7)
+        mock_echo_analyzer = MagicMock(spec=EchoAnalyzer)
+        mock_echo_analyzer.generate_signal.return_value = 0 # Neutral echo
+        self.engine = AnalysisEngine(weights={}, echo_analyzer=mock_echo_analyzer)
         # The dataframe needs uppercase columns now to match the rest of the app
         self.base_df = pd.DataFrame({
             'Close': np.full(60, 100.0),
@@ -81,21 +84,22 @@ class TestAnalysisEngineIntegration(unittest.TestCase):
     # from the complex unit tests for the technical signal.
     def setUp(self):
         self.test_weights = {
-            "technical": 1.5, "sentiment": 1.2, "narrative": 1.0,
-            "derivatives": 1.3, "microstructure": 0.8
+            "technical": 1.5, "sentiment": 1.2, "derivatives": 1.3, "echo": 1.0, "onchain": 1.0, "volatility": 1.0
         }
-        self.engine = AnalysisEngine(weights=self.test_weights, confluence_threshold=0.7)
+        mock_echo_analyzer = MagicMock(spec=EchoAnalyzer)
+        mock_echo_analyzer.generate_signal.return_value = 0 # Neutral echo
+        self.engine = AnalysisEngine(weights=self.test_weights, echo_analyzer=mock_echo_analyzer)
 
     def test_analyze_long_signal(self):
-        market_data = {'technical': 1, 'sentiment': {'signal': 1, 'frenzy_mode_active': False}, 'narrative': 1, 'derivatives': 1, 'microstructure': 0}
+        market_data = {'technical': 1, 'sentiment': {'signal': 1, 'frenzy_mode_active': False}, 'derivatives': 1, 'onchain': 1}
         self.assertEqual(self.engine.analyze(market_data), 'LONG')
 
     def test_analyze_short_signal(self):
-        market_data = {'technical': -1, 'sentiment': {'signal': -1, 'frenzy_mode_active': False}, 'narrative': 0, 'derivatives': -1, 'microstructure': -1}
+        market_data = {'technical': -1, 'sentiment': {'signal': -1, 'frenzy_mode_active': False}, 'derivatives': -1, 'onchain': -1}
         self.assertEqual(self.engine.analyze(market_data), 'SHORT')
 
     def test_analyze_neutral_signal(self):
-        market_data = {'technical': 1, 'sentiment': {'signal': -1, 'frenzy_mode_active': False}, 'narrative': 0, 'derivatives': 0, 'microstructure': 1}
+        market_data = {'technical': 1, 'sentiment': {'signal': -1, 'frenzy_mode_active': False}, 'derivatives': 0, 'onchain': 1}
         self.assertEqual(self.engine.analyze(market_data), 'NEUTRAL')
 
 

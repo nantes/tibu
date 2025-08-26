@@ -1,4 +1,7 @@
 import json
+import logging
+
+logger = logging.getLogger(__name__)
 
 CONFIG_FILE_PATH = 'config.json'
 
@@ -16,7 +19,7 @@ class ConfigManager:
             with open(self.config_path, 'r') as f:
                 return json.load(f)
         except (FileNotFoundError, json.JSONDecodeError):
-            print("Warning: Config file not found or invalid. Using default values.")
+            logger.warning("Config file not found or invalid. Using default values.")
             return self._get_default_config()
 
     def _get_default_config(self) -> dict:
@@ -76,6 +79,14 @@ class ConfigManager:
         """Returns the learning rate for the optimizer."""
         return self.config.get('learning_rate', 0.05)
 
+    def get_confluence_threshold(self) -> float:
+        """Returns the confluence score threshold for making a trade."""
+        return self.config.get('confluence_threshold', 0.7)
+
+    def get_echo_similarity_threshold(self) -> float:
+        """Returns the similarity threshold for the Echo sense."""
+        return self.config.get('echo_similarity_threshold', 0.8)
+
     def get_symbol_mapping(self) -> dict:
         """Returns the asset symbol mapping."""
         return self.config.get('asset_mapping', {})
@@ -132,7 +143,7 @@ class ConfigManager:
             with open(self.config_path, 'w') as f:
                 json.dump(self.config, f, indent=4)
         except IOError as e:
-            print(f"Error saving config file: {e}")
+            logger.error(f"Error saving config file: {e}", exc_info=True)
 
     def save_weights(self, regime: str, new_weights: dict):
         """
