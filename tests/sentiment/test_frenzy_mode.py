@@ -12,6 +12,7 @@ class TestSentimentFrenzyMode(unittest.TestCase):
         self.mock_config_manager.get_sentiment_fusion_weights.return_value = {'santiment': 0.6, 'vader': 0.4}
         self.mock_config_manager.get_extreme_sentiment_threshold.return_value = 0.5
         self.mock_config_manager.get_sentiment_frenzy_threshold.return_value = 2.5
+        self.mock_config_manager.get_sentiment_baseline_window.return_value = 200
 
     @patch('src.signals.sentiment.get_historical_fused_sentiment')
     @patch('src.signals.sentiment.ConfigManager')
@@ -26,7 +27,7 @@ class TestSentimentFrenzyMode(unittest.TestCase):
         historical_data = pd.Series([0.1, -0.1, 0.05, -0.05] * 50)
         mock_get_historical.return_value = historical_data
 
-        analyzer = SentimentAnalyzer(historical_window_size=200)
+        analyzer = SentimentAnalyzer()
 
         # Act: This score should trigger frenzy mode. Fused score will be (1.0 * 0.6) + (0.0 * 0.4) = 0.6
         # Deviation |0.6 - 0.0| = 0.6. Threshold = 2.5 * ~0.08 = 0.2. 0.6 > 0.2, so frenzy should be active.
@@ -48,7 +49,7 @@ class TestSentimentFrenzyMode(unittest.TestCase):
         historical_data = pd.Series([0.1, -0.1, 0.05, -0.05] * 50)
         mock_get_historical.return_value = historical_data
 
-        analyzer = SentimentAnalyzer(historical_window_size=200)
+        analyzer = SentimentAnalyzer()
 
         # Act: This score is well within the normal range. Fused score = (0.1 * 0.6) + (0.1 * 0.4) = 0.1
         result = analyzer.analyze_sentiment(metrics={'sentiment_balance': 0.1}, vader_score=0.1)
@@ -67,7 +68,7 @@ class TestSentimentFrenzyMode(unittest.TestCase):
         mock_config.return_value = self.mock_config_manager
         mock_get_historical.return_value = pd.Series([0.0] * 200) # No variance, no frenzy
 
-        analyzer = SentimentAnalyzer(historical_window_size=200)
+        analyzer = SentimentAnalyzer()
 
         # Act & Assert
         # Extreme Greed -> SELL
@@ -92,7 +93,7 @@ class TestSentimentFrenzyMode(unittest.TestCase):
         mock_config.return_value = self.mock_config_manager
         mock_get_historical.return_value = pd.Series([], dtype=float)
 
-        analyzer = SentimentAnalyzer(historical_window_size=200)
+        analyzer = SentimentAnalyzer()
 
         # Assert initial state
         self.assertEqual(analyzer.baseline_mean, 0)

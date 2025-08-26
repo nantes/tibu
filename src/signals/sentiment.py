@@ -6,7 +6,7 @@ class SentimentAnalyzer:
     """
     Analyzes fused sentiment data to detect market frenzies and generate trading signals.
     """
-    def __init__(self, historical_window_size: int = 200):
+    def __init__(self):
         """
         Initializes the SentimentAnalyzer.
         """
@@ -14,17 +14,31 @@ class SentimentAnalyzer:
         self.weights = self.config_manager.get_sentiment_fusion_weights()
         self.extreme_threshold = self.config_manager.get_extreme_sentiment_threshold()
         self.frenzy_threshold = self.config_manager.get_sentiment_frenzy_threshold()
+        self.historical_window_size = self.config_manager.get_sentiment_baseline_window()
 
+        self.historical_fused_scores = pd.Series(dtype=float) # Initialize as empty series
+        self.baseline_mean = 0
+        self.baseline_std = 0
+
+        self.recalculate_baseline()
+
+    def recalculate_baseline(self):
+        """
+        Recalculates the baseline mean and std from the latest historical fused sentiment scores.
+        This should be called periodically to keep the baseline fresh.
+        """
+        print("Recalculating sentiment baseline...")
         self.historical_fused_scores = get_historical_fused_sentiment()
 
-        # Calculate baseline from historical data
-        if not self.historical_fused_scores.empty:
-            # Use a rolling window for the baseline calculation
-            self.baseline_mean = self.historical_fused_scores.rolling(window=historical_window_size).mean().iloc[-1]
-            self.baseline_std = self.historical_fused_scores.rolling(window=historical_window_size).std().iloc[-1]
+        if not self.historical_fused_scores.empty and len(self.historical_fused_scores) >= self.historical_window_size:
+            self.baseline_mean = self.historical_fused_scores.rolling(window=self.historical_window_size, min_periods=self.historical_window_size).mean().iloc[-1]
+            self.baseline_std = self.historical_fused_scores.rolling(window=self.historical_window_size, min_periods=self.historical_window_size).std().iloc[-1]
+            print(f"New Baseline Mean: {self.baseline_mean:.4f}, New Baseline Std: {self.baseline_std:.4f}")
         else:
             self.baseline_mean = 0
             self.baseline_std = 0
+            print(f"Warning: Not enough historical data ({len(self.historical_fused_scores)} records) to calculate baseline with window {self.historical_window_size}.")
+
 
     def analyze_sentiment(self, metrics: dict, vader_score: float = 0.0) -> dict:
         """

@@ -13,10 +13,9 @@ from src.database.manager import initialize_database, save_timeseries_data, upda
 from src.data.context import MarketDataContext
 from src.analysis import AnalysisEngine
 from src.derivatives.analyzer import analyze_derivatives_data
-from src.sentiment.analyzer import analyze_sentiment_data
 from src.sentiment.news_analyzer import fetch_asset_news, get_vader_sentiment_score
 from src.signals.derivatives import get_derivatives_signal
-from src.signals.sentiment import get_sentiment_signal
+from src.signals.sentiment import SentimentAnalyzer
 from src.signals.onchain import get_onchain_signal
 from src.onchain.analyzer import analyze_onchain_data
 from src.volatility.analyzer import get_normalized_atr, get_volatility_signal
@@ -28,7 +27,7 @@ from src.trade_recorder.recorder import record_trade
 from src.trade_recorder.performance_analyzer import analyze_performance
 from src.market_regime.detector import detect_market_regime
 
-def run_analysis_cycle(config_manager: ConfigManager):
+def run_analysis_cycle(config_manager: ConfigManager, sentiment_analyzer: SentimentAnalyzer):
     """
     Runs a single, complete analysis and trading cycle using the unified Santiment data source.
     """
@@ -70,8 +69,18 @@ def run_analysis_cycle(config_manager: ConfigManager):
     # Sentiment Analysis
     news = fetch_asset_news(target_slug)
     vader_score = get_vader_sentiment_score(news)
-    sentiment_metrics = analyze_sentiment_data(all_data)
-    signals['sentiment'] = get_sentiment_signal(sentiment_metrics, vader_score=vader_score)
+    # The new analyzer uses the raw 'all_data' dictionary, but we need to extract the metric first.
+    sentiment_balance_value = 0.0
+    sentiment_balance_data = all_data.get('sentiment_balance', [])
+    if sentiment_balance_data:
+        value = sentiment_balance_data[-1].get('value')
+        if value is not None:
+            sentiment_balance_value = float(value)
+
+    signals['sentiment'] = sentiment_analyzer.analyze_sentiment(
+        metrics={'sentiment_balance': sentiment_balance_value},
+        vader_score=vader_score
+    )
 
     # Persist all fetched and calculated data
     asset_map = config_manager.get_symbol_mapping()
@@ -191,7 +200,7 @@ def run_analysis_cycle(config_manager: ConfigManager):
 
     return all_data, market_context, current_regime
 
-def run_light_analysis_cycle(config_manager: ConfigManager, last_full_data: dict, last_market_context: MarketDataContext):
+def run_light_analysis_cycle(config_manager: ConfigManager, last_full_data: dict, last_market_context: MarketDataContext, sentiment_analyzer: SentimentAnalyzer):
     """
     Runs a high-frequency, lightweight analysis cycle using cached data and a live price feed.
     """
@@ -252,8 +261,18 @@ def run_light_analysis_cycle(config_manager: ConfigManager, last_full_data: dict
 
     news = fetch_asset_news(target_slug)
     vader_score = get_vader_sentiment_score(news)
-    sentiment_metrics = analyze_sentiment_data(last_full_data)
-    signals['sentiment'] = get_sentiment_signal(sentiment_metrics, vader_score=vader_score)
+    # The new analyzer uses the raw 'all_data' dictionary, but we need to extract the metric first.
+    sentiment_balance_value = 0.0
+    sentiment_balance_data = last_full_data.get('sentiment_balance', [])
+    if sentiment_balance_data:
+        value = sentiment_balance_data[-1].get('value')
+        if value is not None:
+            sentiment_balance_value = float(value)
+
+    signals['sentiment'] = sentiment_analyzer.analyze_sentiment(
+        metrics={'sentiment_balance': sentiment_balance_value},
+        vader_score=vader_score
+    )
 
     onchain_metrics = analyze_onchain_data(last_full_data)
     signals['onchain'] = get_onchain_signal(onchain_metrics)
@@ -322,6 +341,9 @@ def main():
     config_manager = ConfigManager()
     initialize_database()
 
+    # Instantiate the sentiment analyzer, which will hold its own state
+    sentiment_analyzer = SentimentAnalyzer()
+
     # State variables to hold the results of the last full analysis
     last_full_data = None
     last_market_context = None
@@ -337,16 +359,20 @@ def main():
                 # Determine if it's time for a full cycle
                 if cycle_counter % light_cycles_per_full == 0:
                     print(f"\n--- TIBURON-01: STARTING NEW FULL ANALYSIS CYCLE ({time.ctime()}) ---")
-                    full_data, market_context, _ = run_analysis_cycle(config_manager) # Regime is handled internally now
+                    # Pass the single sentiment_analyzer instance to the cycle function
+                    full_data, market_context, _ = run_analysis_cycle(config_manager, sentiment_analyzer)
                     if full_data and market_context:
                         last_full_data = full_data
                         last_market_context = market_context
+                        # After a successful full run, the baseline for the next cycles is updated.
+                        sentiment_analyzer.recalculate_baseline()
                     else:
                         print("WARNING: Full analysis cycle failed. Will retry next time.")
                 else:
                     print(f"\n--- TIBURON-01: STARTING NEW LIGHT ANALYSIS CYCLE ({time.ctime()}) ---")
                     if last_full_data and last_market_context:
-                        run_light_analysis_cycle(config_manager, last_full_data, last_market_context)
+                        # Pass the same instance to the light cycle function
+                        run_light_analysis_cycle(config_manager, last_full_data, last_market_context, sentiment_analyzer)
                     else:
                         print("WARNING: Cannot run light cycle, no data from a successful full cycle exists. Waiting for next full cycle.")
 
@@ -358,7 +384,9 @@ def main():
             else:
                 # Original behavior: only full cycles
                 print(f"\n--- TIBURON-01: STARTING NEW ANALYSIS CYCLE ({time.ctime()}) ---")
-                run_analysis_cycle(config_manager) # Returns are not needed here
+                run_analysis_cycle(config_manager, sentiment_analyzer)
+                # Recalculate baseline after every full cycle in this mode too
+                sentiment_analyzer.recalculate_baseline()
                 sleep_interval = config_manager.get_full_cycle_interval()
                 print(f"--- CYCLE COMPLETE. SLEEPING FOR {sleep_interval} SECONDS ---")
                 time.sleep(sleep_interval)
