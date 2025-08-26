@@ -90,6 +90,12 @@ class ConfigManager:
         """Returns the asset symbol mapping."""
         return self.config.get('asset_mapping', {})
 
+    def get_database_path(self) -> str:
+        """Returns the path to the main application database."""
+        if 'database_path' not in self.config:
+            logger.warning("'database_path' not found in config. Returning default value 'tiburon_lair.db'.")
+        return self.config.get('database_path', 'tiburon_lair.db')
+
     def get_risk_pct(self) -> float:
         """Returns the risk percentage per trade."""
         return self.config.get('risk_per_trade_pct', 0.01)
