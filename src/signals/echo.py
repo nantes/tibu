@@ -29,12 +29,10 @@ class EchoAnalyzer:
             df = pd.read_sql_query("SELECT * FROM trade_signatures", conn)
             return df
         except pd.io.sql.DatabaseError:
-            # This can happen if the table doesn't exist yet, which is fine.
             return pd.DataFrame()
 
     def _cosine_similarity(self, vec1: np.ndarray, vec2: np.ndarray) -> float:
         """Calculates the cosine similarity between two vectors."""
-        # Replace any None/NaN values with 0 for calculation
         vec1 = np.nan_to_num(vec1.astype(float))
         vec2 = np.nan_to_num(vec2.astype(float))
 
@@ -43,7 +41,7 @@ class EchoAnalyzer:
         norm_vec2 = np.linalg.norm(vec2)
 
         if norm_vec1 == 0 or norm_vec2 == 0:
-            return 0.0  # Avoid division by zero
+            return 0.0
 
         return dot_product / (norm_vec1 * norm_vec2)
 
@@ -51,8 +49,7 @@ class EchoAnalyzer:
         """
         Generates an echo signal by comparing current market signals to historical ones.
 
-        :param current_signals: A dictionary of the current signals, with keys matching
-                                the signal names (e.g., 'technical', 'sentiment').
+        :param current_signals: A dictionary of the current signals.
         :return: 1 for a bullish echo, -1 for a bearish echo, 0 for no significant echo.
         """
         try:
@@ -63,16 +60,13 @@ class EchoAnalyzer:
             return 0
 
         if historical_signatures.empty:
-            print("EchoSense: No historical signatures found to analyze. No signal.")
             return 0
 
-        # Prepare the current signal vector, ensuring correct order and mapping
         vec_list = []
         for key in self.signal_keys:
             signal_name = key.replace('_signal', '').replace('_value', '')
             signal_value = current_signals.get(signal_name)
 
-            # The sentiment signal is nested in a dict, extract the numerical value
             if signal_name == 'sentiment' and isinstance(signal_value, dict):
                 vec_list.append(signal_value.get('signal', 0))
             else:
@@ -94,9 +88,8 @@ class EchoAnalyzer:
                     strong_echoes.append(-1)
 
         if not strong_echoes:
-            return 0  # No patterns found above the similarity threshold
+            return 0
 
-        # If the sum is positive, winning echoes dominate. If negative, losing echoes dominate.
         final_signal = np.sign(sum(strong_echoes))
 
         if final_signal != 0:
