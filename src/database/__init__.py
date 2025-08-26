@@ -1,1 +1,4 @@
-print("--- Initializing database package ---")
+import logging
+
+logger = logging.getLogger(__name__)
+logger.debug("Initializing database package.")

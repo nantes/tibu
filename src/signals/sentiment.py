@@ -1,43 +1,86 @@
 import pandas as pd
+import logging
+import pickle
+import os
 from src.config.manager import ConfigManager
 from src.database.manager import get_historical_fused_sentiment
+
+logger = logging.getLogger(__name__)
+STATE_FILE = "data/sentiment_analyzer.pkl"
 
 class SentimentAnalyzer:
     """
     Analyzes fused sentiment data to detect market frenzies and generate trading signals.
     """
-    def __init__(self):
+    def __init__(self, db_file: str = None):
         """
         Initializes the SentimentAnalyzer.
+        :param db_file: Optional path to a database file for testing purposes.
         """
         self.config_manager = ConfigManager()
+        self.db_file = db_file # Store for later use
         self.weights = self.config_manager.get_sentiment_fusion_weights()
         self.extreme_threshold = self.config_manager.get_extreme_sentiment_threshold()
         self.frenzy_threshold = self.config_manager.get_sentiment_frenzy_threshold()
         self.historical_window_size = self.config_manager.get_sentiment_baseline_window()
 
         self.historical_fused_scores = pd.Series(dtype=float) # Initialize as empty series
-        self.baseline_mean = 0
-        self.baseline_std = 0
+        self.baseline_mean = 0.0
+        self.baseline_std = 0.0
 
-        self.recalculate_baseline()
+        if not self.load_state():
+            self.recalculate_baseline()
+
+    def save_state(self):
+        """Saves the analyzer's state to a file."""
+        try:
+            with open(STATE_FILE, 'wb') as f:
+                state = {
+                    'historical_fused_scores': self.historical_fused_scores,
+                    'baseline_mean': self.baseline_mean,
+                    'baseline_std': self.baseline_std
+                }
+                pickle.dump(state, f)
+            logger.info(f"SentimentAnalyzer state saved to {STATE_FILE}")
+        except Exception as e:
+            logger.error(f"Error saving SentimentAnalyzer state: {e}", exc_info=True)
+
+    def load_state(self) -> bool:
+        """
+        Loads the analyzer's state from a file.
+        Returns True if successful, False otherwise.
+        """
+        if not os.path.exists(STATE_FILE):
+            logger.info(f"SentimentAnalyzer state file not found at {STATE_FILE}. Will calculate from scratch.")
+            return False
+        try:
+            with open(STATE_FILE, 'rb') as f:
+                state = pickle.load(f)
+                self.historical_fused_scores = state['historical_fused_scores']
+                self.baseline_mean = state['baseline_mean']
+                self.baseline_std = state['baseline_std']
+            logger.info(f"SentimentAnalyzer state successfully loaded from {STATE_FILE}")
+            return True
+        except Exception as e:
+            logger.error(f"Error loading SentimentAnalyzer state, will recalculate. Error: {e}", exc_info=True)
+            return False
 
     def recalculate_baseline(self):
         """
         Recalculates the baseline mean and std from the latest historical fused sentiment scores.
         This should be called periodically to keep the baseline fresh.
         """
-        print("Recalculating sentiment baseline...")
-        self.historical_fused_scores = get_historical_fused_sentiment()
+        logger.info("Recalculating sentiment baseline...")
+        self.historical_fused_scores = get_historical_fused_sentiment(db_file=self.db_file)
 
         if not self.historical_fused_scores.empty and len(self.historical_fused_scores) >= self.historical_window_size:
             self.baseline_mean = self.historical_fused_scores.rolling(window=self.historical_window_size, min_periods=self.historical_window_size).mean().iloc[-1]
             self.baseline_std = self.historical_fused_scores.rolling(window=self.historical_window_size, min_periods=self.historical_window_size).std().iloc[-1]
-            print(f"New Baseline Mean: {self.baseline_mean:.4f}, New Baseline Std: {self.baseline_std:.4f}")
+            logger.info(f"New Baseline Mean: {self.baseline_mean:.4f}, New Baseline Std: {self.baseline_std:.4f}")
         else:
             self.baseline_mean = 0
             self.baseline_std = 0
-            print(f"Warning: Not enough historical data ({len(self.historical_fused_scores)} records) to calculate baseline with window {self.historical_window_size}.")
+            logger.warning(f"Not enough historical data ({len(self.historical_fused_scores)} records) to calculate baseline with window {self.historical_window_size}.")
 
 
     def analyze_sentiment(self, metrics: dict, vader_score: float = 0.0) -> dict:
@@ -69,16 +112,16 @@ class SentimentAnalyzer:
         elif fused_score >= self.extreme_threshold:
             signal = -1 # SELL
 
-        print("--- Sentiment Fusion Analysis ---")
-        print(f"  Santiment Score: {santiment_score:.4f} (Weight: {self.weights.get('santiment', 0.5)})")
-        print(f"  VADER Score:     {vader_score:.4f} (Weight: {self.weights.get('vader', 0.5)})")
-        print(f"  Fused Score:     {fused_score:.4f}")
-        print(f"  Baseline Mean:   {self.baseline_mean:.4f}")
-        print(f"  Baseline Std Dev:{self.baseline_std:.4f}")
-        print(f"  Frenzy Mode:     {'ACTIVE' if frenzy_mode_active else 'INACTIVE'}")
-        print(f"  Contrarian Threshold: +/- {self.extreme_threshold}")
-        print(f"  Signal:          {signal}")
-        print("---------------------------------")
+        logger.debug("--- Sentiment Fusion Analysis ---")
+        logger.debug(f"  Santiment Score: {santiment_score:.4f} (Weight: {self.weights.get('santiment', 0.5)})")
+        logger.debug(f"  VADER Score:     {vader_score:.4f} (Weight: {self.weights.get('vader', 0.5)})")
+        logger.debug(f"  Fused Score:     {fused_score:.4f}")
+        logger.debug(f"  Baseline Mean:   {self.baseline_mean:.4f}")
+        logger.debug(f"  Baseline Std Dev:{self.baseline_std:.4f}")
+        logger.debug(f"  Frenzy Mode:     {'ACTIVE' if frenzy_mode_active else 'INACTIVE'}")
+        logger.debug(f"  Contrarian Threshold: +/- {self.extreme_threshold}")
+        logger.debug(f"  Signal:          {signal}")
+        logger.debug("---------------------------------")
 
         return {
             "signal": signal,

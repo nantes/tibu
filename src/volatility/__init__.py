@@ -1,1 +1,4 @@
-print("--- Initializing volatility package ---")
+import logging
+
+logger = logging.getLogger(__name__)
+logger.debug("Initializing volatility package.")

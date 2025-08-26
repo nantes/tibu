@@ -1,6 +1,10 @@
 import pandas as pd
+import logging
+import sqlite3
 from src.config.manager import ConfigManager
-from src.trade_recorder.recorder import DEFAULT_LOG_FILE_PATH
+from src.database.manager import DB_FILE
+
+logger = logging.getLogger(__name__)
 
 # Define constants for the learning algorithm
 MIN_TRADES_FOR_ADJUSTMENT = 5
@@ -22,10 +26,17 @@ def calculate_layer_win_rates(df: pd.DataFrame) -> dict:
         decision = row['decision'] # 'LONG' or 'SHORT'
 
         for layer in ANALYTICAL_LAYERS:
-            signal = row[layer] # Signal from that layer, e.g., 'LONG', 'SHORT', 'NEUTRAL'
+            signal_value = row[layer] # Signal from that layer, e.g., 1, -1, 0
 
-            # A layer participates in a decision if its signal was not NEUTRAL
-            if signal == decision:
+            # Map numeric signal to decision string
+            signal_as_decision = 'NEUTRAL'
+            if signal_value == 1:
+                signal_as_decision = 'LONG'
+            elif signal_value == -1:
+                signal_as_decision = 'SHORT'
+
+            # A layer participates in a decision if its signal matched the trade's direction
+            if signal_as_decision == decision:
                 win_rates[layer]['trades'] += 1
                 if outcome == 'WIN':
                     win_rates[layer]['wins'] += 1
@@ -41,42 +52,43 @@ def adjust_weights():
     """
     Adjusts weights for each market regime independently based on performance in that regime.
     """
-    print("\n--- ADAPTIVE LEARNING CYCLE INITIATED ---")
+    logger.info("\n--- ADAPTIVE LEARNING CYCLE INITIATED ---")
 
     config_manager = ConfigManager()
     learning_rate = config_manager.get_learning_rate()
 
     try:
-        trade_log_df = pd.read_csv(DEFAULT_LOG_FILE_PATH)
-    except FileNotFoundError:
-        print("Trade log not found. Skipping weight adjustment.")
-        print("--- ADAPTIVE LEARNING CYCLE COMPLETE ---")
+        with sqlite3.connect(DB_FILE) as conn:
+            trade_log_df = pd.read_sql_query("SELECT * FROM trade_log", conn)
+    except (sqlite3.Error, FileNotFoundError):
+        logger.warning("Trade log not found or DB error. Skipping weight adjustment.")
+        logger.info("--- ADAPTIVE LEARNING CYCLE COMPLETE ---")
         return
 
     # Filter out pending trades
-    completed_trades_df = trade_log_df[trade_log_df['outcome'] != 'PENDING']
+    completed_trades_df = trade_log_df[trade_log_df['outcome'] != 'PENDING'].copy()
 
     if len(completed_trades_df) < MIN_TRADES_FOR_ADJUSTMENT:
-        print("Not enough completed trades to adjust weights.")
-        print("--- ADAPTIVE LEARNING CYCLE COMPLETE ---")
+        logger.info("Not enough completed trades to adjust weights.")
+        logger.info("--- ADAPTIVE LEARNING CYCLE COMPLETE ---")
         return
 
     # Check if the required column exists before proceeding
     if 'market_regime' not in completed_trades_df.columns:
-        print("Warning: 'market_regime' column not found in trade log. Skipping regime-based weight adjustment.")
-        print("--- ADAPTIVE LEARNING CYCLE COMPLETE ---")
+        logger.warning("'market_regime' column not found in trade log. Skipping regime-based weight adjustment.")
+        logger.info("--- ADAPTIVE LEARNING CYCLE COMPLETE ---")
         return
 
     unique_regimes = completed_trades_df['market_regime'].unique()
-    print(f"Found unique market regimes in trade log: {unique_regimes}")
+    logger.info(f"Found unique market regimes in trade log: {unique_regimes}")
 
     for regime in unique_regimes:
-        print(f"\n--- Optimizing for Market Regime: {regime} ---")
+        logger.info(f"\n--- Optimizing for Market Regime: {regime} ---")
 
         regime_trades_df = completed_trades_df[completed_trades_df['market_regime'] == regime]
 
         if len(regime_trades_df) < MIN_TRADES_FOR_ADJUSTMENT:
-            print(f"Not enough trades ({len(regime_trades_df)}) for regime '{regime}'. Skipping.")
+            logger.info(f"Not enough trades ({len(regime_trades_df)}) for regime '{regime}'. Skipping.")
             continue
 
         # Calculate win rates for each layer within this regime
@@ -97,12 +109,12 @@ def adjust_weights():
                 if stats['win_rate'] > WIN_RATE_UPPER_THRESHOLD:
                     new_weight = current_weight * (1 + learning_rate)
                     new_weights[layer] = new_weight
-                    print(f"Layer '{layer}' is performing well in {regime}. Proposing weight increase.")
+                    logger.info(f"Layer '{layer}' is performing well in {regime}. Proposing weight increase.")
                     adjustments_made = True
                 elif stats['win_rate'] < WIN_RATE_LOWER_THRESHOLD:
                     new_weight = current_weight * (1 - learning_rate)
                     new_weights[layer] = new_weight
-                    print(f"Layer '{layer}' is underperforming in {regime}. Proposing weight decrease.")
+                    logger.info(f"Layer '{layer}' is underperforming in {regime}. Proposing weight decrease.")
                     adjustments_made = True
 
         if adjustments_made:
@@ -116,8 +128,8 @@ def adjust_weights():
                     new_weights[layer] = round(capped_weight, 3)
 
             config_manager.save_weights(regime, new_weights)
-            print(f"New weights for regime '{regime}' have been calculated and saved: {new_weights}")
+            logger.info(f"New weights for regime '{regime}' have been calculated and saved: {new_weights}")
         else:
-            print(f"No weight adjustments were necessary for regime '{regime}'.")
+            logger.info(f"No weight adjustments were necessary for regime '{regime}'.")
 
-    print("\n--- ADAPTIVE LEARNING CYCLE COMPLETE ---")
+    logger.info("\n--- ADAPTIVE LEARNING CYCLE COMPLETE ---")

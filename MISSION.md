@@ -44,4 +44,3 @@ Esta es la primera mutación para desarrollar un **sentido puramente interno**, 
     - **`weight_echo`**: 0.69
     - **`weight_sentiment`**: 1.43
 - **Conclusión:** La calibración inicial está completa. Los instintos del depredador han sido afilados. El sistema está listo para la aplicación de estos parámetros en operaciones activas o para una nueva fase de pruebas en un entorno con datos de mercado completos.
-

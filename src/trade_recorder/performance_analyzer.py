@@ -1,19 +1,27 @@
 import pandas as pd
 import sqlite3
+import logging
 from src.database.manager import DB_FILE
 
-def analyze_performance() -> dict:
+logger = logging.getLogger(__name__)
+
+def analyze_performance(db_file: str = DB_FILE) -> dict:
     """
     Analyzes the performance from the trade_log table in the database.
 
+    :param db_file: Optional path to a database file for testing.
     :return: A dictionary containing performance metrics.
     """
     try:
-        with sqlite3.connect(DB_FILE) as conn:
+        with sqlite3.connect(db_file) as conn:
             # Query the trade_log table
             df = pd.read_sql_query("SELECT * FROM trade_log", conn)
+    except (pd.errors.DatabaseError, sqlite3.OperationalError) as e:
+        # This can happen if the DB exists but the table doesn't, or other SQL errors.
+        logger.warning(f"Database operational error (e.g., table not found): {e}")
+        return {'total_trades': 0, 'win_rate': 0, 'win_rate_by_layer': {}}
     except (sqlite3.Error, FileNotFoundError) as e:
-        print(f"Could not read trade log from database: {e}")
+        logger.error(f"Could not read trade log from database: {e}")
         return {'total_trades': 0, 'win_rate': 0, 'win_rate_by_layer': {}}
 
     if df.empty:

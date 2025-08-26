@@ -1,3 +1,7 @@
+import logging
+
+logger = logging.getLogger(__name__)
+
 # Define thresholds for what is considered an "extreme" funding rate
 EXTREME_FUNDING_RATE_THRESHOLD = 0.0005 # Santiment rates are not percentages
 
@@ -37,6 +41,6 @@ def analyze_derivatives_data(data: dict) -> dict:
             metrics['funding_rate_negative'] = latest_funding_rate < -EXTREME_FUNDING_RATE_THRESHOLD
 
     except (TypeError, KeyError, IndexError) as e:
-        print(f"Error analyzing derivatives data: {e}")
+        logger.error(f"Error analyzing derivatives data: {e}", exc_info=True)
 
     return metrics

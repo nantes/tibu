@@ -1,80 +1,65 @@
-import pandas as pd
-from ..trade_recorder.recorder import DEFAULT_LOG_FILE_PATH
-from .mexc_client import place_order
-from ..config.manager import ConfigManager # Import the class
+import sqlite3
+import logging
+from src.database.manager import DB_FILE
+from src.trade_recorder.recorder import update_trade_outcome
+from src.config.manager import ConfigManager
 
-# Define simple Take Profit / Stop Loss rules
-TP_PERCENT = 5.0  # 5% take profit
-SL_PERCENT = -2.0 # 2% stop loss
+logger = logging.getLogger(__name__)
 
-def check_and_update_trades(current_price: float, config_manager: ConfigManager, filepath: str = DEFAULT_LOG_FILE_PATH):
+def check_and_update_trades(current_price: float, config_manager: ConfigManager):
     """
-    Checks pending trades, determines their outcome based on TP/SL rules,
-    and updates the log file.
+    Checks pending trades from the database, determines their outcome based on PnL,
+    and updates the database. This function replaces the old CSV-based logic.
 
     :param current_price: The current market price of the asset being traded.
     :param config_manager: The configuration manager instance.
-    :param filepath: The path to the trade log CSV file.
     """
+    stop_loss_pct = config_manager.get_stop_loss_pct()
+    take_profit_pct = config_manager.get_take_profit_pct()
+
+    if stop_loss_pct is None or take_profit_pct is None:
+        logger.warning("Stop Loss or Take Profit not configured. Skipping trade updates.")
+        return
+
     try:
-        df = pd.read_csv(filepath)
-    except FileNotFoundError:
-        # This is not an error, just means no trades have been logged yet.
-        return
+        with sqlite3.connect(DB_FILE) as conn:
+            conn.row_factory = sqlite3.Row
+            cursor = conn.cursor()
 
-    if 'outcome' not in df.columns or 'entry_price' not in df.columns:
-        print("Trade log is malformed. Missing 'outcome' or 'entry_price' column.")
-        return
+            # Fetch all pending trades
+            cursor.execute("SELECT * FROM trade_log WHERE outcome = 'PENDING'")
+            pending_trades = cursor.fetchall()
 
-    pending_trades = df[df['outcome'] == 'PENDING'].copy()
-    if pending_trades.empty:
-        return
+            if not pending_trades:
+                return
 
-    print(f"Checking {len(pending_trades)} pending trade(s) against current price: {current_price}...")
+            logger.info(f"Checking {len(pending_trades)} pending trade(s) against current price: {current_price}...")
 
-    outcomes_updated = False
-    for index, trade in pending_trades.iterrows():
-        entry_price = trade['entry_price']
-        decision = trade['decision']
+            for trade in pending_trades:
+                entry_price = trade['entry_price']
+                if not isinstance(entry_price, (int, float)) or entry_price == 0:
+                    continue
 
-        if entry_price == 0: continue
+                pnl_percent = ((current_price - entry_price) / entry_price)
+                outcome = 'PENDING'
 
-        pnl_percent = ((current_price - entry_price) / entry_price) * 100
+                if trade['decision'] == 'LONG':
+                    if pnl_percent >= take_profit_pct:
+                        outcome = 'WIN'
+                    elif pnl_percent <= -stop_loss_pct:
+                        outcome = 'LOSS'
+                elif trade['decision'] == 'SHORT':
+                    if -pnl_percent >= take_profit_pct:
+                        outcome = 'WIN'
+                    elif -pnl_percent <= -stop_loss_pct:
+                        outcome = 'LOSS'
 
-        outcome = 'PENDING'
-        if decision == 'EXECUTE_LONG':
-            if pnl_percent >= TP_PERCENT: outcome = 'WIN'
-            elif pnl_percent <= SL_PERCENT: outcome = 'LOSS'
-        elif decision == 'EXECUTE_SHORT':
-            if -pnl_percent >= TP_PERCENT: outcome = 'WIN'
-            elif -pnl_percent <= SL_PERCENT: outcome = 'LOSS'
+                if outcome != 'PENDING':
+                    logger.info(f"Trade {trade['trade_id']} outcome determined: {outcome}. PnL: {pnl_percent:.2%}. Updating log.")
+                    # This function now correctly handles updating the DB and creating the signature
+                    update_trade_outcome(trade['trade_id'], outcome)
 
-        if outcome != 'PENDING':
-            print(f"Outcome determined for trade at index {index}: {outcome}. Attempting to close position...")
-            closing_side = 'SELL' if decision == 'EXECUTE_LONG' else 'BUY'
-            quantity_to_close = trade['quantity']
-            # Convert slug to symbol, e.g. 'bitcoin' -> 'BTCUSDT'
-            slug = config_manager.get_target_slug()
-            symbol_to_close = slug.upper().replace("BITCOIN", "BTC") + 'USDT'
-
-            if config_manager.is_paper_trading_mode():
-                print(f"PAPER TRADING MODE: Would place closing {closing_side} order.")
-                df.loc[index, 'outcome'] = outcome
-                outcomes_updated = True
-            else:
-                closing_order_result = place_order(
-                    symbol=symbol_to_close,
-                    side=closing_side,
-                    order_type='MARKET',
-                    quantity=quantity_to_close
-                )
-                if closing_order_result and not closing_order_result.get('error'):
-                    print(f"Successfully placed closing order. Updating log to '{outcome}'.")
-                    df.loc[index, 'outcome'] = outcome
-                    outcomes_updated = True
-                else:
-                    print(f"Failed to place closing order for trade at index {index}. Log not updated.")
-
-    if outcomes_updated:
-        df.to_csv(filepath, index=False)
-        print("Trade log updated.")
+    except sqlite3.Error as e:
+        logger.error(f"Database error while checking pending trades: {e}", exc_info=True)
+    except Exception as e:
+        logger.error(f"An unexpected error occurred in check_and_update_trades: {e}", exc_info=True)

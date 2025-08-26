@@ -1,6 +1,9 @@
 import os
 import san
+import logging
 from datetime import datetime, timedelta, timezone
+
+logger = logging.getLogger(__name__)
 
 def get_all_metrics(slug: str) -> dict:
     """
@@ -8,7 +11,7 @@ def get_all_metrics(slug: str) -> dict:
     using a single, unified GraphQL query.
     """
     if not os.getenv("SANTIMENT_API_KEY"):
-        print("Warning: SANTIMENT_API_KEY not found. Fetching data will fail.")
+        logger.warning("SANTIMENT_API_KEY not found. Fetching data from Santiment will fail.")
         return {}
 
     to_date = datetime.now(timezone.utc)
@@ -130,5 +133,5 @@ def get_all_metrics(slug: str) -> dict:
         return parsed_data
 
     except Exception as e:
-        print(f"An error occurred fetching data from Santiment: {e}")
+        logger.error(f"An error occurred fetching data from Santiment: {e}", exc_info=True)
         return {}

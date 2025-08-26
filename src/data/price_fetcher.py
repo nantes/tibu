@@ -1,4 +1,7 @@
 import requests
+import logging
+
+logger = logging.getLogger(__name__)
 
 def get_live_price(symbol: str) -> float:
     """
@@ -17,8 +20,8 @@ def get_live_price(symbol: str) -> float:
         data = response.json()
         return float(data['price'])
     except requests.exceptions.RequestException as e:
-        print(f"Error fetching price from Binance for {symbol}: {e}")
+        logger.error(f"Error fetching price from Binance for {symbol}: {e}", exc_info=True)
         return 0.0
     except (KeyError, ValueError) as e:
-        print(f"Error parsing price from Binance response for {symbol}: {e}")
+        logger.error(f"Error parsing price from Binance response for {symbol}: {e}", exc_info=True)
         return 0.0

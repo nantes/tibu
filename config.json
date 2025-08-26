@@ -17,27 +17,27 @@
     "weights": {
         "Uptrend": {
             "technical": 1.0,
-            "sentiment": 0.5,
+            "sentiment": 1.43,
             "derivatives": 1.0,
             "onchain": 1.0,
             "volatility": 1.0,
-            "echo": 0.5
+            "echo": 0.69
         },
         "Downtrend": {
             "technical": 1.0,
-            "sentiment": 0.5,
+            "sentiment": 1.43,
             "derivatives": 1.0,
             "onchain": 1.0,
             "volatility": 1.0,
-            "echo": 0.5
+            "echo": 0.69
         },
         "Sideways": {
-            "technical": 0.5,
-            "sentiment": 1.0,
-            "derivatives": 0.8,
+            "technical": 1.0,
+            "sentiment": 1.43,
+            "derivatives": 1.0,
             "onchain": 1.0,
             "volatility": 1.0,
-            "echo": 0.75
+            "echo": 0.69
         }
     },
     "volatility_min_threshold_pct": 0.5,
@@ -46,8 +46,8 @@
         "santiment": 0.6,
         "vader": 0.4
     },
-    "sentiment_frenzy_threshold": 2.5,
-    "sentiment_frenzy_multiplier": 2.0,
+    "sentiment_frenzy_threshold": 2.98,
+    "sentiment_frenzy_multiplier": 2.51,
     "sentiment_baseline_window": 200,
     "EXTREME_SENTIMENT_THRESHOLD": 0.5,
     "stop_loss_pct": 0.02,
