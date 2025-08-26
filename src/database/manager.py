@@ -36,6 +36,39 @@ def initialize_database():
                 UNIQUE(timestamp, symbol)
             )
         """)
+
+        # Trade Log Table
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS trade_log (
+                trade_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp TEXT NOT NULL,
+                decision TEXT NOT NULL,
+                outcome TEXT,
+                entry_price REAL,
+                quantity REAL,
+                market_regime TEXT,
+                technical REAL,
+                sentiment REAL,
+                derivatives REAL,
+                onchain REAL,
+                volatility REAL
+            )
+        """)
+
+        # Trade Signatures Table for the Echo Sense
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS trade_signatures (
+                signature_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                trade_id INTEGER,
+                outcome TEXT NOT NULL,
+                technical_signal REAL,
+                sentiment_signal REAL,
+                derivatives_signal REAL,
+                onchain_signal REAL,
+                volatility_value REAL,
+                FOREIGN KEY (trade_id) REFERENCES trade_log (trade_id)
+            )
+        """)
         conn.commit()
 
 def save_timeseries_data(symbol: str, data: dict, vader_score: float):

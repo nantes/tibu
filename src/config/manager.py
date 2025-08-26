@@ -76,6 +76,14 @@ class ConfigManager:
         """Returns the learning rate for the optimizer."""
         return self.config.get('learning_rate', 0.05)
 
+    def get_confluence_threshold(self) -> float:
+        """Returns the confluence score threshold for making a trade."""
+        return self.config.get('confluence_threshold', 0.7)
+
+    def get_echo_similarity_threshold(self) -> float:
+        """Returns the similarity threshold for the Echo sense."""
+        return self.config.get('echo_similarity_threshold', 0.8)
+
     def get_symbol_mapping(self) -> dict:
         """Returns the asset symbol mapping."""
         return self.config.get('asset_mapping', {})
