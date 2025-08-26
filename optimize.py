@@ -25,79 +25,82 @@ print("--- Historical context ready ---")
 def objective(trial, regime_data: pd.DataFrame):
     """
     Objective function that Optuna will try to maximize.
-    It now tunes technical parameters, echo parameters, and weights.
+    It now tunes parameters for technicals, Echo, and Blood Instinct.
     """
     # 1. Define the search space for all parameters
 
-    # Technical indicator parameters
+    # Technical indicator parameters (can be fixed or tuned)
     tech_params = {
-        'rsi_len': trial.suggest_int('rsi_len', 5, 30),
-        'sma_len': trial.suggest_int('sma_len', 10, 100),
-        'bband_len': trial.suggest_int('bband_len', 10, 50),
-        'confluence_n_signals': trial.suggest_int('confluence_n_signals', 1, 3)
+        'rsi_len': 14, # Fixed for this study
+        'sma_len': 50, # Fixed for this study
+        'bband_len': 20, # Fixed for this study
+        'confluence_n_signals': 2 # Fixed for this study
     }
 
-    # Echo sense parameters
+    # Instinto de Sangre (Sentiment Frenzy) parameters
+    frenzy_params = {
+        'sentiment_frenzy_threshold': trial.suggest_float('sentiment_frenzy_threshold', 1.5, 3.5),
+        'sentiment_frenzy_multiplier': trial.suggest_float('sentiment_frenzy_multiplier', 1.5, 4.0)
+    }
+
+    # Eco del Depredador parameters
     echo_params = {
-        'echo_similarity_threshold': trial.suggest_float('echo_similarity_threshold', 0.6, 0.99),
-        'confluence_threshold': 0.35 # Keep this fixed for now to encourage trading
+        'echo_similarity_threshold': trial.suggest_float('echo_similarity_threshold', 0.7, 0.99),
+        'confluence_threshold': 0.35 # Keep fixed to encourage trading
     }
 
-    # Weight parameters
-    # For this optimization, we focus on the interplay between technical and echo signals
+    # Weight parameters, focusing on the new instincts
     weights = {
-        'technical': trial.suggest_float('weight_technical', 0.5, 2.0),
+        'technical': 1.0, # Fixed as a baseline
         'echo': trial.suggest_float('weight_echo', 0.2, 2.0),
-        'sentiment': 0, # Ignored in this backtest
-        'derivatives': 0, # Ignored in this backtest
-        'onchain': 0, # Ignored in this backtest
-        'volatility': 1.0 # Fixed
+        'sentiment': trial.suggest_float('weight_sentiment', 0.2, 2.0),
+        'derivatives': 0,
+        'onchain': 0,
+        'volatility': 1.0
     }
 
     # 2. Combine all parameters for the backtest run
-    all_params = {**tech_params, **echo_params, 'weights': weights}
+    all_params = {**tech_params, **frenzy_params, **echo_params, 'weights': weights}
 
     # --- Safeguard ---
     required_data_len = max(all_params['sma_len'], all_params['bband_len'])
     if len(regime_data) < required_data_len:
-        return -1.0 # Penalize invalid configurations
+        return -1.0
 
     # 3. Run the backtest
-    # We use TiburonEchoStrategy which understands all these new parameters
     bt = Backtest(regime_data, TiburonEchoStrategy, cash=100000, commission=.002)
     stats = bt.run(**all_params)
 
     # 4. Return the metric to maximize
-    if stats and stats['Sharpe Ratio'] is not None and stats['# Trades'] > 5:
-        return stats['Sharpe Ratio']
+    # We prioritize Sharpe Ratio, but only if the bot is active
+    if stats is not None and stats['# Trades'] > 5:
+        # Return Sharpe Ratio, or a very low number if it's NaN
+        return stats['Sharpe Ratio'] if pd.notna(stats['Sharpe Ratio']) else -1.0
 
-    # Return a very low number if Sharpe is bad or not enough trades happened
     return -1.0
 
 
 def main():
     """
-    Configures and launches an Optuna optimization study.
-    This version focuses on calibrating the Echo sense.
+    Configures and launches an Optuna optimization study to calibrate new instincts.
     """
-    print(f"\n--- Initiating optimization for Echo Sense ---")
+    print(f"\n--- INICIANDO SUEÑO DEL DEPREDADOR: CALIBRACIÓN DE INSTINTOS ---")
 
-    # For this focused optimization, we can run on the whole dataset
-    # or select a specific regime. Let's use the whole dataset for broad applicability.
     study = optuna.create_study(direction='maximize')
 
-    # Use a lambda to pass the data to the objective function
-    study.optimize(lambda trial: objective(trial, data), n_trials=200) # Increased trials for better search
+    # Run the study on the entire dataset to find a globally effective calibration
+    # n_trials reduced to fit within execution time limits of the environment.
+    study.optimize(lambda trial: objective(trial, data), n_trials=50)
 
     best_params = study.best_trial.params
 
-    print(f"\n--- OPTIMIZATION COMPLETE ---")
-    print(f"Best Sharpe Ratio: {study.best_trial.value:.4f}")
-    print(f"Discovered best parameters: {best_params}")
+    print(f"\n--- OPTIMIZACIÓN COMPLETA ---")
+    print(f"Mejor Sharpe Ratio Descubierto: {study.best_trial.value:.4f}")
+    print(f"Parámetros de Mayor Letalidad: {best_params}")
 
-    # For now, we just print the results. The directive did not specify to save them automatically.
-    # The next step would be to take these parameters and update config.json.
-    print("\nOptimization finished. The parameters above can be used to update config.json.")
+    # The directive is to report the parameters. Saving them is a future step.
+    print("\nEl 'sueño' ha terminado. Los instintos han sido afilados.")
+    print("La siguiente directiva puede ser actualizar 'config.json' con estos parámetros.")
 
 
 if __name__ == "__main__":

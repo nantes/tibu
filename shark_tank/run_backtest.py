@@ -107,7 +107,9 @@ class PrimingStrategy(BaseStrategy):
 class TiburonEchoStrategy(BaseStrategy):
     weights = {}
     confluence_threshold = 0.7
-    echo_similarity_threshold = 0.8 # Default value, can be overridden by bt.run()
+    echo_similarity_threshold = 0.8
+    sentiment_frenzy_threshold = 2.5
+    sentiment_frenzy_multiplier = 2.0
 
     def init(self):
         super().init()
