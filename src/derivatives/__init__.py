@@ -1,1 +1,4 @@
-print("--- Initializing derivatives package ---")
+import logging
+
+logger = logging.getLogger(__name__)
+logger.debug("Initializing derivatives package.")

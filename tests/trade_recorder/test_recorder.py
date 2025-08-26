@@ -1,54 +1,86 @@
 import unittest
 import os
-import csv
-import shutil
-from src.trade_recorder.recorder import record_trade
+import sqlite3
+from src.trade_recorder.recorder import record_trade, update_trade_outcome
+from src.database.manager import initialize_database
 
 class TestTradeRecorder(unittest.TestCase):
 
     def setUp(self):
-        self.test_dir = 'tests/temp_test_data'
+        """Set up a temporary database for testing."""
+        self.test_dir = "tests/temp_data"
         os.makedirs(self.test_dir, exist_ok=True)
-        self.test_log_path = os.path.join(self.test_dir, 'test_log.csv')
+        self.db_file = os.path.join(self.test_dir, "test_recorder.db")
+        # Ensure the old DB file is gone before starting
+        if os.path.exists(self.db_file):
+            os.remove(self.db_file)
+
+        # Create a fresh database and tables
+        initialize_database(db_path=self.db_file)
 
     def tearDown(self):
+        """Remove the temporary database directory."""
         if os.path.exists(self.test_dir):
+            import shutil
             shutil.rmtree(self.test_dir)
 
-    def test_record_trade_creates_header_and_writes_data(self):
-        """Test that the log file is created with a header and the first row."""
-        signals = ['BUY', 'BUY', 'NEUTRAL', 'SELL', 'NEUTRAL']
-        entry_price = 10000.0
-        quantity = 0.001
-        market_regime = 'Uptrend'
+    def test_record_trade_writes_to_db(self):
+        """Test that record_trade correctly writes a new trade to the database."""
+        signals = [1, -1, 0, 1, 0] # technical, sentiment, derivatives, onchain, volatility
 
-        record_trade('LONG', 'PENDING', entry_price, quantity, signals, market_regime, filepath=self.test_log_path)
+        trade_id = record_trade(
+            decision='LONG',
+            outcome='PENDING',
+            entry_price=50000.0,
+            quantity=0.1,
+            signals=signals,
+            market_regime='Uptrend',
+            db_file=self.db_file
+        )
 
-        self.assertTrue(os.path.exists(self.test_log_path))
+        self.assertGreater(trade_id, 0)
 
-        with open(self.test_log_path, 'r') as f:
-            reader = csv.reader(f)
-            header = next(reader)
-            row1 = next(reader)
+        # Verify the data in the database
+        with sqlite3.connect(self.db_file) as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM trade_log WHERE trade_id = ?", (trade_id,))
+            row = cursor.fetchone()
 
-            self.assertIn('market_regime', header)
-            self.assertEqual(row1[5], market_regime)
-            self.assertEqual(float(row1[3]), entry_price)
-            self.assertEqual(float(row1[4]), quantity)
+            self.assertIsNotNone(row)
+            self.assertEqual(row[2], 'LONG') # Column 0 is trade_id, 1 is timestamp
+            self.assertEqual(row[3], 'PENDING')
+            self.assertEqual(row[4], 50000.0)
+            self.assertEqual(row[6], 'Uptrend')
+            self.assertEqual(row[7], 1) # Technical signal
+            self.assertEqual(row[8], -1) # Sentiment signal
 
-    def test_record_trade_appends_to_existing_file(self):
-        """Test that data is correctly appended to an existing log file."""
-        signals1 = ['BUY', 'BUY', 'NEUTRAL', 'BUY', 'NEUTRAL']
-        record_trade('LONG', 'WIN', 10000.0, 0.001, signals1, 'Uptrend', filepath=self.test_log_path)
+    def test_update_trade_outcome_updates_db_and_creates_signature(self):
+        """Test that update_trade_outcome updates the log and creates a signature."""
+        signals = [1, 1, 1, 1, 0.5]
 
-        signals2 = ['SELL', 'SELL', 'NEUTRAL', 'SELL', 'NEUTRAL']
-        record_trade('SHORT', 'LOSS', 11000.0, 0.002, signals2, 'Downtrend', filepath=self.test_log_path)
+        # 1. Record a pending trade first
+        trade_id = record_trade('LONG', 'PENDING', 51000.0, 0.2, signals, 'Uptrend', db_file=self.db_file)
 
-        with open(self.test_log_path, 'r') as f:
-            lines = f.readlines()
+        # 2. Update the outcome of that trade
+        update_trade_outcome(trade_id, 'WIN', db_file=self.db_file)
 
-        self.assertEqual(len(lines), 3)
-        self.assertIn('SHORT,LOSS,11000.0,0.002,Downtrend', lines[-1])
+        # 3. Verify the changes in the database
+        with sqlite3.connect(self.db_file) as conn:
+            conn.row_factory = sqlite3.Row
+            cursor = conn.cursor()
+
+            # Check that the original log was updated
+            cursor.execute("SELECT outcome FROM trade_log WHERE trade_id = ?", (trade_id,))
+            log_row = cursor.fetchone()
+            self.assertEqual(log_row['outcome'], 'WIN')
+
+            # Check that a signature was created
+            cursor.execute("SELECT * FROM trade_signatures WHERE trade_id = ?", (trade_id,))
+            sig_row = cursor.fetchone()
+            self.assertIsNotNone(sig_row)
+            self.assertEqual(sig_row['outcome'], 'WIN')
+            self.assertEqual(sig_row['technical_signal'], 1)
+            self.assertEqual(sig_row['volatility_value'], 0.5)
 
 if __name__ == '__main__':
     unittest.main()

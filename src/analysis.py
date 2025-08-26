@@ -1,4 +1,4 @@
-print("--- Loading analysis module ---")
+import logging
 import pandas as pd
 import pandas_ta as ta
 
@@ -6,16 +6,19 @@ from src.config.manager import ConfigManager
 from src.signals.technical import get_technical_signal
 from src.signals.echo import EchoAnalyzer
 
+logger = logging.getLogger(__name__)
+
 class AnalysisEngine:
     """
     The analytical brain of the TIBURON-01 system.
     It synthesizes signals from all layers into a final trading decision.
     """
-    def __init__(self, weights: dict):
+    def __init__(self, weights: dict, echo_analyzer: EchoAnalyzer):
         """
-        Initializes the AnalysisEngine with specific weights for a market regime.
+        Initializes the AnalysisEngine with specific weights and a pre-initialized EchoAnalyzer.
 
         :param weights: A dictionary of weights for each analysis layer for a specific regime.
+        :param echo_analyzer: An instance of the EchoAnalyzer.
         """
         assert all(not isinstance(v, dict) for v in weights.values()), \
             "FATAL: AnalysisEngine received a nested dictionary of weights instead of a specific regime's weights."
@@ -23,10 +26,7 @@ class AnalysisEngine:
         config = ConfigManager()
         self.weights = weights
         self.confluence_threshold = config.get_confluence_threshold()
-
-        # Initialize the internal "Echo" sense
-        similarity_threshold = config.get_echo_similarity_threshold()
-        self.echo_analyzer = EchoAnalyzer(similarity_threshold=similarity_threshold)
+        self.echo_analyzer = echo_analyzer # Use the provided instance
 
 
     def analyze(self, market_data: dict) -> str:
@@ -36,7 +36,7 @@ class AnalysisEngine:
         """
         # --- Volatility Filter ---
         if market_data.get('volatility', 1) == 0:
-            print("Volatility filter activated. Market conditions unfavorable. Decision: NEUTRAL.")
+            logger.info("Volatility filter activated. Market conditions unfavorable. Decision: NEUTRAL.")
             return 'NEUTRAL'
 
         # --- Generate Echo Signal ---
@@ -54,7 +54,7 @@ class AnalysisEngine:
             original_weight = local_weights.get('sentiment', 0)
             amplified_weight = original_weight * frenzy_multiplier
             local_weights['sentiment'] = amplified_weight
-            print(f"SENTIMENT FRENZY DETECTED! Amplifying sentiment weight from {original_weight} to {amplified_weight}")
+            logger.info(f"SENTIMENT FRENZY DETECTED! Amplifying sentiment weight from {original_weight} to {amplified_weight}")
 
         # --- Score Calculation ---
         score = 0.0

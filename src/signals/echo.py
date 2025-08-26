@@ -1,7 +1,10 @@
 import sqlite3
 import pandas as pd
 import numpy as np
+import logging
 from src.database.manager import DB_FILE
+
+logger = logging.getLogger(__name__)
 
 class EchoAnalyzer:
     """
@@ -22,14 +25,23 @@ class EchoAnalyzer:
         self.db_file = db_file or DB_FILE
         # Define the order of signals to ensure consistency
         self.signal_keys = ['technical_signal', 'sentiment_signal', 'derivatives_signal', 'onchain_signal', 'volatility_value']
+        self.historical_signatures_df = pd.DataFrame()
+        self.prime_cache()
 
-    def _fetch_signatures(self, conn) -> pd.DataFrame:
-        """Fetches all historical trade signatures from the database."""
+    def prime_cache(self):
+        """Loads all historical trade signatures from the database into memory."""
+        logger.info("EchoAnalyzer: Priming historical trade signature cache...")
         try:
-            df = pd.read_sql_query("SELECT * FROM trade_signatures", conn)
-            return df
-        except pd.io.sql.DatabaseError:
-            return pd.DataFrame()
+            with sqlite3.connect(self.db_file) as conn:
+                self.historical_signatures_df = pd.read_sql_query("SELECT * FROM trade_signatures", conn)
+            logger.info(f"EchoAnalyzer: Cache primed with {len(self.historical_signatures_df)} signatures.")
+        except (sqlite3.Error, pd.io.sql.DatabaseError) as e:
+            logger.error(f"EchoAnalyzer: Could not prime cache from database. Error: {e}", exc_info=True)
+            self.historical_signatures_df = pd.DataFrame()
+
+    def refresh_cache(self):
+        """Public method to refresh the cache."""
+        self.prime_cache()
 
     def _cosine_similarity(self, vec1: np.ndarray, vec2: np.ndarray) -> float:
         """Calculates the cosine similarity between two vectors."""
@@ -52,14 +64,8 @@ class EchoAnalyzer:
         :param current_signals: A dictionary of the current signals.
         :return: 1 for a bullish echo, -1 for a bearish echo, 0 for no significant echo.
         """
-        try:
-            with sqlite3.connect(self.db_file) as conn:
-                historical_signatures = self._fetch_signatures(conn)
-        except sqlite3.Error as e:
-            print(f"EchoSense DB Error: Could not connect or read from trade_signatures. {e}")
-            return 0
-
-        if historical_signatures.empty:
+        if self.historical_signatures_df.empty:
+            logger.debug("No historical signatures in cache to analyze. No echo signal.")
             return 0
 
         vec_list = []
@@ -75,7 +81,7 @@ class EchoAnalyzer:
         current_vector = np.array(vec_list)
 
         strong_echoes = []
-        for _, row in historical_signatures.iterrows():
+        for _, row in self.historical_signatures_df.iterrows():
             historical_vector = row[self.signal_keys].values
 
             similarity = self._cosine_similarity(current_vector, historical_vector)
@@ -93,6 +99,6 @@ class EchoAnalyzer:
         final_signal = np.sign(sum(strong_echoes))
 
         if final_signal != 0:
-            print(f"EchoSense Signal: {final_signal}. Found {len(strong_echoes)} similar past trades ({strong_echoes.count(1)} WINs, {strong_echoes.count(-1)} LOSSes).")
+            logger.info(f"EchoSense Signal: {final_signal}. Found {len(strong_echoes)} similar past trades ({strong_echoes.count(1)} WINs, {strong_echoes.count(-1)} LOSSes).")
 
         return int(final_signal)

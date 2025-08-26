@@ -1,6 +1,9 @@
 import sqlite3
+import logging
 from datetime import datetime, timezone
 from src.database.manager import DB_FILE
+
+logger = logging.getLogger(__name__)
 
 def record_trade(decision: str, outcome: str, entry_price: float, quantity: float, signals: list, market_regime: str, db_file: str = None) -> int:
     """
@@ -23,7 +26,7 @@ def record_trade(decision: str, outcome: str, entry_price: float, quantity: floa
         technical, sentiment, derivatives, onchain, volatility = signals
     except ValueError:
         # Handle cases where the signals list might not have the expected number of items
-        print(f"Error: Incorrect number of signals provided. Expected 5, got {len(signals)}. Recording as NULLs.")
+        logger.error(f"Incorrect number of signals provided. Expected 5, got {len(signals)}. Recording as NULLs.")
         technical, sentiment, derivatives, onchain, volatility = [None] * 5
 
     sql = """
@@ -46,10 +49,10 @@ def record_trade(decision: str, outcome: str, entry_price: float, quantity: floa
             cursor.execute(sql, params)
             conn.commit()
             trade_id = cursor.lastrowid
-            print(f"Successfully recorded trade {trade_id} to database.")
+            logger.info(f"Successfully recorded trade {trade_id} to database.")
             return trade_id
     except sqlite3.Error as e:
-        print(f"Database error writing to trade log: {e}")
+        logger.error(f"Database error writing to trade log: {e}")
         return -1
 
 
@@ -62,7 +65,7 @@ def update_trade_outcome(trade_id: int, outcome: str, db_file: str = None):
     :param db_file: Optional path to a specific database file.
     """
     if outcome not in ['WIN', 'LOSS']:
-        print(f"Error: Invalid outcome '{outcome}' for trade update. Must be 'WIN' or 'LOSS'.")
+        logger.error(f"Invalid outcome '{outcome}' for trade update. Must be 'WIN' or 'LOSS'.")
         return
 
     get_signals_sql = "SELECT technical, sentiment, derivatives, onchain, volatility FROM trade_log WHERE trade_id = ?"
@@ -77,7 +80,7 @@ def update_trade_outcome(trade_id: int, outcome: str, db_file: str = None):
             signals = cursor.fetchone()
 
             if not signals:
-                print(f"Error: No trade found with ID {trade_id} to update.")
+                logger.error(f"No trade found with ID {trade_id} to update.")
                 return
 
             # Begin transaction
@@ -99,11 +102,11 @@ def update_trade_outcome(trade_id: int, outcome: str, db_file: str = None):
 
                 # Commit transaction
                 conn.commit()
-                print(f"Successfully closed trade {trade_id} as '{outcome}' and recorded its signature.")
+                logger.info(f"Successfully closed trade {trade_id} as '{outcome}' and recorded its signature.")
 
             except sqlite3.Error as e:
-                print(f"Database error during trade update transaction. Rolling back. Error: {e}")
+                logger.error(f"Database error during trade update transaction. Rolling back. Error: {e}")
                 conn.rollback()
 
     except sqlite3.Error as e:
-        print(f"Database connection error during trade update: {e}")
+        logger.error(f"Database connection error during trade update: {e}")
