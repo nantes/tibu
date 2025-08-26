@@ -183,7 +183,10 @@ def main():
     setup_logger()
     load_dotenv()
     config_manager = ConfigManager()
-    initialize_database()
+
+    # Ensure the database is initialized with the configured path
+    db_path = config_manager.get_database_path()
+    initialize_database(db_path)
 
     # Instantiate analyzers with persistent state
     sentiment_analyzer = SentimentAnalyzer()

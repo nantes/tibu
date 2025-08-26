@@ -63,17 +63,16 @@ class ConfigManager:
         """Checks if paper trading mode is active. Defaults to True (safe mode)."""
         return self.config.get('paper_trading_mode', True)
 
-    def get_weights(self, regime: str = None) -> dict:
+    def get_weights_for_regime(self, regime: str) -> dict:
         """
-        Returns the weights for the analysis layers.
-        If a regime is provided, it returns the weights for that specific regime.
-        Otherwise, it returns the entire weights dictionary.
+        Returns the weights for the analysis layers for a specific regime.
         """
         all_weights = self.config.get('weights', {})
-        if regime:
-            default_weights = { "technical": 1.0, "sentiment": 1.0, "derivatives": 1.0, "onchain": 1.0, "volatility": 1.0 }
-            return all_weights.get(regime, default_weights)
-        return all_weights
+        if regime not in all_weights:
+            logger.warning(f"Weights for regime '{regime}' not found in config. Returning default weights.")
+
+        default_weights = { "technical": 1.0, "sentiment": 1.0, "derivatives": 1.0, "onchain": 1.0, "volatility": 1.0, "echo": 0.0 }
+        return all_weights.get(regime, default_weights)
 
     def get_learning_rate(self) -> float:
         """Returns the learning rate for the optimizer."""
@@ -91,13 +90,33 @@ class ConfigManager:
         """Returns the asset symbol mapping."""
         return self.config.get('asset_mapping', {})
 
+    def get_database_path(self) -> str:
+        """Returns the path to the main application database."""
+        if 'database_path' not in self.config:
+            logger.warning("'database_path' not found in config. Returning default value 'tiburon_lair.db'.")
+        return self.config.get('database_path', 'tiburon_lair.db')
+
     def get_risk_pct(self) -> float:
         """Returns the risk percentage per trade."""
         return self.config.get('risk_per_trade_pct', 0.01)
 
     def get_sentiment_fusion_weights(self) -> dict:
         """Returns the fusion weights for sentiment analysis."""
+        if 'sentiment_fusion_weights' not in self.config:
+            logger.warning("'sentiment_fusion_weights' not found in config. Returning default value.")
         return self.config.get('sentiment_fusion_weights', {'santiment': 0.5, 'vader': 0.5})
+
+    def get_sentiment_frenzy_threshold(self) -> float:
+        """Returns the threshold for sentiment frenzy mode."""
+        if 'sentiment_frenzy_threshold' not in self.config:
+            logger.warning("'sentiment_frenzy_threshold' not in config. Returning default value 3.0.")
+        return self.config.get('sentiment_frenzy_threshold', 3.0)
+
+    def get_sentiment_frenzy_multiplier(self) -> float:
+        """Returns the multiplier for sentiment frenzy mode."""
+        if 'sentiment_frenzy_multiplier' not in self.config:
+            logger.warning("'sentiment_frenzy_multiplier' not in config. Returning default value 1.0.")
+        return self.config.get('sentiment_frenzy_multiplier', 1.0)
 
     def get_sentiment_baseline_window(self) -> int:
         """Returns the historical window size for the sentiment baseline calculation."""
@@ -107,12 +126,16 @@ class ConfigManager:
         """Returns the extreme sentiment threshold."""
         return self.config.get('EXTREME_SENTIMENT_THRESHOLD', 0.5)
 
-    def get_volatility_min_threshold_pct(self) -> float:
+    def get_volatility_min_threshold(self) -> float:
         """Returns the minimum volatility threshold in percent."""
+        if 'volatility_min_threshold_pct' not in self.config:
+            logger.warning("'volatility_min_threshold_pct' not found in config. Returning default value 0.5.")
         return self.config.get('volatility_min_threshold_pct', 0.5)
 
-    def get_volatility_max_threshold_pct(self) -> float:
+    def get_volatility_max_threshold(self) -> float:
         """Returns the maximum volatility threshold in percent."""
+        if 'volatility_max_threshold_pct' not in self.config:
+            logger.warning("'volatility_max_threshold_pct' not found in config. Returning default value 5.0.")
         return self.config.get('volatility_max_threshold_pct', 5.0)
 
     def get_stop_loss_pct(self) -> float:
@@ -123,12 +146,14 @@ class ConfigManager:
         """Returns the take profit percentage."""
         return self.config.get('take_profit_pct', 0.04)
 
-    def get_optimized_parameters(self, regime: str) -> dict:
+    def get_optimized_parameters_for_regime(self, regime: str) -> dict:
         """
         Returns the optimized strategy parameters for a given market regime.
         """
         all_params = self.config.get('optimized_parameters', {})
-        # Proporcionar un conjunto de parámetros por defecto si el régimen no se encuentra
+        if regime not in all_params:
+            logger.warning(f"Optimized parameters for regime '{regime}' not found in config. Returning default parameters.")
+
         default_params = {
             'rsi_len': 14,
             'sma_len': 50,

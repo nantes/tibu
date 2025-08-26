@@ -44,3 +44,16 @@ Esta es la primera mutación para desarrollar un **sentido puramente interno**, 
     - **`weight_echo`**: 0.69
     - **`weight_sentiment`**: 1.43
 - **Conclusión:** La calibración inicial está completa. Los instintos del depredador han sido afilados. El sistema está listo para la aplicación de estos parámetros en operaciones activas o para una nueva fase de pruebas en un entorno con datos de mercado completos.
+
+## Registro de Mantenimiento
+
+### Reparación de Regresión del ConfigManager (Operación TIBURÓN-01)
+- **Fecha:** 2025-08-26
+- **Estado:** Completado
+- **Descripción:** Se ha corregido una regresión crítica en el `ConfigManager` (`src/config/manager.py`) que impedía la correcta inicialización de varios módulos del sistema.
+- **Acciones Realizadas:**
+    1. Se reimplementaron 12 métodos `getter` para asegurar el acceso fiable a todos los parámetros de configuración requeridos.
+    2. Se mejoró la robustez de cada `getter` para devolver valores por defecto seguros y registrar una advertencia en caso de que una clave de configuración no exista.
+    3. Se actualizaron y ampliaron las pruebas unitarias en `tests/config/test_manager.py` para cubrir todos los métodos reparados, asegurando su correcto funcionamiento y previniendo futuras regresiones.
+    4. Todas las pruebas fueron ejecutadas con éxito, confirmando la restauración completa de la funcionalidad del `ConfigManager`.
+- **Resultado:** El fallo neurológico ha sido reparado. El sistema ha recuperado la capacidad de leer su configuración de forma completa y fiable, restaurando la funcionalidad operativa.

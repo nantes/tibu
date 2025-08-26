@@ -18,7 +18,7 @@ class SentimentAnalyzer:
         :param db_file: Optional path to a database file for testing purposes.
         """
         self.config_manager = ConfigManager()
-        self.db_file = db_file # Store for later use
+        self.db_file = db_file or self.config_manager.get_database_path()
         self.weights = self.config_manager.get_sentiment_fusion_weights()
         self.extreme_threshold = self.config_manager.get_extreme_sentiment_threshold()
         self.frenzy_threshold = self.config_manager.get_sentiment_frenzy_threshold()
