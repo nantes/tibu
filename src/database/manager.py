@@ -12,68 +12,79 @@ logger = logging.getLogger(__name__)
 DB_FILE = "data/tiburon_lair.db"
 
 
-def initialize_database(db_path: str = DB_FILE):
-    """Initializes the database and creates tables if they don't exist."""
-    # Ensure the data directory exists
-    os.makedirs(os.path.dirname(db_path), exist_ok=True)
+def _create_tables(conn):
+    """Internal function to create tables using a provided connection."""
+    cursor = conn.cursor()
+    # The CREATE TABLE statements are idempotent, so they're safe to run every time.
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS market_data (
+            timestamp INTEGER PRIMARY KEY,
+            symbol TEXT,
+            open REAL,
+            high REAL,
+            low REAL,
+            close REAL,
+            volume REAL,
+            sentiment_santiment REAL,
+            sentiment_vader REAL,
+            onchain_netflow REAL,
+            derivatives_open_interest REAL,
+            funding_rate REAL,
+            social_volume REAL,
+            exchange_inflow REAL,
+            exchange_outflow REAL,
+            UNIQUE(timestamp, symbol)
+        )
+    """)
 
-    with sqlite3.connect(db_path) as conn:
-        cursor = conn.cursor()
-        # The CREATE TABLE statements are idempotent, so they're safe to run every time.
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS market_data (
-                timestamp INTEGER PRIMARY KEY,
-                symbol TEXT,
-                open REAL,
-                high REAL,
-                low REAL,
-                close REAL,
-                volume REAL,
-                sentiment_santiment REAL,
-                sentiment_vader REAL,
-                onchain_netflow REAL,
-                derivatives_open_interest REAL,
-                funding_rate REAL,
-                social_volume REAL,
-                exchange_inflow REAL,
-                exchange_outflow REAL,
-                UNIQUE(timestamp, symbol)
-            )
-        """)
+    # Trade Log Table
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS trade_log (
+            trade_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            timestamp TEXT NOT NULL,
+            decision TEXT NOT NULL,
+            outcome TEXT,
+            entry_price REAL,
+            quantity REAL,
+            market_regime TEXT,
+            technical REAL,
+            sentiment REAL,
+            derivatives REAL,
+            onchain REAL,
+            volatility REAL
+        )
+    """)
 
-        # Trade Log Table
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS trade_log (
-                trade_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                timestamp TEXT NOT NULL,
-                decision TEXT NOT NULL,
-                outcome TEXT,
-                entry_price REAL,
-                quantity REAL,
-                market_regime TEXT,
-                technical REAL,
-                sentiment REAL,
-                derivatives REAL,
-                onchain REAL,
-                volatility REAL
-            )
-        """)
+    # Trade Signatures Table for the Echo Sense
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS trade_signatures (
+            signature_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            trade_id INTEGER,
+            outcome TEXT NOT NULL,
+            technical_signal REAL,
+            sentiment_signal REAL,
+            derivatives_signal REAL,
+            onchain_signal REAL,
+            volatility_value REAL,
+            FOREIGN KEY (trade_id) REFERENCES trade_log (trade_id)
+        )
+    """)
+    conn.commit()
 
-        # Trade Signatures Table for the Echo Sense
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS trade_signatures (
-                signature_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                trade_id INTEGER,
-                outcome TEXT NOT NULL,
-                technical_signal REAL,
-                sentiment_signal REAL,
-                derivatives_signal REAL,
-                onchain_signal REAL,
-                volatility_value REAL,
-                FOREIGN KEY (trade_id) REFERENCES trade_log (trade_id)
-            )
-        """)
-        conn.commit()
+def initialize_database(db_path: str = DB_FILE, connection: sqlite3.Connection = None):
+    """
+    Initializes the database and creates tables if they don't exist.
+    Can use a provided connection or create a new one.
+    """
+    if connection:
+        _create_tables(connection)
+    else:
+        # Ensure the data directory exists, but skip for in-memory databases
+        if db_path != ":memory:":
+            os.makedirs(os.path.dirname(db_path), exist_ok=True)
+
+        with sqlite3.connect(db_path) as conn:
+            _create_tables(conn)
 
 def save_timeseries_data(symbol: str, data: dict, vader_score: float, db_file: str = DB_FILE):
     """
