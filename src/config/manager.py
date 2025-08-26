@@ -88,6 +88,10 @@ class ConfigManager:
         """Returns the fusion weights for sentiment analysis."""
         return self.config.get('sentiment_fusion_weights', {'santiment': 0.5, 'vader': 0.5})
 
+    def get_sentiment_baseline_window(self) -> int:
+        """Returns the historical window size for the sentiment baseline calculation."""
+        return self.config.get('sentiment_baseline_window', 200)
+
     def get_extreme_sentiment_threshold(self) -> float:
         """Returns the extreme sentiment threshold."""
         return self.config.get('EXTREME_SENTIMENT_THRESHOLD', 0.5)
