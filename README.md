@@ -14,9 +14,10 @@ The bot now processes the market through four refined "senses":
 - **Derivatives Analysis:** Implements the "Avizor Protocol" by analyzing Santiment's `open_interest` and `funding_rates_aggregated` metrics combined with price action.
 - **Sentiment Analysis:** Gauges the pulse of the crowd by analyzing Santiment's `social_volume_total` and `sentiment_balance_total` metrics, which provide a pre-processed measure of market emotion.
 - **On-Chain Analysis:** Detects significant market movements by analyzing Santiment's `exchange_inflow` and `exchange_outflow` data to find anomalies.
+- **Eco del Depredador (Internal Sense):** TIBURÓN-01's first internal sense. Instead of observing the market, it observes *itself*. Every trade decision is recorded as a "signature" in its memory (`tiburon_lair.db`). When analyzing a new opportunity, the Echo sense compares the current market signals to all past signatures. If the current situation strongly resembles past victories, it provides a positive signal. If it resembles past failures, it provides a negative or cautionary signal. This allows the predator to learn from its own unique combat history, making it more adaptive and resource-efficient, as this sense requires zero external API calls.
 
 ### The Adaptive Learning Loop
-The engine retains its closed-loop learning system, allowing it to improve its own performance over time by adjusting the weights of the four analytical layers based on their historical win rates.
+The engine retains its closed-loop learning system, allowing it to improve its own performance over time by adjusting the weights of its analytical layers—including the new Echo sense—based on their historical win rates.
 
 ## Installation & Configuration
 
