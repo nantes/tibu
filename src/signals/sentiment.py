@@ -47,7 +47,8 @@ class SentimentAnalyzer:
 
     def load_state(self) -> bool:
         """
-        Loads the analyzer's state from a file.
+        Loads the analyzer's state from a file. If the file is corrupt, it is deleted
+        and the analyzer starts with a virgin state.
         Returns True if successful, False otherwise.
         """
         if not os.path.exists(STATE_FILE):
@@ -62,7 +63,17 @@ class SentimentAnalyzer:
             logger.info(f"SentimentAnalyzer state successfully loaded from {STATE_FILE}")
             return True
         except Exception as e:
-            logger.error(f"Error loading SentimentAnalyzer state, will recalculate. Error: {e}", exc_info=True)
+            logger.critical(f"CRITICAL: Failed to load state from {STATE_FILE} due to corruption or error. Deleting corrupt file and starting with a virgin state. Error: {e}", exc_info=True)
+            try:
+                os.remove(STATE_FILE)
+                logger.info(f"Successfully deleted corrupt state file: {STATE_FILE}")
+            except OSError as ose:
+                logger.error(f"Could not delete corrupt state file {STATE_FILE}: {ose}", exc_info=True)
+
+            # Reset to virgin state
+            self.historical_fused_scores = pd.Series(dtype=float)
+            self.baseline_mean = 0.0
+            self.baseline_std = 0.0
             return False
 
     def recalculate_baseline(self):
