@@ -11,8 +11,8 @@ def setup_logger():
     os.makedirs(os.path.dirname(LOG_FILE), exist_ok=True)
 
     logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s - [%(levelname)s] - %(name)s - %(message)s",
+        level=logging.DEBUG,
+        format="%(asctime)s - [%(levelname)s] - %(name)s - (%(funcName)s) - %(message)s",
         handlers=[
             logging.FileHandler(LOG_FILE, mode='a'), # Append to the log file
             logging.StreamHandler() # Output to console

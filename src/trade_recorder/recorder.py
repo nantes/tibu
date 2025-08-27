@@ -19,6 +19,7 @@ def record_trade(decision: str, outcome: str, entry_price: float, quantity: floa
     :param market_regime: The detected market regime at the time of the trade.
     :return: The ID of the newly recorded trade.
     """
+    logger.debug(f"Executing {__name__}.record_trade...")
     timestamp = datetime.now(timezone.utc).isoformat()
 
     # Unpack signals safely
@@ -50,9 +51,11 @@ def record_trade(decision: str, outcome: str, entry_price: float, quantity: floa
             conn.commit()
             trade_id = cursor.lastrowid
             logger.info(f"Successfully recorded trade {trade_id} to database.")
+            logger.debug(f"{__name__}.record_trade completed. Trade ID: {trade_id}")
             return trade_id
     except sqlite3.Error as e:
-        logger.error(f"Database error writing to trade log: {e}")
+        logger.error(f"Fallo en {__name__} al escribir en el log de trades: {e}")
+        logger.debug(f"{__name__}.record_trade completed with error.")
         return -1
 
 
@@ -64,8 +67,10 @@ def update_trade_outcome(trade_id: int, outcome: str, db_file: str = None):
     :param outcome: The final outcome of the trade ('WIN', 'LOSS').
     :param db_file: Optional path to a specific database file.
     """
+    logger.debug(f"Executing {__name__}.update_trade_outcome for trade_id {trade_id}...")
     if outcome not in ['WIN', 'LOSS']:
         logger.error(f"Invalid outcome '{outcome}' for trade update. Must be 'WIN' or 'LOSS'.")
+        logger.debug(f"{__name__}.update_trade_outcome completed early: invalid outcome.")
         return
 
     get_signals_sql = "SELECT technical, sentiment, derivatives, onchain, volatility FROM trade_log WHERE trade_id = ?"
@@ -81,6 +86,7 @@ def update_trade_outcome(trade_id: int, outcome: str, db_file: str = None):
 
             if not signals:
                 logger.error(f"No trade found with ID {trade_id} to update.")
+                logger.debug(f"{__name__}.update_trade_outcome completed, trade not found.")
                 return
 
             # Begin transaction
@@ -105,8 +111,9 @@ def update_trade_outcome(trade_id: int, outcome: str, db_file: str = None):
                 logger.info(f"Successfully closed trade {trade_id} as '{outcome}' and recorded its signature.")
 
             except sqlite3.Error as e:
-                logger.error(f"Database error during trade update transaction. Rolling back. Error: {e}")
+                logger.error(f"Fallo en {__name__} durante la transacción de actualización de trade. Reversión. Error: {e}")
                 conn.rollback()
 
     except sqlite3.Error as e:
-        logger.error(f"Database connection error during trade update: {e}")
+        logger.error(f"Fallo de conexión de base de datos durante la actualización de trade: {e}")
+    logger.debug(f"{__name__}.update_trade_outcome completed.")

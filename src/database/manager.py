@@ -14,6 +14,7 @@ DB_FILE = "data/tiburon_lair.db"
 
 def _create_tables(conn):
     """Internal function to create tables using a provided connection."""
+    logger.debug(f"Executing {__name__}._create_tables...")
     cursor = conn.cursor()
     # The CREATE TABLE statements are idempotent, so they're safe to run every time.
     cursor.execute("""
@@ -70,12 +71,14 @@ def _create_tables(conn):
         )
     """)
     conn.commit()
+    logger.debug(f"{__name__}._create_tables completed.")
 
 def initialize_database(db_path: str = DB_FILE, connection: sqlite3.Connection = None):
     """
     Initializes the database and creates tables if they don't exist.
     Can use a provided connection or create a new one.
     """
+    logger.debug(f"Executing {__name__}.initialize_database...")
     if connection:
         _create_tables(connection)
     else:
@@ -85,13 +88,16 @@ def initialize_database(db_path: str = DB_FILE, connection: sqlite3.Connection =
 
         with sqlite3.connect(db_path) as conn:
             _create_tables(conn)
+    logger.debug(f"{__name__}.initialize_database completed.")
 
 def save_timeseries_data(symbol: str, data: dict, vader_score: float, db_file: str = DB_FILE):
     """
     Processes and saves the complete timeseries data into the database.
     """
+    logger.debug(f"Executing {__name__}.save_timeseries_data for symbol {symbol}...")
     if not data or not data.get('ohlcv'):
         logger.warning("DB Manager: No data or OHLCV data to save.")
+        logger.debug(f"{__name__}.save_timeseries_data completed early: no data.")
         return
 
     # Convert all timeseries data to pandas DataFrames
@@ -108,6 +114,7 @@ def save_timeseries_data(symbol: str, data: dict, vader_score: float, db_file: s
 
     if 'ohlcv' not in dfs:
         logger.error("DB Manager: OHLCV DataFrame could not be created.")
+        logger.debug(f"{__name__}.save_timeseries_data completed with error.")
         return
 
     # Merge all dataframes on the datetime index
@@ -161,6 +168,7 @@ def save_timeseries_data(symbol: str, data: dict, vader_score: float, db_file: s
             """, tuple(row))
         conn.commit()
     logger.info(f"DB Manager: Saved {len(final_df)} rows of timeseries data for {symbol}.")
+    logger.debug(f"{__name__}.save_timeseries_data completed.")
 
 
 def update_latest_price(timestamp: int, symbol: str, price: float, db_file: str = DB_FILE):
@@ -168,6 +176,7 @@ def update_latest_price(timestamp: int, symbol: str, price: float, db_file: str 
     Inserts a new price record for the light cycle.
     This function will create a new row with the live price, leaving other metrics null.
     """
+    logger.debug(f"Executing {__name__}.update_latest_price...")
     with sqlite3.connect(db_file) as conn:
         cursor = conn.cursor()
         cursor.execute("""
@@ -176,6 +185,7 @@ def update_latest_price(timestamp: int, symbol: str, price: float, db_file: str 
         """, (timestamp, symbol, price, price, price, price))
         conn.commit()
         logger.debug(f"DB Manager: Inserted new light-cycle price for {symbol} at {price}.")
+    logger.debug(f"{__name__}.update_latest_price completed.")
 
 
 def get_historical_fused_sentiment(db_file: str = DB_FILE) -> pd.Series:
@@ -183,6 +193,7 @@ def get_historical_fused_sentiment(db_file: str = DB_FILE) -> pd.Series:
     Retrieves historical sentiment data, calculates the fused score,
     and returns it as a pandas Series.
     """
+    logger.debug(f"Executing {__name__}.get_historical_fused_sentiment...")
     with sqlite3.connect(db_file) as conn:
         # Query for the raw sentiment scores
         query = "SELECT sentiment_santiment, sentiment_vader FROM market_data"
@@ -201,4 +212,5 @@ def get_historical_fused_sentiment(db_file: str = DB_FILE) -> pd.Series:
     # Drop any rows that couldn't be calculated
     fused_score.dropna(inplace=True)
 
+    logger.debug(f"{__name__}.get_historical_fused_sentiment completed. Returning series of length {len(fused_score)}.")
     return fused_score
