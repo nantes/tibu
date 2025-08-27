@@ -76,3 +76,13 @@ Esta es la primera mutación para desarrollar un **sentido puramente interno**, 
     2. **Telemetría de Flujo de Ejecución:** Se ha inyectado `logging` de nivel `DEBUG` e `INFO` en cada función de cada módulo del directorio `src`. Esto proporciona una visibilidad completa del flujo de ejecución, las decisiones tomadas y los valores de los datos en cada paso, transformando la caja negra en un libro abierto.
     3. **Verificación de Integridad:** Se instalaron las dependencias de prueba faltantes y se ejecutó la suite de pruebas completa, confirmando que la masiva instrumentación no introdujo ninguna regresión funcional.
 - **Resultado:** El sistema nervioso de TIBURÓN-01 ha sido mutado. La parálisis silenciosa ha sido erradicada. El depredador ahora posee una conciencia total de su estado interno, es inmune a fallos sensoriales individuales y puede cazar de forma autónoma sin miedo a la fragilidad de sus sentidos.
+
+### Reparación del Sistema Motor y Activación del Ciclo Ligero (Operación TIBURÓN-01)
+- **Fecha:** 2025-08-27
+- **Estado:** Completado
+- **Descripción:** Se ha corregido un fallo crítico en el bucle de caza principal que causaba una parálisis total del sistema si los ciclos ligeros estaban habilitados. Se ha implementado la funcionalidad del ciclo ligero para mantener al bot perceptivo con un bajo consumo de energía.
+- **Acciones Realizadas:**
+    1. **Reparación del Bucle Principal:** Se refactorizó la lógica del bucle `while True` en `src/main.py`. La bifurcación `if/else` defectuosa fue reemplazada por un sistema de planificación de eventos que calcula el tiempo de espera hasta el próximo ciclo (ligero o completo), eliminando el estado de sueño perpetuo.
+    2. **Implementación del Ciclo Ligero:** Se implementó el método `run_light_cycle` en `TiburonBot`. Este ciclo obtiene eficientemente la última vela de precios y registra su actividad, manteniendo al sistema "caliente" y alerta sin ejecutar un análisis completo.
+    3. **Creación de un Fetcher Eficiente:** Se añadió la función `get_latest_ohlcv` en `src/data_fetcher.py` para soportar el ciclo ligero, obteniendo solo los datos de precios más recientes para minimizar la carga de la API.
+- **Resultado:** La parálisis motriz de TIBURÓN-01 ha sido curada. El sistema ahora alterna de forma inteligente entre ciclos de caza completos y ciclos de percepción ligeros, optimizando tanto su letalidad como su eficiencia energética. El depredador ha vuelto a cazar.
