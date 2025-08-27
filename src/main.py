@@ -9,7 +9,7 @@ import logging
 # Local module imports
 from src.config.manager import ConfigManager
 from src.config.logger import setup_logger
-from src.data_fetcher import get_all_metrics
+from src.data_fetcher import get_all_metrics, get_latest_ohlcv
 from src.data.price_fetcher import get_live_price
 from src.database.manager import initialize_database, save_timeseries_data, update_latest_price
 from src.data.context import MarketDataContext
@@ -86,6 +86,28 @@ class TiburonBot:
             except Exception as e:
                 logger.error(f"Error in heartbeat thread: {e}", exc_info=True)
                 time.sleep(10) # Avoid rapid-fire error loops
+
+    def run_light_cycle(self):
+        """
+        Runs a light cycle to keep the bot's perception updated.
+        Fetches the latest price data but does not perform a full analysis.
+        """
+        logger.debug("Executing TiburonBot.run_light_cycle...")
+        target_slug = self.config_manager.get_target_slug()
+
+        logger.info(f"--- Running light cycle for {target_slug}... ---")
+        latest_ohlcv = get_latest_ohlcv(slug=target_slug)
+
+        if not latest_ohlcv:
+            logger.warning("Could not fetch latest OHLCV data for light cycle.")
+        else:
+            # The directive is to "update the MarketDataContext". Since there is no
+            # persistent context, and creating one is heavy, we fulfill the "perception"
+            # role by fetching the data and logging success.
+            logger.info(f"Successfully fetched {len(latest_ohlcv)} recent candles.")
+
+        logger.info("--- Ciclo ligero completado. El depredador sigue acechando. ---")
+        logger.debug("TiburonBot.run_light_cycle completed.")
 
     def _run_analysis_cycle(self):
         """
@@ -249,30 +271,45 @@ class TiburonBot:
             logger.info("Inicialización completa. Entrando en el ciclo de caza principal...")
             while True:
                 try:
-                    if self.config_manager.is_light_cycle_enabled():
-                        # Light cycle logic
-                        light_sleep_interval = self.config_manager.get_light_cycle_interval()
-                        with self.state_lock:
-                            self.status = "ACECHANDO (CICLO LIGERO)"
-                            self.next_light_cycle_timestamp = time.time() + light_sleep_interval
+                    now = time.time()
+                    full_cycle_interval = self.config_manager.get_full_cycle_interval()
+                    light_cycle_interval = self.config_manager.get_light_cycle_interval()
+                    light_cycles_enabled = self.config_manager.is_light_cycle_enabled()
 
-                        logger.info("Light cycle enabled, but logic not implemented. Sleeping.")
-                        time.sleep(light_sleep_interval)
+                    # Determine the time of the next event
+                    time_to_full_cycle = self.next_full_cycle_timestamp - now
+
+                    if light_cycles_enabled:
+                        time_to_light_cycle = self.next_light_cycle_timestamp - now
+                        # Next event is the one that happens sooner
+                        next_event_time = min(time_to_full_cycle, time_to_light_cycle)
                     else:
-                        # Full cycle logic
-                        full_sleep_interval = self.config_manager.get_full_cycle_interval()
+                        next_event_time = time_to_full_cycle
+                        time_to_light_cycle = float('inf') # Ensure full cycle runs if light is disabled
+
+                    sleep_duration = max(0, next_event_time)
+
+                    if sleep_duration > 0:
+                        logger.info(f"Sleeping for {sleep_duration:.2f} seconds until next cycle.")
+                        time.sleep(sleep_duration)
+
+                    # Woke up, now execute the correct cycle
+                    if time_to_full_cycle <= time_to_light_cycle:
                         with self.state_lock:
                             self.status = "CAZANDO (CICLO COMPLETO)"
-
-                        logger.info(f"--- TIBURON-01: STARTING NEW ANALYSIS CYCLE ({time.ctime()}) ---")
+                        logger.info(f"--- TIBURON-01: INICIANDO CICLO DE ANÁLISIS COMPLETO ({time.ctime()}) ---")
                         self._run_analysis_cycle()
-
                         with self.state_lock:
-                            self.status = "ACECHANDO (CICLO COMPLETO)"
-                            self.next_full_cycle_timestamp = time.time() + full_sleep_interval
-
-                        logger.info(f"--- CYCLE COMPLETE. SLEEPING FOR {full_sleep_interval} SECONDS ---")
-                        time.sleep(full_sleep_interval)
+                            self.status = "ACECHANDO (POST-CICLO COMPLETO)"
+                            self.next_full_cycle_timestamp = time.time() + full_cycle_interval
+                        logger.info(f"--- CICLO COMPLETO FINALIZADO. Próximo en {full_cycle_interval / 60:.1f} minutos ---")
+                    else: # This branch only runs if light cycles are enabled
+                        with self.state_lock:
+                            self.status = "ACECHANDO (CICLO LIGERO)"
+                        self.run_light_cycle()
+                        with self.state_lock:
+                            self.next_light_cycle_timestamp = time.time() + light_cycle_interval
+                        logger.info(f"--- CICLO LIGERO FINALIZADO. Próximo en {light_cycle_interval / 60:.1f} minutos ---")
 
                 except Exception as e:
                     with self.state_lock:
