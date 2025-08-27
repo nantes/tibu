@@ -36,42 +36,49 @@ def run_analysis_cycle(config_manager: ConfigManager, sentiment_analyzer: Sentim
     """
     Runs a single, complete analysis and trading cycle using the unified Santiment data source.
     """
+    logger.debug(f"Executing {__name__}.run_analysis_cycle...")
     target_slug = config_manager.get_target_slug()
     logger.info(f"--- Analyzing Asset: {target_slug} ---")
 
     # 1. Fetch all data in a single call
+    logger.debug("Fetching all metrics...")
     all_data = get_all_metrics(slug=target_slug)
     if not all_data:
         logger.critical("Could not fetch data from Santiment. Skipping cycle.")
+        logger.debug(f"{__name__}.run_analysis_cycle completed with critical failure.")
         return None, None
 
     # 2. Create Market Context
+    logger.debug("Creating market context...")
     price_df = pd.DataFrame(all_data.get('ohlcv', []))
     if price_df.empty:
         logger.critical("Price data is empty. Skipping cycle.")
+        logger.debug(f"{__name__}.run_analysis_cycle completed with critical failure.")
         return None, None, None
 
     market_context = MarketDataContext(price_df)
+    logger.debug("Market context created.")
 
     # 3. Detect Market Regime
+    logger.debug("Detecting market regime...")
     long_term_sma = config_manager.config.get('long_term_sma_period', 200)
     threshold_pct = config_manager.config.get('threshold_pct', 0.05)
     current_regime = detect_market_regime(market_context, long_term_sma, threshold_pct)
     logger.info(f"--- Detected Market Regime: {current_regime} ---")
 
     # 4. Analyze all layers using regime-specific weights
+    logger.debug("Analyzing all layers...")
     regime_weights = config_manager.get_weights(regime=current_regime)
     engine = AnalysisEngine(weights=regime_weights, echo_analyzer=echo_analyzer)
     signals = {}
 
-    # Technical Analysis
+    logger.debug("Getting technical signal...")
     signals['technical'] = engine.get_technical_signal(market_context)
-
-    # Derivatives Analysis
+    logger.debug("Getting derivatives signal...")
     derivatives_metrics = analyze_derivatives_data(all_data)
     signals['derivatives'] = get_derivatives_signal(derivatives_metrics)
 
-    # Sentiment Analysis
+    logger.debug("Getting sentiment signal...")
     news = fetch_asset_news(target_slug)
     vader_score = get_vader_sentiment_score(news)
     sentiment_balance_value = 0.0
@@ -80,23 +87,22 @@ def run_analysis_cycle(config_manager: ConfigManager, sentiment_analyzer: Sentim
         value = sentiment_balance_data[-1].get('value')
         if value is not None:
             sentiment_balance_value = float(value)
-
     signals['sentiment'] = sentiment_analyzer.analyze_sentiment(
         metrics={'sentiment_balance': sentiment_balance_value},
         vader_score=vader_score
     )
 
-    # Persist all fetched and calculated data
+    logger.debug("Persisting time-series data...")
     asset_map = config_manager.get_symbol_mapping()
     symbol = asset_map.get(target_slug)
     if symbol and all_data:
         save_timeseries_data(symbol, all_data, vader_score)
 
-    # On-chain Analysis
+    logger.debug("Getting on-chain signal...")
     onchain_metrics = analyze_onchain_data(all_data)
     signals['onchain'] = get_onchain_signal(onchain_metrics)
 
-    # Volatility Analysis
+    logger.debug("Getting volatility signal...")
     min_volatility = config_manager.get_volatility_min_threshold_pct()
     max_volatility = config_manager.get_volatility_max_threshold_pct()
     normalized_atr = get_normalized_atr(market_context)
@@ -104,11 +110,13 @@ def run_analysis_cycle(config_manager: ConfigManager, sentiment_analyzer: Sentim
     logger.info(f"Volatility Signal: {signals['volatility']} (NATR: {normalized_atr:.4f}%)")
 
     # 3. Get Final Decision
+    logger.debug("Analyzing signals for final decision...")
     final_decision = engine.analyze(signals)
     logger.info(f"--- TIBURON-01 FINAL DECISION: {final_decision} ---")
 
     # 4. Execute Trade
     if final_decision in ['LONG', 'SHORT']:
+        logger.debug(f"Decision is {final_decision}. Preparing to execute trade.")
         entry_price = price_df['close'].iloc[-1] if not price_df.empty else None
         if entry_price:
             stop_loss_pct = config_manager.get_stop_loss_pct()
@@ -129,6 +137,7 @@ def run_analysis_cycle(config_manager: ConfigManager, sentiment_analyzer: Sentim
                 return
 
             side = 'BUY' if final_decision == 'LONG' else 'SELL'
+            logger.debug("Calculating position size...")
             usdt_balance = get_usdt_balance()
             risk_pct = config_manager.get_risk_pct()
 
@@ -147,6 +156,7 @@ def run_analysis_cycle(config_manager: ConfigManager, sentiment_analyzer: Sentim
 
             if quantity > 0:
                 if not config_manager.is_paper_trading_mode():
+                    logger.debug(f"Executing trade for {quantity} of {symbol}.")
                     main_order = place_order(symbol=symbol, side=side, order_type='MARKET', quantity=quantity)
                     if main_order and 'orderId' in main_order:
                         if stop_loss_price:
@@ -165,15 +175,18 @@ def run_analysis_cycle(config_manager: ConfigManager, sentiment_analyzer: Sentim
             logger.error("Could not determine entry price, skipping trade execution.")
 
     # 5. Manage Positions & Learn
+    logger.debug("Managing open positions and learning...")
     current_price = price_df['close'].iloc[-1] if not price_df.empty else None
     if current_price:
         check_and_update_trades(current_price, config_manager)
         # After potentially closing trades, the echo chamber has new data. Refresh the cache.
+        logger.debug("Refreshing EchoAnalyzer cache...")
         echo_analyzer.refresh_cache()
 
     analyze_performance()
     adjust_weights()
 
+    logger.debug(f"{__name__}.run_analysis_cycle completed successfully.")
     return all_data, market_context, current_regime
 
 def main():
@@ -182,6 +195,7 @@ def main():
     """
     setup_logger()
     load_dotenv()
+    logger.debug(f"Executing {__name__}.main...")
 
     logger.info("Iniciando ConfigManager...")
     config_manager = ConfigManager()
@@ -228,6 +242,8 @@ def main():
     finally:
         logger.info("--- TIBURON-01 SHUTTING DOWN. SAVING STATE. ---")
         sentiment_analyzer.save_state()
+    logger.debug(f"{__name__}.main completed.")
+
 
 if __name__ == "__main__":
     main()

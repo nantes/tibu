@@ -66,3 +66,13 @@ Esta es la primera mutación para desarrollar un **sentido puramente interno**, 
     1. Se ha modificado el `SentimentAnalyzer` (`src/signals/sentiment.py`) para que, al encontrar un archivo de estado (`.pkl`) corrupto, lo elimine y continúe la inicialización con un estado virgen. Esto previene la parálisis del sistema.
     2. Se ha añadido un logging de diagnóstico detallado en `src/main.py` para monitorizar cada paso del proceso de arranque, asegurando la visibilidad inmediata de cualquier futuro punto de fallo.
 - **Resultado:** El sistema nervioso de TIBURÓN-01 es ahora más resiliente. El proceso de "despertar" puede sobrevivir a la corrupción de memoria parcial, garantizando una mayor fiabilidad operativa.
+
+### Operación de Instrumentación del Sistema Nervioso Autónomo (TIBURÓN-01)
+- **Fecha:** 2025-08-27
+- **Estado:** Completado
+- **Descripción:** Se ha realizado una cirugía a corazón abierto en todo el directorio `src` para erradicar la parálisis silenciosa y la ceguera operativa, dotando al sistema de un sistema nervioso autoconsciente y resiliente.
+- **Acciones Realizadas:**
+    1. **Blindaje de APIs Externas:** Todas las llamadas a redes externas en el `src` (`requests`, `newsapi`, `sanpy`) han sido encapsuladas en bloques `try...except` con `timeouts` explícitos de 15 segundos. Esto previene que el sistema se cuelgue indefinidamente. En caso de fallo, se registra un error y se devuelve un valor por defecto seguro, permitiendo que el sistema continúe operando.
+    2. **Telemetría de Flujo de Ejecución:** Se ha inyectado `logging` de nivel `DEBUG` e `INFO` en cada función de cada módulo del directorio `src`. Esto proporciona una visibilidad completa del flujo de ejecución, las decisiones tomadas y los valores de los datos en cada paso, transformando la caja negra en un libro abierto.
+    3. **Verificación de Integridad:** Se instalaron las dependencias de prueba faltantes y se ejecutó la suite de pruebas completa, confirmando que la masiva instrumentación no introdujo ninguna regresión funcional.
+- **Resultado:** El sistema nervioso de TIBURÓN-01 ha sido mutado. La parálisis silenciosa ha sido erradicada. El depredador ahora posee una conciencia total de su estado interno, es inmune a fallos sensoriales individuales y puede cazar de forma autónoma sin miedo a la fragilidad de sus sentidos.

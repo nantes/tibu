@@ -13,15 +13,15 @@ def get_live_price(symbol: str) -> float:
     Returns:
         float: The latest price, or 0.0 if an error occurs.
     """
+    logger.debug(f"Executing {__name__}.get_live_price for symbol: {symbol}...")
     url = f"https://api.binance.com/api/v3/ticker/price?symbol={symbol}"
     try:
-        response = requests.get(url)
+        response = requests.get(url, timeout=15)
         response.raise_for_status()  # Raise an exception for bad status codes
         data = response.json()
-        return float(data['price'])
-    except requests.exceptions.RequestException as e:
-        logger.error(f"Error fetching price from Binance for {symbol}: {e}", exc_info=True)
-        return 0.0
-    except (KeyError, ValueError) as e:
-        logger.error(f"Error parsing price from Binance response for {symbol}: {e}", exc_info=True)
+        price = float(data['price'])
+        logger.debug(f"{__name__}.get_live_price completed successfully. Price: {price}")
+        return price
+    except Exception as e:
+        logger.error(f"Fallo en {__name__} al obtener precio para {symbol}: {e}")
         return 0.0

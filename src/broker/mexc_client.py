@@ -18,6 +18,7 @@ def get_account_info() -> dict:
     Retrieves account information, including asset balances.
     :return: A dictionary containing the API response, specifically the 'balances'.
     """
+    logger.debug(f"Executing {__name__}.get_account_info...")
     api_key = os.getenv('MEXC_API_KEY')
     api_secret = os.getenv('MEXC_API_SECRET')
 
@@ -38,11 +39,13 @@ def get_account_info() -> dict:
     headers = {'X-MEXC-APIKEY': api_key}
 
     try:
-        response = requests.get(url, headers=headers, params=params)
+        response = requests.get(url, headers=headers, params=params, timeout=15)
         response.raise_for_status()
-        return response.json()
+        result = response.json()
+        logger.debug(f"{__name__}.get_account_info completed successfully.")
+        return result
     except requests.exceptions.RequestException as e:
-        logger.error(f"Error fetching account info: {e}")
+        logger.error(f"Fallo en {__name__} al obtener datos de la cuenta: {e}")
         return {"error": str(e)}
 
 def get_usdt_balance() -> float:
@@ -50,6 +53,7 @@ def get_usdt_balance() -> float:
     Retrieves the free USDT balance from the account.
     :return: The available USDT balance as a float, or 0.0 if not found or on error.
     """
+    logger.debug(f"Executing {__name__}.get_usdt_balance...")
     account_info = get_account_info()
     if "error" in account_info or 'balances' not in account_info:
         logger.warning("Could not retrieve account info or balances to get USDT balance.")
@@ -58,12 +62,15 @@ def get_usdt_balance() -> float:
     for balance in account_info['balances']:
         if balance['asset'] == 'USDT':
             try:
-                return float(balance['free'])
+                balance_free = float(balance['free'])
+                logger.debug(f"{__name__}.get_usdt_balance completed successfully. Balance: {balance_free}")
+                return balance_free
             except (ValueError, KeyError):
                 logger.error("Error converting USDT balance to float.", exc_info=True)
                 return 0.0
 
     logger.warning("USDT balance not found in account info.")
+    logger.debug(f"{__name__}.get_usdt_balance completed, but no USDT balance found.")
     return 0.0
 
 def place_order(symbol: str, side: str, order_type: str, quantity: float) -> dict:
@@ -76,6 +83,7 @@ def place_order(symbol: str, side: str, order_type: str, quantity: float) -> dic
     :param quantity: The quantity to trade.
     :return: A dictionary containing the API response.
     """
+    logger.debug(f"Executing {__name__}.place_order...")
     # Read API keys from environment inside the function
     api_key = os.getenv('MEXC_API_KEY')
     api_secret = os.getenv('MEXC_API_SECRET')
@@ -109,14 +117,15 @@ def place_order(symbol: str, side: str, order_type: str, quantity: float) -> dic
 
     try:
         logger.info(f"Placing {side} {order_type} order for {quantity} {symbol}...")
-        response = requests.post(url, headers=headers, params=params)
+        response = requests.post(url, headers=headers, params=params, timeout=15)
         response.raise_for_status()
         response_data = response.json()
         logger.info(f"Order placed successfully: {response_data}")
+        logger.debug(f"{__name__}.place_order completed successfully.")
         return response_data
-    except requests.exceptions.RequestException as e:
-        logger.error(f"Error placing order for {symbol}: {e}")
-        if e.response:
+    except Exception as e:
+        logger.error(f"Fallo en {__name__} al colocar la orden para {symbol}: {e}")
+        if hasattr(e, 'response') and e.response:
             logger.error(f"Error response from server: {e.response.json()}")
         return {"error": str(e)}
 
@@ -132,6 +141,7 @@ def place_sl_tp_order(symbol: str, side: str, quantity: float, stop_price: float
     :param order_type: 'STOP_LOSS_MARKET' or 'TAKE_PROFIT_MARKET'.
     :return: A dictionary containing the API response.
     """
+    logger.debug(f"Executing {__name__}.place_sl_tp_order...")
     api_key = os.getenv('MEXC_API_KEY')
     api_secret = os.getenv('MEXC_API_SECRET')
 
@@ -165,13 +175,14 @@ def place_sl_tp_order(symbol: str, side: str, quantity: float, stop_price: float
 
     try:
         logger.info(f"Placing {order_type} order for {quantity} {symbol} at {stop_price}...")
-        response = requests.post(url, headers=headers, params=params)
+        response = requests.post(url, headers=headers, params=params, timeout=15)
         response.raise_for_status()
         response_data = response.json()
         logger.info(f"Order placed successfully: {response_data}")
+        logger.debug(f"{__name__}.place_sl_tp_order completed successfully.")
         return response_data
-    except requests.exceptions.RequestException as e:
-        logger.error(f"Error placing {order_type} order for {symbol}: {e}")
-        if e.response:
+    except Exception as e:
+        logger.error(f"Fallo en {__name__} al colocar la orden {order_type} para {symbol}: {e}")
+        if hasattr(e, 'response') and e.response:
             logger.error(f"Error response from server: {e.response.json()}")
         return {"error": str(e)}

@@ -1,4 +1,7 @@
 import math
+import logging
+
+logger = logging.getLogger(__name__)
 
 def calculate_position_size(account_balance_usdt: float, risk_per_trade_pct: float, entry_price: float, stop_loss_price: float, symbol: str) -> float:
     """
@@ -14,16 +17,22 @@ def calculate_position_size(account_balance_usdt: float, risk_per_trade_pct: flo
     Returns:
         float: The calculated position size (quantity) rounded to the appropriate precision.
     """
+    logger.debug(f"Executing {__name__}.calculate_position_size...")
     if entry_price == stop_loss_price:
+        logger.warning("Entry price and stop loss price are the same. Cannot calculate position size.")
+        logger.debug(f"{__name__}.calculate_position_size completed. Result: 0.0")
         return 0.0
 
     risk_amount_usdt = account_balance_usdt * risk_per_trade_pct
     usdt_per_tick = abs(entry_price - stop_loss_price)
 
     if usdt_per_tick == 0:
+        logger.warning("Difference between entry and stop loss is zero. Cannot calculate position size.")
+        logger.debug(f"{__name__}.calculate_position_size completed. Result: 0.0")
         return 0.0
 
     quantity = risk_amount_usdt / usdt_per_tick
+    logger.debug(f"Risk amount: {risk_amount_usdt:.2f} USDT, Risk per tick: {usdt_per_tick:.4f}, Raw quantity: {quantity}")
 
     # Adjust rounding precision based on the symbol
     if "BTC" in symbol:
@@ -33,4 +42,6 @@ def calculate_position_size(account_balance_usdt: float, risk_per_trade_pct: flo
     else:
         precision = 1  # Default for other altcoins
 
-    return round(quantity, precision)
+    rounded_quantity = round(quantity, precision)
+    logger.debug(f"{__name__}.calculate_position_size completed. Quantity: {rounded_quantity}")
+    return rounded_quantity

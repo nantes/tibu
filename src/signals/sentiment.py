@@ -17,6 +17,7 @@ class SentimentAnalyzer:
         Initializes the SentimentAnalyzer.
         :param db_file: Optional path to a database file for testing purposes.
         """
+        logger.debug(f"Executing {__name__}.SentimentAnalyzer.__init__...")
         self.config_manager = ConfigManager()
         self.db_file = db_file or self.config_manager.get_database_path()
         self.weights = self.config_manager.get_sentiment_fusion_weights()
@@ -30,9 +31,11 @@ class SentimentAnalyzer:
 
         if not self.load_state():
             self.recalculate_baseline()
+        logger.debug(f"{__name__}.SentimentAnalyzer.__init__ completed.")
 
     def save_state(self):
         """Saves the analyzer's state to a file."""
+        logger.debug(f"Executing {__name__}.save_state...")
         try:
             with open(STATE_FILE, 'wb') as f:
                 state = {
@@ -43,7 +46,8 @@ class SentimentAnalyzer:
                 pickle.dump(state, f)
             logger.info(f"SentimentAnalyzer state saved to {STATE_FILE}")
         except Exception as e:
-            logger.error(f"Error saving SentimentAnalyzer state: {e}", exc_info=True)
+            logger.error(f"Fallo en {__name__} al guardar el estado: {e}", exc_info=True)
+        logger.debug(f"{__name__}.save_state completed.")
 
     def load_state(self) -> bool:
         """
@@ -51,8 +55,10 @@ class SentimentAnalyzer:
         and the analyzer starts with a virgin state.
         Returns True if successful, False otherwise.
         """
+        logger.debug(f"Executing {__name__}.load_state...")
         if not os.path.exists(STATE_FILE):
             logger.info(f"SentimentAnalyzer state file not found at {STATE_FILE}. Will calculate from scratch.")
+            logger.debug(f"{__name__}.load_state completed, file not found.")
             return False
         try:
             with open(STATE_FILE, 'rb') as f:
@@ -61,6 +67,7 @@ class SentimentAnalyzer:
                 self.baseline_mean = state['baseline_mean']
                 self.baseline_std = state['baseline_std']
             logger.info(f"SentimentAnalyzer state successfully loaded from {STATE_FILE}")
+            logger.debug(f"{__name__}.load_state completed successfully.")
             return True
         except Exception as e:
             logger.critical(f"CRITICAL: Failed to load state from {STATE_FILE} due to corruption or error. Deleting corrupt file and starting with a virgin state. Error: {e}", exc_info=True)
@@ -74,6 +81,7 @@ class SentimentAnalyzer:
             self.historical_fused_scores = pd.Series(dtype=float)
             self.baseline_mean = 0.0
             self.baseline_std = 0.0
+            logger.debug(f"{__name__}.load_state completed after error.")
             return False
 
     def recalculate_baseline(self):
@@ -81,6 +89,7 @@ class SentimentAnalyzer:
         Recalculates the baseline mean and std from the latest historical fused sentiment scores.
         This should be called periodically to keep the baseline fresh.
         """
+        logger.debug(f"Executing {__name__}.recalculate_baseline...")
         logger.info("Recalculating sentiment baseline...")
         self.historical_fused_scores = get_historical_fused_sentiment(db_file=self.db_file)
 
@@ -92,6 +101,7 @@ class SentimentAnalyzer:
             self.baseline_mean = 0
             self.baseline_std = 0
             logger.warning(f"Not enough historical data ({len(self.historical_fused_scores)} records) to calculate baseline with window {self.historical_window_size}.")
+        logger.debug(f"{__name__}.recalculate_baseline completed.")
 
 
     def analyze_sentiment(self, metrics: dict, vader_score: float = 0.0) -> dict:
@@ -102,6 +112,7 @@ class SentimentAnalyzer:
         :param vader_score: The sentiment score from VADER analysis.
         :return: A dictionary containing the signal, fused_score, and frenzy_mode_active status.
         """
+        logger.debug(f"Executing {__name__}.analyze_sentiment...")
         santiment_score = metrics.get('sentiment_balance') or 0.0
         vader_score = vader_score or 0.0
 
@@ -134,8 +145,10 @@ class SentimentAnalyzer:
         logger.debug(f"  Signal:          {signal}")
         logger.debug("---------------------------------")
 
-        return {
+        result = {
             "signal": signal,
             "fused_score": fused_score,
             "frenzy_mode_active": frenzy_mode_active
         }
+        logger.debug(f"{__name__}.analyze_sentiment completed. Result: {result}")
+        return result
