@@ -111,7 +111,7 @@ def get_all_metrics(slug: str) -> dict:
 
     try:
         logger.info(f"Fetching unified metrics from Santiment for {slug}...")
-        response = san.graphql.execute_gql(query, timeout=30) # Increased timeout for large queries
+        response = san.graphql.execute_gql(query) # Increased timeout for large queries
         logger.info("Successfully fetched data from Santiment.")
 
         ohlc_data = response.get('ohlc', [])
@@ -176,7 +176,7 @@ def get_latest_ohlcv(slug: str) -> list:
     """
     try:
         logger.info(f"Fetching latest OHLCV from Santiment for {slug}...")
-        response = san.graphql.execute_gql(query, timeout=15)
+        response = san.graphql.execute_gql(query)
         logger.info("Successfully fetched latest OHLCV data.")
 
         ohlc_data = response.get('ohlc', [])
