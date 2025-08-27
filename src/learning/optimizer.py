@@ -19,6 +19,7 @@ def calculate_layer_win_rates(df: pd.DataFrame) -> dict:
     Calculates the win rate for each analytical layer based on trade outcomes.
     A layer gets credit for a 'WIN' if its signal matched the trade direction.
     """
+    logger.debug(f"Executing {__name__}.calculate_layer_win_rates...")
     win_rates = {layer: {'wins': 0, 'trades': 0, 'win_rate': 0.0} for layer in ANALYTICAL_LAYERS}
 
     for _, row in df.iterrows():
@@ -46,12 +47,14 @@ def calculate_layer_win_rates(df: pd.DataFrame) -> dict:
         if win_rates[layer]['trades'] > 0:
             win_rates[layer]['win_rate'] = (win_rates[layer]['wins'] / win_rates[layer]['trades']) * 100
 
+    logger.debug(f"{__name__}.calculate_layer_win_rates completed. Win rates: {win_rates}")
     return win_rates
 
 def adjust_weights():
     """
     Adjusts weights for each market regime independently based on performance in that regime.
     """
+    logger.debug(f"Executing {__name__}.adjust_weights...")
     logger.info("\n--- ADAPTIVE LEARNING CYCLE INITIATED ---")
 
     config_manager = ConfigManager()
@@ -63,6 +66,7 @@ def adjust_weights():
     except (sqlite3.Error, FileNotFoundError):
         logger.warning("Trade log not found or DB error. Skipping weight adjustment.")
         logger.info("--- ADAPTIVE LEARNING CYCLE COMPLETE ---")
+        logger.debug(f"{__name__}.adjust_weights completed early: DB error.")
         return
 
     # Filter out pending trades
@@ -71,12 +75,14 @@ def adjust_weights():
     if len(completed_trades_df) < MIN_TRADES_FOR_ADJUSTMENT:
         logger.info("Not enough completed trades to adjust weights.")
         logger.info("--- ADAPTIVE LEARNING CYCLE COMPLETE ---")
+        logger.debug(f"{__name__}.adjust_weights completed early: not enough trades.")
         return
 
     # Check if the required column exists before proceeding
     if 'market_regime' not in completed_trades_df.columns:
         logger.warning("'market_regime' column not found in trade log. Skipping regime-based weight adjustment.")
         logger.info("--- ADAPTIVE LEARNING CYCLE COMPLETE ---")
+        logger.debug(f"{__name__}.adjust_weights completed early: no market_regime column.")
         return
 
     unique_regimes = completed_trades_df['market_regime'].unique()
@@ -133,3 +139,4 @@ def adjust_weights():
             logger.info(f"No weight adjustments were necessary for regime '{regime}'.")
 
     logger.info("\n--- ADAPTIVE LEARNING CYCLE COMPLETE ---")
+    logger.debug(f"{__name__}.adjust_weights completed.")

@@ -12,6 +12,7 @@ def analyze_performance(db_file: str = DB_FILE) -> dict:
     :param db_file: Optional path to a database file for testing.
     :return: A dictionary containing performance metrics.
     """
+    logger.debug(f"Executing {__name__}.analyze_performance...")
     try:
         with sqlite3.connect(db_file) as conn:
             # Query the trade_log table
@@ -19,23 +20,30 @@ def analyze_performance(db_file: str = DB_FILE) -> dict:
     except (pd.errors.DatabaseError, sqlite3.OperationalError) as e:
         # This can happen if the DB exists but the table doesn't, or other SQL errors.
         logger.warning(f"Database operational error (e.g., table not found): {e}")
+        logger.debug(f"{__name__}.analyze_performance completed early: DB error.")
         return {'total_trades': 0, 'win_rate': 0, 'win_rate_by_layer': {}}
     except (sqlite3.Error, FileNotFoundError) as e:
-        logger.error(f"Could not read trade log from database: {e}")
+        logger.error(f"Fallo en {__name__} al leer el log de trades desde la base de datos: {e}")
+        logger.debug(f"{__name__}.analyze_performance completed early: DB error.")
         return {'total_trades': 0, 'win_rate': 0, 'win_rate_by_layer': {}}
 
     if df.empty:
+        logger.info("Trade log is empty. No performance to analyze.")
+        logger.debug(f"{__name__}.analyze_performance completed. Result: No trades.")
         return {'total_trades': 0, 'win_rate': 0, 'win_rate_by_layer': {}}
 
     # Filter out pending trades for win rate calculation
     closed_trades_df = df[df['outcome'].isin(['WIN', 'LOSS'])].copy()
 
     if closed_trades_df.empty:
+        logger.info("No closed trades found. No performance to analyze.")
+        logger.debug(f"{__name__}.analyze_performance completed. Result: No closed trades.")
         return {'total_trades': 0, 'win_rate': 0, 'win_rate_by_layer': {}}
 
     total_trades = len(closed_trades_df)
     wins = len(closed_trades_df[closed_trades_df['outcome'] == 'WIN'])
     win_rate = (wins / total_trades) * 100 if total_trades > 0 else 0
+    logger.info(f"Overall performance: {win_rate:.2f}% win rate over {total_trades} trades.")
 
     win_rate_by_layer = {}
     # Use the correct signal column names from the database table
@@ -57,8 +65,12 @@ def analyze_performance(db_file: str = DB_FILE) -> dict:
         else:
             win_rate_by_layer[col_name] = {'win_rate': 0, 'trades': 0}
 
-    return {
+    logger.info(f"Win rates by layer: {win_rate_by_layer}")
+
+    result = {
         'total_trades': total_trades,
         'win_rate': round(win_rate, 2),
         'win_rate_by_layer': win_rate_by_layer
     }
+    logger.debug(f"{__name__}.analyze_performance completed. Result: {result}")
+    return result

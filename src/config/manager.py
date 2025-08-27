@@ -10,21 +10,27 @@ class ConfigManager:
     Manages loading, accessing, and saving the application's configuration.
     """
     def __init__(self, config_path=CONFIG_FILE_PATH):
+        logger.debug(f"Executing {__name__}.ConfigManager.__init__...")
         self.config_path = config_path
         self.config = self._load_config()
+        logger.debug(f"{__name__}.ConfigManager.__init__ completed.")
 
     def _load_config(self) -> dict:
         """Loads the entire configuration file."""
+        logger.debug(f"Executing {__name__}._load_config...")
         try:
             with open(self.config_path, 'r') as f:
-                return json.load(f)
+                config = json.load(f)
+                logger.debug(f"{__name__}._load_config completed successfully.")
+                return config
         except (FileNotFoundError, json.JSONDecodeError):
             logger.warning("Config file not found or invalid. Using default values.")
             return self._get_default_config()
 
     def _get_default_config(self) -> dict:
         """Returns the default configuration dictionary."""
-        return {
+        logger.debug(f"Executing {__name__}._get_default_config...")
+        config = {
             "target_pair": "XBTUSD",
             "paper_trading_mode": True,
             "cycle_interval_seconds": 3600,
@@ -38,6 +44,8 @@ class ConfigManager:
                 "microstructure": 1.0
             }
         }
+        logger.debug(f"{__name__}._get_default_config completed.")
+        return config
 
     def get_target_slug(self) -> str:
         """Returns the target asset slug for Santiment."""
@@ -67,12 +75,15 @@ class ConfigManager:
         """
         Returns the weights for the analysis layers for a specific regime.
         """
+        logger.debug(f"Executing {__name__}.get_weights_for_regime for regime '{regime}'...")
         all_weights = self.config.get('weights', {})
         if regime not in all_weights:
             logger.warning(f"Weights for regime '{regime}' not found in config. Returning default weights.")
 
         default_weights = { "technical": 1.0, "sentiment": 1.0, "derivatives": 1.0, "onchain": 1.0, "volatility": 1.0, "echo": 0.0 }
-        return all_weights.get(regime, default_weights)
+        weights = all_weights.get(regime, default_weights)
+        logger.debug(f"{__name__}.get_weights_for_regime completed.")
+        return weights
 
     def get_learning_rate(self) -> float:
         """Returns the learning rate for the optimizer."""
@@ -164,9 +175,11 @@ class ConfigManager:
 
     def _save_config(self):
         """Saves the current in-memory config to the JSON file."""
+        logger.debug(f"Executing {__name__}._save_config...")
         try:
             with open(self.config_path, 'w') as f:
                 json.dump(self.config, f, indent=4)
+            logger.debug(f"{__name__}._save_config completed successfully.")
         except IOError as e:
             logger.error(f"Error saving config file: {e}", exc_info=True)
 
@@ -174,6 +187,7 @@ class ConfigManager:
         """
         Updates the weights for a specific regime and saves the config file.
         """
+        logger.debug(f"Executing {__name__}.save_weights for regime '{regime}'...")
         if 'weights' not in self.config:
             self.config['weights'] = {}
         if regime not in self.config['weights']:
@@ -181,3 +195,4 @@ class ConfigManager:
 
         self.config['weights'][regime] = new_weights
         self._save_config()
+        logger.debug(f"{__name__}.save_weights completed.")

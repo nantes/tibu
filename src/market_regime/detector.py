@@ -2,6 +2,8 @@ import pandas as pd
 import logging
 from src.data.context import MarketDataContext
 
+logger = logging.getLogger(__name__)
+
 def detect_market_regime(market_context: MarketDataContext, long_term_sma_period: int = 200, threshold_pct: float = 0.05) -> str:
     """
     Detects the market regime based on the price action relative to a long-term SMA.
@@ -14,11 +16,13 @@ def detect_market_regime(market_context: MarketDataContext, long_term_sma_period
     Returns:
         str: The detected market regime: "Uptrend", "Downtrend", or "Sideways".
     """
+    logger.debug(f"Executing {__name__}.detect_market_regime...")
     price_df = market_context.price_df
     sma_column_name = f'SMA_{long_term_sma_period}'
 
     if sma_column_name not in price_df.columns:
-        logging.warning(f"Indicator '{sma_column_name}' not found in the MarketDataContext. Assuming regime 'Sideways'.")
+        logger.warning(f"Indicator '{sma_column_name}' not found in the MarketDataContext. Assuming regime 'Sideways'.")
+        logger.debug(f"{__name__}.detect_market_regime completed. Result: Sideways")
         return "Sideways"
 
     # Get the latest close price and SMA value
@@ -26,17 +30,22 @@ def detect_market_regime(market_context: MarketDataContext, long_term_sma_period
     latest_sma = price_df[sma_column_name].iloc[-1]
 
     if pd.isna(latest_sma):
-        logging.warning(f"SMA value is NaN. Assuming regime 'Sideways'.")
+        logger.warning(f"SMA value is NaN. Assuming regime 'Sideways'.")
+        logger.debug(f"{__name__}.detect_market_regime completed. Result: Sideways")
         return "Sideways"
 
     # Define the upper and lower bands
     upper_band = latest_sma * (1 + threshold_pct)
     lower_band = latest_sma * (1 - threshold_pct)
+    logger.debug(f"Regime bands: Lower={lower_band:.2f}, SMA={latest_sma:.2f}, Upper={upper_band:.2f}. Current Close={latest_close:.2f}")
 
     # Classify the market regime
     if latest_close > upper_band:
-        return "Uptrend"
+        result = "Uptrend"
     elif latest_close < lower_band:
-        return "Downtrend"
+        result = "Downtrend"
     else:
-        return "Sideways"
+        result = "Sideways"
+
+    logger.debug(f"{__name__}.detect_market_regime completed. Result: {result}")
+    return result
