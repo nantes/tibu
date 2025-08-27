@@ -69,10 +69,10 @@ class TestE2EScenarios(unittest.TestCase):
         mock_cm_instance.get_target_slug.return_value = self.mock_config['target_slug']
         mock_cm_instance.get_full_cycle_interval.return_value = self.mock_config['cycle_interval_seconds']
         mock_cm_instance.is_light_cycle_enabled.return_value = False  # Force full cycle for tests
-        mock_cm_instance.get_weights.return_value = self.mock_config['weights']
+        mock_cm_instance.get_weights_for_regime.return_value = self.mock_config['weights']
         # Configure the new specific getters for volatility thresholds
-        mock_cm_instance.get_volatility_min_threshold_pct.return_value = -1.0
-        mock_cm_instance.get_volatility_max_threshold_pct.return_value = 1.0
+        mock_cm_instance.get_volatility_min_threshold.return_value = -1.0
+        mock_cm_instance.get_volatility_max_threshold.return_value = 1.0
         mock_cm_instance.get_stop_loss_pct.return_value = 0.02
         mock_cm_instance.get_take_profit_pct.return_value = 0.04
         mock_cm_instance.get_risk_pct.return_value = 0.01 # Risk 1%
