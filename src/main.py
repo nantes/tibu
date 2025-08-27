@@ -9,7 +9,7 @@ import logging
 # Local module imports
 from src.config.manager import ConfigManager
 from src.config.logger import setup_logger
-from src.data_fetcher import get_all_metrics
+from src.data_fetcher import get_all_metrics, get_latest_ohlcv
 from src.data.price_fetcher import get_live_price
 from src.database.manager import initialize_database, save_timeseries_data, update_latest_price
 from src.data.context import MarketDataContext

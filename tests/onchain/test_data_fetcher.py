@@ -21,7 +21,7 @@ class TestOnchainDataFetcher(unittest.TestCase):
 
         data = get_exchange_netflow_data()
 
-        mock_get.assert_called_once_with(CRYPTOQUANT_NETFLOW_URL)
+        mock_get.assert_called_once_with(CRYPTOQUANT_NETFLOW_URL, timeout=15)
         self.assertEqual(len(data), 2)
         self.assertEqual(data[1]['v'], -5048.91)
 

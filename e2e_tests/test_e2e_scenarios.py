@@ -94,7 +94,8 @@ class TestE2EScenarios(unittest.TestCase):
         self.mocks['ConfigManager'].return_value.is_paper_trading_mode.return_value = False
 
         with self.assertRaises(StopTestLoop):
-            main.main()
+            bot = main.TiburonBot()
+            bot.run()
 
         self.mocks['place_order'].assert_called()
         self.mocks['record_trade'].assert_called()
@@ -110,7 +111,8 @@ class TestE2EScenarios(unittest.TestCase):
         self.mocks['ConfigManager'].return_value.is_paper_trading_mode.return_value = True
 
         with self.assertRaises(StopTestLoop):
-            main.main()
+            bot = main.TiburonBot()
+            bot.run()
 
         self.mocks['place_order'].assert_not_called()
         self.mocks['record_trade'].assert_called()
