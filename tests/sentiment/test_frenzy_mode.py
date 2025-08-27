@@ -14,17 +14,19 @@ class TestSentimentFrenzyMode(unittest.TestCase):
         self.mock_config_manager.get_sentiment_frenzy_threshold.return_value = 2.5
         self.mock_config_manager.get_sentiment_baseline_window.return_value = 200
 
+    @patch('src.signals.sentiment.os.path.exists')
     @patch('src.signals.sentiment.get_historical_fused_sentiment')
     @patch('src.signals.sentiment.ConfigManager')
-    def test_frenzy_mode_activation(self, mock_config, mock_get_historical):
+    def test_frenzy_mode_activation(self, mock_config, mock_get_historical, mock_exists):
         """
         Verify that frenzy mode activates when the fused score exceeds the std dev threshold.
         """
         # Arrange
+        mock_exists.return_value = False  # Ensure load_state fails and recalculates
         mock_config.return_value = self.mock_config_manager
 
-        # Historical data: mean=0, std=0.1
-        historical_data = pd.Series([0.1, -0.1, 0.05, -0.05] * 50)
+        # Historical data: mean=0, std=0.1. Length is 204 to be > window size of 200.
+        historical_data = pd.Series([0.1, -0.1, 0.05, -0.05] * 51)
         mock_get_historical.return_value = historical_data
 
         analyzer = SentimentAnalyzer()
@@ -38,15 +40,17 @@ class TestSentimentFrenzyMode(unittest.TestCase):
         self.assertTrue(result['frenzy_mode_active'])
         self.assertEqual(result['signal'], -1) # Extreme greed -> SELL
 
+    @patch('src.signals.sentiment.os.path.exists')
     @patch('src.signals.sentiment.get_historical_fused_sentiment')
     @patch('src.signals.sentiment.ConfigManager')
-    def test_frenzy_mode_deactivation(self, mock_config, mock_get_historical):
+    def test_frenzy_mode_deactivation(self, mock_config, mock_get_historical, mock_exists):
         """
         Verify that frenzy mode does not activate for normal sentiment scores.
         """
         # Arrange
+        mock_exists.return_value = False
         mock_config.return_value = self.mock_config_manager
-        historical_data = pd.Series([0.1, -0.1, 0.05, -0.05] * 50)
+        historical_data = pd.Series([0.1, -0.1, 0.05, -0.05] * 51)
         mock_get_historical.return_value = historical_data
 
         analyzer = SentimentAnalyzer()
@@ -58,13 +62,15 @@ class TestSentimentFrenzyMode(unittest.TestCase):
         self.assertFalse(result['frenzy_mode_active'])
         self.assertEqual(result['signal'], 0) # Neutral score
 
+    @patch('src.signals.sentiment.os.path.exists')
     @patch('src.signals.sentiment.get_historical_fused_sentiment')
     @patch('src.signals.sentiment.ConfigManager')
-    def test_signal_generation_logic(self, mock_config, mock_get_historical):
+    def test_signal_generation_logic(self, mock_config, mock_get_historical, mock_exists):
         """
         Test the standard contrarian signal generation logic.
         """
         # Arrange
+        mock_exists.return_value = False
         mock_config.return_value = self.mock_config_manager
         mock_get_historical.return_value = pd.Series([0.0] * 200) # No variance, no frenzy
 
@@ -83,13 +89,15 @@ class TestSentimentFrenzyMode(unittest.TestCase):
         result_neutral = analyzer.analyze_sentiment(metrics={'sentiment_balance': 0.1}, vader_score=-0.1) # fused near 0
         self.assertEqual(result_neutral['signal'], 0)
 
+    @patch('src.signals.sentiment.os.path.exists')
     @patch('src.signals.sentiment.get_historical_fused_sentiment')
     @patch('src.signals.sentiment.ConfigManager')
-    def test_empty_historical_data_handling(self, mock_config, mock_get_historical):
+    def test_empty_historical_data_handling(self, mock_config, mock_get_historical, mock_exists):
         """
         Test that the analyzer handles empty historical data gracefully.
         """
         # Arrange
+        mock_exists.return_value = False
         mock_config.return_value = self.mock_config_manager
         mock_get_historical.return_value = pd.Series([], dtype=float)
 

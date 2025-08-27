@@ -27,14 +27,15 @@ class TestE2EScenarios(unittest.TestCase):
         # Mock data designed to produce BUY signals from each layer
         self.mock_santiment_data = {
             # Price down, OI up, funding negative -> BUY
-            "ohlcv": [{'open': 52000, 'close': 51000, 'high': 52000, 'low': 51000}, {'open': 51000, 'close': 50000, 'high': 51000, 'low': 50000}],
-            "open_interest": [{'value': 900}, {'value': 1000}],
-            "funding_rate": [{'value': -0.1}],
+            "ohlcv": [{'datetime': '2025-08-24T00:00:00Z', 'open': 52000, 'close': 51000, 'high': 52000, 'low': 51000},
+                      {'datetime': '2025-08-24T01:00:00Z', 'open': 51000, 'close': 50000, 'high': 51000, 'low': 50000}],
+            "open_interest": [{'datetime': '2025-08-24T00:00:00Z', 'value': 900}, {'datetime': '2025-08-24T01:00:00Z', 'value': 1000}],
+            "funding_rate": [{'datetime': '2025-08-24T00:00:00Z', 'value': -0.1}],
             # Extreme fear -> BUY
-            "sentiment_balance": [{'value': -0.9}],
+            "sentiment_balance": [{'datetime': '2025-08-24T00:00:00Z', 'value': -0.9}],
             # Extreme outflow -> BUY
-            "exchange_inflow": [{'datetime': f'2025-08-{10+i}', 'value': 100} for i in range(15)],
-            "exchange_outflow": [{'datetime': f'2025-08-{10+i}', 'value': 100} for i in range(14)] + [{'datetime': '2025-08-24', 'value': 10000}]
+            "exchange_inflow": [{'datetime': f'2025-08-{10+i}T00:00:00Z', 'value': 100} for i in range(15)],
+            "exchange_outflow": [{'datetime': f'2025-08-{10+i}T00:00:00Z', 'value': 100} for i in range(14)] + [{'datetime': '2025-08-24T00:00:00Z', 'value': 10000}]
         }
 
         self.patchers = {
@@ -50,7 +51,8 @@ class TestE2EScenarios(unittest.TestCase):
             'adjust_weights': patch('src.main.adjust_weights'),
             'time_sleep': patch('src.main.time.sleep', side_effect=StopTestLoop),
             'detect_market_regime': patch('src.main.detect_market_regime'),
-            'get_live_price': patch('src.main.get_live_price')
+            'get_live_price': patch('src.main.get_live_price'),
+            'get_usdt_balance': patch('src.main.get_usdt_balance')
         }
         self.mocks = {}
 
@@ -73,6 +75,9 @@ class TestE2EScenarios(unittest.TestCase):
         mock_cm_instance.get_volatility_max_threshold_pct.return_value = 1.0
         mock_cm_instance.get_stop_loss_pct.return_value = 0.02
         mock_cm_instance.get_take_profit_pct.return_value = 0.04
+        mock_cm_instance.get_risk_pct.return_value = 0.01 # Risk 1%
+        mock_cm_instance.get_echo_similarity_threshold.return_value = 0.8
+        self.mocks['get_usdt_balance'].return_value = 10000.0
 
 
         self.mocks['get_all_metrics'].return_value = self.mock_santiment_data

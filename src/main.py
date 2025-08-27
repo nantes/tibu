@@ -182,22 +182,33 @@ def main():
     """
     setup_logger()
     load_dotenv()
+
+    logger.info("Iniciando ConfigManager...")
     config_manager = ConfigManager()
+    logger.info("ConfigManager listo.")
 
     # Ensure the database is initialized with the configured path
     db_path = config_manager.get_database_path()
+    logger.info("Iniciando DatabaseManager...")
     initialize_database(db_path)
+    logger.info("DatabaseManager listo.")
 
     # Instantiate analyzers with persistent state
+    logger.info("Iniciando y cargando estado de SentimentAnalyzer...")
     sentiment_analyzer = SentimentAnalyzer()
+    logger.info("SentimentAnalyzer listo.")
+
+    logger.info("Iniciando y cacheando firmas de EchoAnalyzer...")
     echo_analyzer = EchoAnalyzer(
         similarity_threshold=config_manager.get_echo_similarity_threshold()
     )
+    logger.info("EchoAnalyzer listo.")
 
     last_full_data, last_market_context = None, None
     cycle_counter = 0
 
     try:
+        logger.info("Inicialización completa. Entrando en el ciclo de caza principal...")
         while True:
             try:
                 if config_manager.is_light_cycle_enabled():

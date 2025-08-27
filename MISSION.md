@@ -57,3 +57,12 @@ Esta es la primera mutación para desarrollar un **sentido puramente interno**, 
     3. Se actualizaron y ampliaron las pruebas unitarias en `tests/config/test_manager.py` para cubrir todos los métodos reparados, asegurando su correcto funcionamiento y previniendo futuras regresiones.
     4. Todas las pruebas fueron ejecutadas con éxito, confirmando la restauración completa de la funcionalidad del `ConfigManager`.
 - **Resultado:** El fallo neurológico ha sido reparado. El sistema ha recuperado la capacidad de leer su configuración de forma completa y fiable, restaurando la funcionalidad operativa.
+
+### Operación de Blindaje del Arranque (TIBURÓN-01)
+- **Fecha:** 2025-08-27
+- **Estado:** Completado
+- **Descripción:** Se ha robustecido el proceso de inicialización para prevenir fallos catastróficos silenciosos debidos a la corrupción de archivos de estado.
+- **Acciones Realizadas:**
+    1. Se ha modificado el `SentimentAnalyzer` (`src/signals/sentiment.py`) para que, al encontrar un archivo de estado (`.pkl`) corrupto, lo elimine y continúe la inicialización con un estado virgen. Esto previene la parálisis del sistema.
+    2. Se ha añadido un logging de diagnóstico detallado en `src/main.py` para monitorizar cada paso del proceso de arranque, asegurando la visibilidad inmediata de cualquier futuro punto de fallo.
+- **Resultado:** El sistema nervioso de TIBURÓN-01 es ahora más resiliente. El proceso de "despertar" puede sobrevivir a la corrupción de memoria parcial, garantizando una mayor fiabilidad operativa.
