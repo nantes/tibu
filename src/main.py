@@ -177,8 +177,8 @@ class TiburonBot:
         signals['onchain'] = get_onchain_signal(onchain_metrics)
 
         logger.debug("Getting volatility signal...")
-        min_volatility = self.config_manager.get_volatility_min_threshold_pct()
-        max_volatility = self.config_manager.get_volatility_max_threshold_pct()
+        min_volatility = self.config_manager.get_volatility_min_threshold()
+        max_volatility = self.config_manager.get_volatility_max_threshold()
         normalized_atr = get_normalized_atr(market_context)
         signals['volatility'] = get_volatility_signal(normalized_atr, min_volatility, max_volatility)
 
