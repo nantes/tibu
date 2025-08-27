@@ -10,8 +10,10 @@ def get_all_metrics(slug: str) -> dict:
     Fetches all required metrics for a given asset from the Santiment API
     using a single, unified GraphQL query.
     """
+    logger.debug(f"Executing {__name__}.get_all_metrics for slug: {slug}...")
     if not os.getenv("SANTIMENT_API_KEY"):
         logger.warning("SANTIMENT_API_KEY not found. Fetching data from Santiment will fail.")
+        logger.debug(f"{__name__}.get_all_metrics completed early: no API key.")
         return {}
 
     to_date = datetime.now(timezone.utc)
@@ -108,7 +110,10 @@ def get_all_metrics(slug: str) -> dict:
     """
 
     try:
-        response = san.graphql.execute_gql(query)
+        logger.info(f"Fetching unified metrics from Santiment for {slug}...")
+        response = san.graphql.execute_gql(query, timeout=30) # Increased timeout for large queries
+        logger.info("Successfully fetched data from Santiment.")
+
         ohlc_data = response.get('ohlc', [])
         parsed_ohlcv = [
             {
@@ -130,8 +135,10 @@ def get_all_metrics(slug: str) -> dict:
             "exchange_inflow": response.get('getMetric_4', {}).get('timeseriesData', []),
             "exchange_outflow": response.get('getMetric_5', {}).get('timeseriesData', []),
         }
+        logger.debug(f"{__name__}.get_all_metrics completed successfully.")
         return parsed_data
 
     except Exception as e:
-        logger.error(f"An error occurred fetching data from Santiment: {e}", exc_info=True)
+        logger.error(f"Fallo en {__name__} al obtener datos de Santiment: {e}", exc_info=True)
+        logger.debug(f"{__name__}.get_all_metrics completed with error.")
         return {}
