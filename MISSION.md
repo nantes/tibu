@@ -95,3 +95,13 @@ Esta es la primera mutación para desarrollar un **sentido puramente interno**, 
     2. Se ha eliminado el argumento `request_timeout` de la llamada a `newsapi.get_everything` en `src/sentiment/news_analyzer.py` para alinearse con la especificación correcta de la librería.
     3. Se ha verificado la reparación ejecutando el bot con una configuración de prueba (`.env_test`), confirmando en los logs la erradicación de los `TypeError` y la correcta ejecución de los ciclos de obtención de datos.
 - **Resultado:** Los sentidos de la vista (Santiment) y el oído (NewsAPI) de TIBURÓN-01 han sido restaurados. El sistema ha recuperado su capacidad de percibir datos de mercado y noticias, eliminando la ceguera operativa y permitiéndole cazar con información completa.
+
+### Neurocirugía de los sistemas sensoriales y vestibulares (Operación TIBURÓN-01)
+- **Fecha:** 2025-08-28
+- **Estado:** Éxito Parcial
+- **Descripción:** Se ha realizado una intervención quirúrgica para reparar dos fallos críticos que afectaban los sistemas sensoriales (oído) y vestibulares (equilibrio) del depredador.
+- **Acciones Realizadas:**
+    1. **Reparación del Sentido del Oído:** Se intervino en `src/sentiment/news_analyzer.py` para eliminar un `TypeError` causado por un argumento inválido en la llamada a la API de noticias. La reparación fue **exitosa**, eliminando el fallo crítico y reemplazándolo por un manejo de errores controlado.
+    2. **Intervención del Sistema Vestibular:** Se modificó `src/data/context.py` para asegurar que el cálculo del indicador `SMA_200` se realizara según la directiva. La modificación del código fue correcta.
+    3. **Diagnóstico Final del Vértigo:** La verificación postoperatoria reveló que la advertencia sobre el `SMA_200` persistía. La investigación determinó que la causa raíz no es un fallo de código, sino que el entorno de prueba solo proporciona 61 puntos de datos, insuficientes para calcular un indicador de 200 períodos.
+- **Resultado:** La sordera sensorial ha sido curada, haciendo al sistema más robusto. El vértigo sistémico se ha diagnosticado como un problema inherente a los datos de prueba limitados, no un fallo quirúrgico. TIBURÓN-01 está operacionalmente más estable, aunque la plena funcionalidad de su sentido del equilibrio depende de un entorno con más datos históricos.

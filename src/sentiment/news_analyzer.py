@@ -20,8 +20,6 @@ def fetch_asset_news(asset_slug: str) -> list[str]:
     logger.debug(f"Executing {__name__}.fetch_asset_news for asset: {asset_slug}...")
     try:
         newsapi = NewsApiClient(api_key=os.getenv('NEWS_API_KEY'))
-        # The newsapi-python client passes kwargs to the requests library.
-        # We use `request_timeout` as specified by the library's usage patterns.
         all_articles = newsapi.get_everything(
             q=asset_slug,
             language='en',
