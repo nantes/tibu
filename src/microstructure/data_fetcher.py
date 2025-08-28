@@ -20,15 +20,17 @@ def get_order_book_depth(pair: str = 'BTC/USD') -> Dict[str, List[List[float]]]:
     """
     # Kraken uses pair codes without slashes, e.g., XBTUSD for BTC/USD
     # We need to translate the common format to Kraken's format.
-    # A simple mapping for the most common pair. More could be added.
+    # Normalize the input pair to handle variations like 'BTCUSDT' vs 'BTC/USD'
+    normalized_pair = pair.upper().replace('USDT', '/USD')
+
     # Kraken uses specific tickers, e.g., XXBTZUSD for BTC/USD.
     pair_mapping = {
         'BTC/USD': 'XXBTZUSD',
         'ETH/USD': 'XETHZUSD'
     }
-    kraken_pair = pair_mapping.get(pair.upper())
+    kraken_pair = pair_mapping.get(normalized_pair)
     if not kraken_pair:
-        logging.error(f"Pair '{pair}' is not supported in the current mapping.")
+        logging.error(f"Pair '{pair}' (normalized to '{normalized_pair}') is not supported in the current mapping.")
         return {"bids": [], "asks": []}
 
     url = f"https://api.kraken.com/0/public/Depth?pair={kraken_pair}"

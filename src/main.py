@@ -118,8 +118,15 @@ class TiburonBot:
             return
 
         logger.debug("Updating market context with latest data...")
+        # Get symbol for context instantiation
+        asset_map = self.config_manager.get_symbol_mapping()
+        symbol = asset_map.get(target_slug)
+        if not symbol:
+            logger.error(f"No symbol mapping found for slug {target_slug} in light cycle. Skipping.")
+            return
+
         # Instantiate to fulfill directive, even if temporary
-        _ = MarketDataContext(price_df)
+        _ = MarketDataContext(price_df, pair_symbol=symbol)
         logger.info("--- Ciclo ligero completado. El depredador sigue acechando. ---")
         logger.debug("TiburonBot.run_light_cycle completed successfully.")
 
