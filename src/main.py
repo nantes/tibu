@@ -16,11 +16,13 @@ from src.data.context import MarketDataContext
 from src.analysis import AnalysisEngine
 from src.strategies import STRATEGY_MAP # Import the new strategy map
 from src.derivatives.analyzer import analyze_derivatives_data
-from src.sentiment.news_analyzer import fetch_asset_news, get_vader_sentiment_score
 from src.signals.derivatives import get_derivatives_signal
+from src.sentiment.news_analyzer import fetch_asset_news
+from src.sentiment.twitter_fetcher import fetch_tweets_for_asset
 from src.signals.sentiment import SentimentAnalyzer
 from src.signals.echo import EchoAnalyzer
 from src.signals.onchain import get_onchain_signal
+from src.signals.microstructure import get_microstructure_signal
 from src.onchain.analyzer import analyze_onchain_data
 from src.volatility.analyzer import get_normalized_atr, get_volatility_signal
 from src.broker.mexc_client import MexcBroker
@@ -117,8 +119,15 @@ class TiburonBot:
             return
 
         logger.debug("Updating market context with latest data...")
+        # Get symbol for context instantiation
+        asset_map = self.config_manager.get_symbol_mapping()
+        symbol = asset_map.get(target_slug)
+        if not symbol:
+            logger.error(f"No symbol mapping found for slug {target_slug} in light cycle. Skipping.")
+            return
+
         # Instantiate to fulfill directive, even if temporary
-        _ = MarketDataContext(price_df)
+        _ = MarketDataContext(price_df, pair_symbol=symbol)
         logger.info("--- Ciclo ligero completado. El depredador sigue acechando. ---")
         logger.debug("TiburonBot.run_light_cycle completed successfully.")
 
@@ -142,7 +151,14 @@ class TiburonBot:
             logger.critical("Price data is empty. Skipping cycle.")
             return
 
-        market_context = MarketDataContext(price_df)
+        # Get symbol for context and later use
+        asset_map = self.config_manager.get_symbol_mapping()
+        symbol = asset_map.get(target_slug)
+        if not symbol:
+            logger.error(f"No symbol mapping found for slug {target_slug}. Skipping trade.")
+            return
+
+        market_context = MarketDataContext(price_df, pair_symbol=symbol)
         logger.debug("Market context created.")
 
         logger.debug("Detecting market regime...")
@@ -181,25 +197,24 @@ class TiburonBot:
         derivatives_metrics = analyze_derivatives_data(all_data)
         signals['derivatives'] = get_derivatives_signal(derivatives_metrics)
 
-        logger.debug("Getting sentiment signal...")
-        news = fetch_asset_news(target_slug)
-        vader_score = get_vader_sentiment_score(news)
-        sentiment_balance_value = 0.0
-        sentiment_balance_data = all_data.get('sentiment_balance', [])
-        if sentiment_balance_data:
-            value = sentiment_balance_data[-1].get('value')
-            if value is not None:
-                sentiment_balance_value = float(value)
-        signals['sentiment'] = self.sentiment_analyzer.analyze_sentiment(
-            metrics={'sentiment_balance': sentiment_balance_value},
-            vader_score=vader_score
+        logger.debug("Getting hypersonic sentiment signal...")
+        # 1. Fetch data from both sources
+        news_headlines = fetch_asset_news(target_slug)
+        cashtag = f"${symbol.replace('USDT', '')}"
+        tweet_texts = fetch_tweets_for_asset(cashtag)
+
+        # 2. Get the fused sentiment signal
+        sentiment_result = self.sentiment_analyzer.analyze_sentiment(
+            news_headlines=news_headlines,
+            tweet_texts=tweet_texts
         )
+        signals['sentiment'] = sentiment_result
 
         logger.debug("Persisting time-series data...")
-        asset_map = self.config_manager.get_symbol_mapping()
-        symbol = asset_map.get(target_slug)
-        if symbol and all_data:
-            save_timeseries_data(symbol, all_data, vader_score)
+        # Use the fused score for historical logging
+        fused_vader_score = sentiment_result.get('fused_score', 0.0)
+        if all_data: # symbol is guaranteed to exist from earlier check
+            save_timeseries_data(symbol, all_data, fused_vader_score)
 
         logger.debug("Getting on-chain signal...")
         onchain_metrics = analyze_onchain_data(all_data)
@@ -210,6 +225,9 @@ class TiburonBot:
         max_volatility = self.config_manager.get_volatility_max_threshold()
         normalized_atr = get_normalized_atr(market_context)
         signals['volatility'] = get_volatility_signal(normalized_atr, min_volatility, max_volatility)
+
+        logger.debug("Getting microstructure signal...")
+        signals['microstructure'] = get_microstructure_signal(market_context, self.config_manager.config)
 
         logger.debug("Analyzing signals for final decision...")
         final_decision = engine.analyze(signals)
