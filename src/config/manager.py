@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -178,7 +179,7 @@ class ConfigManager:
         }
         return all_params.get(regime, default_params)
 
-    def get_coinglass_api_key(self) -> str | None:
+    def get_coinglass_api_key(self) -> Optional[str]:
         """
         Retrieves the Coinglass API key from environment variables.
         """
