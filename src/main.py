@@ -17,6 +17,7 @@ from src.analysis import AnalysisEngine
 from src.strategies import STRATEGY_MAP # Import the new strategy map
 from src.derivatives.analyzer import analyze_derivatives_data
 from src.sentiment.news_analyzer import fetch_asset_news, get_vader_sentiment_score
+from src.sentiment.twitter_fetcher import TwitterFetcher
 from src.signals.derivatives import get_derivatives_signal
 from src.signals.sentiment import SentimentAnalyzer
 from src.signals.echo import EchoAnalyzer
@@ -62,6 +63,10 @@ class TiburonBot:
         logger.info("Iniciando y cargando estado de SentimentAnalyzer...")
         self.sentiment_analyzer = SentimentAnalyzer()
         logger.info("SentimentAnalyzer listo.")
+
+        logger.info("Iniciando TwitterFetcher...")
+        self.twitter_fetcher = TwitterFetcher()
+        logger.info("TwitterFetcher listo.")
 
         logger.info("Iniciando y cacheando firmas de EchoAnalyzer...")
         self.echo_analyzer = EchoAnalyzer(
@@ -182,24 +187,29 @@ class TiburonBot:
         signals['derivatives'] = get_derivatives_signal(derivatives_metrics)
 
         logger.debug("Getting sentiment signal...")
+        # 1. Get News Sentiment
         news = fetch_asset_news(target_slug)
-        vader_score = get_vader_sentiment_score(news)
-        sentiment_balance_value = 0.0
-        sentiment_balance_data = all_data.get('sentiment_balance', [])
-        if sentiment_balance_data:
-            value = sentiment_balance_data[-1].get('value')
-            if value is not None:
-                sentiment_balance_value = float(value)
+        news_score = get_vader_sentiment_score(news)
+        logger.info(f"News sentiment score: {news_score:.4f}")
+
+        # 2. Get Twitter Sentiment
+        target_cashtag = self.config_manager.get_target_cashtag()
+        tweets = self.twitter_fetcher.fetch_tweets(target_cashtag)
+        twitter_score = get_vader_sentiment_score(tweets)
+        logger.info(f"Twitter sentiment score: {twitter_score:.4f}")
+
+        # 3. Get Fused Sentiment Signal
         signals['sentiment'] = self.sentiment_analyzer.analyze_sentiment(
-            metrics={'sentiment_balance': sentiment_balance_value},
-            vader_score=vader_score
+            news_score=news_score,
+            twitter_score=twitter_score
         )
 
         logger.debug("Persisting time-series data...")
         asset_map = self.config_manager.get_symbol_mapping()
         symbol = asset_map.get(target_slug)
+        # We save the news score as the representative VADER score for historical continuity.
         if symbol and all_data:
-            save_timeseries_data(symbol, all_data, vader_score)
+            save_timeseries_data(symbol, all_data, news_score)
 
         logger.debug("Getting on-chain signal...")
         onchain_metrics = analyze_onchain_data(all_data)

@@ -1,6 +1,7 @@
 {
     "database_path": "data/tiburon_lair.db",
     "target_slug": "bitcoin",
+    "target_cashtag": "$BTC",
     "paper_trading_mode": true,
     "full_cycle_interval_seconds": 7200,
     "light_cycle_enabled": true,
