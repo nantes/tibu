@@ -2,17 +2,21 @@ import unittest
 import pandas as pd
 import numpy as np
 from unittest.mock import patch, MagicMock
+
 from src.analysis import AnalysisEngine
 from src.signals.echo import EchoAnalyzer
 from src.data.context import MarketDataContext
+from src.strategies.base import BaseStrategy
+from src.strategies.confluence import ConfluenceStrategy
 
 class TestAnalysisEngineTechnicalSignal(unittest.TestCase):
 
     def setUp(self):
         """Set up a base engine and dataframe for all technical signal tests."""
-        mock_echo_analyzer = MagicMock(spec=EchoAnalyzer)
-        mock_echo_analyzer.generate_signal.return_value = 0 # Neutral echo
-        self.engine = AnalysisEngine(weights={}, echo_analyzer=mock_echo_analyzer)
+        # The engine requires a strategy, so we provide a mock one.
+        mock_strategy = MagicMock(spec=BaseStrategy)
+        self.engine = AnalysisEngine(strategy=mock_strategy)
+
         # The dataframe needs uppercase columns now to match the rest of the app
         self.base_df = pd.DataFrame({
             'Close': np.full(60, 100.0),
@@ -79,28 +83,31 @@ class TestAnalysisEngineTechnicalSignal(unittest.TestCase):
         self.assertEqual(self.engine.get_technical_signal(context, long_params), 0)
 
 
-class TestAnalysisEngineIntegration(unittest.TestCase):
-    # The original tests for the analyze method are kept here, separate
-    # from the complex unit tests for the technical signal.
+class TestConfluenceStrategy(unittest.TestCase):
+    """
+    Tests for the ConfluenceStrategy, which contains the main decision logic
+    previously in AnalysisEngine.
+    """
     def setUp(self):
         self.test_weights = {
             "technical": 1.5, "sentiment": 1.2, "derivatives": 1.3, "echo": 1.0, "onchain": 1.0, "volatility": 1.0
         }
         mock_echo_analyzer = MagicMock(spec=EchoAnalyzer)
         mock_echo_analyzer.generate_signal.return_value = 0 # Neutral echo
-        self.engine = AnalysisEngine(weights=self.test_weights, echo_analyzer=mock_echo_analyzer)
+        # We now test the strategy directly
+        self.strategy = ConfluenceStrategy(weights=self.test_weights, echo_analyzer=mock_echo_analyzer)
 
     def test_analyze_long_signal(self):
         market_data = {'technical': 1, 'sentiment': {'signal': 1, 'frenzy_mode_active': False}, 'derivatives': 1, 'onchain': 1}
-        self.assertEqual(self.engine.analyze(market_data), 'LONG')
+        self.assertEqual(self.strategy.analyze(market_data), 'LONG')
 
     def test_analyze_short_signal(self):
         market_data = {'technical': -1, 'sentiment': {'signal': -1, 'frenzy_mode_active': False}, 'derivatives': -1, 'onchain': -1}
-        self.assertEqual(self.engine.analyze(market_data), 'SHORT')
+        self.assertEqual(self.strategy.analyze(market_data), 'SHORT')
 
     def test_analyze_neutral_signal(self):
         market_data = {'technical': 1, 'sentiment': {'signal': -1, 'frenzy_mode_active': False}, 'derivatives': 0, 'onchain': 1}
-        self.assertEqual(self.engine.analyze(market_data), 'NEUTRAL')
+        self.assertEqual(self.strategy.analyze(market_data), 'NEUTRAL')
 
 
 if __name__ == '__main__':
