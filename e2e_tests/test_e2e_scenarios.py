@@ -42,9 +42,9 @@ class TestE2EScenarios(unittest.TestCase):
             'os_getenv': patch('src.data_fetcher.os.getenv'),
             'ConfigManager': patch('src.main.ConfigManager'),
             'MexcBroker': patch('src.main.MexcBroker'),
+            'TwitterFetcher': patch('src.main.TwitterFetcher'),
             'get_all_metrics': patch('src.main.get_all_metrics'),
             'fetch_asset_news': patch('src.main.fetch_asset_news'),
-            'fetch_tweets': patch('src.main.fetch_tweets'),
             'get_technical_signal': patch('src.main.AnalysisEngine.get_technical_signal'), # Mocking the method directly
             'record_trade': patch('src.main.record_trade'),
             'check_and_update_trades': patch('src.main.check_and_update_trades'),
@@ -85,11 +85,14 @@ class TestE2EScenarios(unittest.TestCase):
         mock_broker_instance.get_usdt_balance.return_value = 10000.0
         mock_broker_instance.place_order.return_value = {'orderId': '12345'}
 
+        # Configure the mock twitter fetcher instance
+        mock_twitter_fetcher_instance = self.mocks['TwitterFetcher'].return_value
+        mock_twitter_fetcher_instance.fetch_tweets.return_value = ["$BTC is dead, selling everything!", "Total panic in the market for #Bitcoin"]
+
 
         self.mocks['get_all_metrics'].return_value = self.mock_santiment_data
         # Mock extreme fear to get a contrarian BUY signal from the sentiment analyzer
         self.mocks['fetch_asset_news'].return_value = ["Bitcoin is crashing, horrible outlook!"]
-        self.mocks['fetch_tweets'].return_value = ["$BTC is dead, selling everything!", "Total panic in the market for #Bitcoin"]
         # Force the technical signal to be a BUY
         self.mocks['get_technical_signal'].return_value = 1
         self.mocks['detect_market_regime'].return_value = "Uptrend" # Mock the regime
