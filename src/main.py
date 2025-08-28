@@ -14,7 +14,7 @@ from src.data.price_fetcher import get_live_price
 from src.database.manager import initialize_database, save_timeseries_data, update_latest_price
 from src.data.context import MarketDataContext
 from src.analysis import AnalysisEngine
-from src.strategies.confluence import ConfluenceStrategy # Import the new strategy
+from src.strategies import STRATEGY_MAP # Import the new strategy map
 from src.derivatives.analyzer import analyze_derivatives_data
 from src.sentiment.news_analyzer import fetch_asset_news, get_vader_sentiment_score
 from src.signals.derivatives import get_derivatives_signal
@@ -145,12 +145,24 @@ class TiburonBot:
         logger.debug("Analyzing all layers...")
         regime_weights = self.config_manager.get_weights_for_regime(regime=current_regime)
 
-        # --- Strategy Pattern Implementation ---
-        # 1. Instantiate the desired strategy
-        confluence_strategy = ConfluenceStrategy(weights=regime_weights, echo_analyzer=self.echo_analyzer)
-        # 2. Instantiate the engine and inject the strategy
-        engine = AnalysisEngine(strategy=confluence_strategy)
-        # --- End of Strategy Pattern Implementation ---
+        # --- Dynamic Strategy Loading ---
+        strategy_config = self.config_manager.get_strategy_config()
+        strategy_name = strategy_config.get("name")
+        strategy_params = strategy_config.get("params", {})
+
+        strategy_class = STRATEGY_MAP.get(strategy_name)
+
+        if not strategy_class:
+            logger.critical(f"Strategy '{strategy_name}' not found in STRATEGY_MAP. Aborting.")
+            return
+
+        # Inject dependencies that are not in the config file
+        strategy_params['weights'] = regime_weights
+        strategy_params['echo_analyzer'] = self.echo_analyzer
+
+        strategy_instance = strategy_class(**strategy_params)
+        engine = AnalysisEngine(strategy=strategy_instance)
+        # --- End of Dynamic Strategy Loading ---
 
         signals = {}
 

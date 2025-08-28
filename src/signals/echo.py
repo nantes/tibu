@@ -114,6 +114,10 @@ class EchoAnalyzer:
         # The first result (index 0) will be the query vector itself if it exists in the index,
         # but here we are searching for neighbors of a *new* vector, so we check all results.
         for i, idx in enumerate(indices[0]):
+            if idx == -1:
+                logger.debug(f"FAISS returned invalid index -1, skipping.")
+                continue
+
             # A lower L2 distance means higher similarity. We need to translate this to our threshold.
             # This is non-trivial. A simple approach is to ignore the threshold for now and use the k-nearest.
             # A more advanced approach would be to convert the distance back to a similarity score.

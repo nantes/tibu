@@ -10,3 +10,5 @@ newsapi-python
 backtesting
 urllib3<2.0
 optuna
+pytest
+pytest-mock
