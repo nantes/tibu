@@ -30,7 +30,11 @@ class MarketDataContext:
         logger.debug(f"Executing {__name__}.precompute_indicators...")
         # Simple Moving Averages
         self.price_df.ta.sma(length=50, append=True)
-        self.price_df.ta.sma(length=200, append=True)
+        # La directiva especifica un método de cálculo explícito para el SMA_200.
+        # Se maneja la diferencia de mayúsculas/minúsculas en la columna 'close'.
+        close_col = 'close' if 'close' in self.price_df.columns else 'Close'
+        if close_col in self.price_df.columns:
+            self.price_df['SMA_200'] = ta.sma(self.price_df[close_col], length=200)
 
         # Relative Strength Index
         self.price_df.ta.rsi(length=14, append=True)
