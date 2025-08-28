@@ -17,7 +17,7 @@ from src.analysis import AnalysisEngine
 from src.strategies import STRATEGY_MAP # Import the new strategy map
 from src.derivatives.analyzer import analyze_derivatives_data
 from src.sentiment.news_analyzer import fetch_asset_news, get_vader_sentiment_score
-from src.sentiment.twitter_fetcher import fetch_tweets
+from src.sentiment.twitter_fetcher import TwitterFetcher
 from src.signals.derivatives import get_derivatives_signal
 from src.signals.sentiment import SentimentAnalyzer
 from src.signals.echo import EchoAnalyzer
@@ -64,6 +64,10 @@ class TiburonBot:
         logger.info("Iniciando y cargando estado de SentimentAnalyzer...")
         self.sentiment_analyzer = SentimentAnalyzer()
         logger.info("SentimentAnalyzer listo.")
+
+        logger.info("Iniciando TwitterFetcher...")
+        self.twitter_fetcher = TwitterFetcher()
+        logger.info("TwitterFetcher listo.")
 
         logger.info("Iniciando y cacheando firmas de EchoAnalyzer...")
         self.echo_analyzer = EchoAnalyzer(
@@ -205,7 +209,7 @@ class TiburonBot:
 
         # 2. Get Twitter Sentiment
         target_cashtag = self.config_manager.get_target_cashtag()
-        tweets = fetch_tweets(target_cashtag)
+        tweets = self.twitter_fetcher.fetch_tweets(target_cashtag)
         twitter_score = get_vader_sentiment_score(tweets)
         logger.info(f"Twitter sentiment score: {twitter_score:.4f}")
 
