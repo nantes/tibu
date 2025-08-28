@@ -41,11 +41,12 @@ class EchoAnalyzer:
                 self.historical_signatures_df = pd.read_sql_query("SELECT * FROM trade_signatures", conn)
 
             if not self.historical_signatures_df.empty:
-                vectors = self.historical_signatures_df[self.signal_keys].values.astype('float32')
+                vectors = np.ascontiguousarray(self.historical_signatures_df[self.signal_keys].values.astype('float32'))
+                faiss.normalize_L2(vectors)  # Normalize vectors for cosine similarity
                 d = vectors.shape[1]
-                self.index = faiss.IndexFlatL2(d)
+                self.index = faiss.IndexFlatIP(d)  # Use Inner Product index for cosine similarity
                 self.index.add(vectors)
-                logger.info(f"EchoAnalyzer: Cache primed with {len(self.historical_signatures_df)} signatures and FAISS index built.")
+                logger.info(f"EchoAnalyzer: Cache primed with {len(self.historical_signatures_df)} signatures and FAISS index built (IP).")
             else:
                 logger.info("EchoAnalyzer: No historical signatures found to build index.")
                 self.index = None
@@ -61,21 +62,6 @@ class EchoAnalyzer:
         logger.debug(f"Executing {__name__}.refresh_cache...")
         self.prime_cache()
         logger.debug(f"{__name__}.refresh_cache completed.")
-
-    def _cosine_similarity(self, vec1: np.ndarray, vec2: np.ndarray) -> float:
-        """Calculates the cosine similarity between two vectors."""
-        # This is a low-level math function, debug logging here would be too noisy.
-        vec1 = np.nan_to_num(vec1.astype(float))
-        vec2 = np.nan_to_num(vec2.astype(float))
-
-        dot_product = np.dot(vec1, vec2)
-        norm_vec1 = np.linalg.norm(vec1)
-        norm_vec2 = np.linalg.norm(vec2)
-
-        if norm_vec1 == 0 or norm_vec2 == 0:
-            return 0.0
-
-        return dot_product / (norm_vec1 * norm_vec2)
 
     def generate_signal(self, current_signals: dict, k: int = 10) -> int:
         """
@@ -101,33 +87,19 @@ class EchoAnalyzer:
             else:
                 vec_list.append(signal_value)
 
-        current_vector = np.array(vec_list, dtype='float32').reshape(1, -1)
-        logger.debug(f"Current signal vector for echo analysis: {current_vector}")
+        current_vector = np.ascontiguousarray(np.array(vec_list, dtype='float32').reshape(1, -1))
+        faiss.normalize_L2(current_vector)  # Normalize the query vector
+        logger.debug(f"Current normalized signal vector for echo analysis: {current_vector}")
 
-        # FAISS search
-        # Note: IndexFlatL2 calculates squared L2 distance, not cosine similarity.
-        # For this mission, we follow the directive to use FAISS, accepting this change in logic.
-        # To get true cosine similarity, we would need to normalize vectors and use IndexFlatIP.
-        distances, indices = self.index.search(current_vector, k)
+        # FAISS search with IndexFlatIP. For normalized vectors, IP is cosine similarity.
+        # The 'distances' returned are the actual cosine similarity scores.
+        scores, indices = self.index.search(current_vector, k)
 
         strong_echoes = []
-        # The first result (index 0) will be the query vector itself if it exists in the index,
-        # but here we are searching for neighbors of a *new* vector, so we check all results.
-        for i, idx in enumerate(indices[0]):
-            if idx == -1:
-                logger.debug(f"FAISS returned invalid index -1, skipping.")
-                continue
-
-            # A lower L2 distance means higher similarity. We need to translate this to our threshold.
-            # This is non-trivial. A simple approach is to ignore the threshold for now and use the k-nearest.
-            # A more advanced approach would be to convert the distance back to a similarity score.
-            # Let's proceed by using the returned neighbors.
-
-            # We will use the original cosine similarity for the final check against the threshold
-            historical_vector = self.historical_signatures_df.loc[idx, self.signal_keys].values
-            similarity = self._cosine_similarity(current_vector.flatten(), historical_vector)
-
-            if similarity >= self.similarity_threshold:
+        # The returned scores are the cosine similarities. Higher is better.
+        for i, score in enumerate(scores[0]):
+            if score >= self.similarity_threshold:
+                idx = indices[0][i]
                 outcome = self.historical_signatures_df.loc[idx, 'outcome']
                 if outcome == 'WIN':
                     strong_echoes.append(1)
