@@ -54,7 +54,7 @@ def get_all_metrics(slug: str) -> dict:
       getMetric(metric: "funding_rates_aggregated_by_exchange") {{
         timeseriesData(
           slug: "{slug}",
-          from: "{from_date_2d_str}",
+          from: "{from_date_30d_str}",
           to: "{to_date_str}",
           interval: "8h"
         ) {{
