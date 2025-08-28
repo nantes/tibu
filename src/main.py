@@ -21,6 +21,7 @@ from src.signals.derivatives import get_derivatives_signal
 from src.signals.sentiment import SentimentAnalyzer
 from src.signals.echo import EchoAnalyzer
 from src.signals.onchain import get_onchain_signal
+from src.signals.microstructure import get_microstructure_signal
 from src.onchain.analyzer import analyze_onchain_data
 from src.volatility.analyzer import get_normalized_atr, get_volatility_signal
 from src.broker.mexc_client import MexcBroker
@@ -142,7 +143,14 @@ class TiburonBot:
             logger.critical("Price data is empty. Skipping cycle.")
             return
 
-        market_context = MarketDataContext(price_df)
+        # Get symbol for context and later use
+        asset_map = self.config_manager.get_symbol_mapping()
+        symbol = asset_map.get(target_slug)
+        if not symbol:
+            logger.error(f"No symbol mapping found for slug {target_slug}. Skipping trade.")
+            return
+
+        market_context = MarketDataContext(price_df, pair_symbol=symbol)
         logger.debug("Market context created.")
 
         logger.debug("Detecting market regime...")
@@ -210,6 +218,9 @@ class TiburonBot:
         max_volatility = self.config_manager.get_volatility_max_threshold()
         normalized_atr = get_normalized_atr(market_context)
         signals['volatility'] = get_volatility_signal(normalized_atr, min_volatility, max_volatility)
+
+        logger.debug("Getting microstructure signal...")
+        signals['microstructure'] = get_microstructure_signal(market_context, self.config_manager.config)
 
         logger.debug("Analyzing signals for final decision...")
         final_decision = engine.analyze(signals)
