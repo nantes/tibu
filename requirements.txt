@@ -1,3 +1,4 @@
+faiss-cpu
 numpy==1.26.4
 pandas
 pandas-ta
