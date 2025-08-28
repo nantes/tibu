@@ -29,13 +29,15 @@ class LiquidityAnalyzer:
         self.proximity_percent = proximity_percent
         logger.info(f"LiquidityAnalyzer initialized with std_dev_multiplier={std_dev_multiplier}, proximity_percent={proximity_percent}")
 
-    def _calculate_dynamic_threshold(self, bids: List[List[float]], asks: List[List[float]]) -> float:
+    def _calculate_dynamic_threshold(self, bids: List[List[float]], asks: List[List[float]], percentile: int = 95) -> float:
         """
-        Calculates a dynamic volume threshold for identifying a liquidity wall.
+        Calculates a dynamic volume threshold using a percentile-based method, which is more robust
+        to outliers than a standard deviation-based approach.
 
         Args:
             bids (List[List[float]]): A list of bid orders [price, volume].
             asks (List[List[float]]): A list of ask orders [price, volume].
+            percentile (int): The percentile to use for the threshold (e.g., 95 for top 5%).
 
         Returns:
             float: The calculated volume threshold.
@@ -44,12 +46,8 @@ class LiquidityAnalyzer:
         if not volumes:
             return 0.0
 
-        volumes_np = np.array(volumes)
-        mean_volume = np.mean(volumes_np)
-        std_dev_volume = np.std(volumes_np)
-
-        threshold = mean_volume + (self.std_dev_multiplier * std_dev_volume)
-        logger.debug(f"Calculated dynamic threshold: {threshold:.4f} (mean={mean_volume:.4f}, std={std_dev_volume:.4f})")
+        threshold = np.percentile(volumes, percentile)
+        logger.debug(f"Calculated dynamic threshold using {percentile}th percentile: {threshold:.4f}")
         return threshold
 
     def analyze_liquidity_walls(self, order_book: Dict[str, List[List[float]]], current_price: float) -> int:
