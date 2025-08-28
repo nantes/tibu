@@ -104,25 +104,29 @@ class SentimentAnalyzer:
         logger.debug(f"{__name__}.recalculate_baseline completed.")
 
 
-    def analyze_sentiment(self, metrics: dict, vader_score: float = 0.0) -> dict:
+    def analyze_sentiment(self, news_score: float, twitter_score: float) -> dict:
         """
-        Analyzes the current sentiment, detects frenzies, and generates a signal.
+        Analyzes the current sentiment by fusing news and Twitter scores,
+        detects frenzies, and generates a trading signal.
 
-        :param metrics: A dictionary with the 'sentiment_balance'.
-        :param vader_score: The sentiment score from VADER analysis.
+        :param news_score: The sentiment score from news headlines.
+        :param twitter_score: The sentiment score from Twitter.
         :return: A dictionary containing the signal, fused_score, and frenzy_mode_active status.
         """
         logger.debug(f"Executing {__name__}.analyze_sentiment...")
-        santiment_score = metrics.get('sentiment_balance') or 0.0
-        vader_score = vader_score or 0.0
+        news_score = news_score or 0.0
+        twitter_score = twitter_score or 0.0
+
+        # Get weights from config, with defaults as per the directive
+        news_weight = self.weights.get('news', 0.3)
+        twitter_weight = self.weights.get('twitter', 0.7)
 
         # Fusion calculation
-        fused_score = (santiment_score * self.weights.get('santiment', 0.5)) + \
-                      (vader_score * self.weights.get('vader', 0.5))
+        fused_score = (news_score * news_weight) + (twitter_score * twitter_weight)
 
         # Frenzy mode detection
         frenzy_mode_active = False
-        if self.baseline_std > 0: # Avoid division by zero or spurious signals
+        if self.baseline_std > 0:  # Avoid division by zero or spurious signals
             deviation = abs(fused_score - self.baseline_mean)
             if deviation > (self.frenzy_threshold * self.baseline_std):
                 frenzy_mode_active = True
@@ -132,11 +136,11 @@ class SentimentAnalyzer:
         if fused_score <= -self.extreme_threshold:
             signal = 1  # BUY
         elif fused_score >= self.extreme_threshold:
-            signal = -1 # SELL
+            signal = -1  # SELL
 
         logger.debug("--- Sentiment Fusion Analysis ---")
-        logger.debug(f"  Santiment Score: {santiment_score:.4f} (Weight: {self.weights.get('santiment', 0.5)})")
-        logger.debug(f"  VADER Score:     {vader_score:.4f} (Weight: {self.weights.get('vader', 0.5)})")
+        logger.debug(f"  News Score:      {news_score:.4f} (Weight: {news_weight})")
+        logger.debug(f"  Twitter Score:   {twitter_score:.4f} (Weight: {twitter_weight})")
         logger.debug(f"  Fused Score:     {fused_score:.4f}")
         logger.debug(f"  Baseline Mean:   {self.baseline_mean:.4f}")
         logger.debug(f"  Baseline Std Dev:{self.baseline_std:.4f}")
