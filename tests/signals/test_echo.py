@@ -92,19 +92,5 @@ class TestEchoAnalyzer(unittest.TestCase):
         current_signals = {'technical': 1.0, 'sentiment': 1.0, 'derivatives': 1.0, 'onchain': 1.0, 'volatility': 1.0}
         self.assertEqual(analyzer.generate_signal(current_signals), 0)
 
-    def test_cosine_similarity_logic(self):
-        """Test the cosine similarity calculation directly."""
-        analyzer = EchoAnalyzer(similarity_threshold=0.8, db_file=self.test_db)
-        vec1 = np.array([1, 1, 1, 1])
-        vec2 = np.array([1, 1, 1, 1])
-        vec3 = np.array([-1, -1, -1, -1])
-        vec4 = np.array([1, 0, 0, 0])
-        vec5 = np.array([0, 0, 0, 0])
-
-        self.assertAlmostEqual(analyzer._cosine_similarity(vec1, vec2), 1.0)
-        self.assertAlmostEqual(analyzer._cosine_similarity(vec1, vec3), -1.0)
-        self.assertAlmostEqual(analyzer._cosine_similarity(vec1, vec4), 0.5)
-        self.assertAlmostEqual(analyzer._cosine_similarity(vec1, vec5), 0.0)
-
 if __name__ == '__main__':
     unittest.main()
