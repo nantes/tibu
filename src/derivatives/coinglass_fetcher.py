@@ -6,15 +6,14 @@ from datetime import datetime, timedelta
 logger = logging.getLogger(__name__)
 
 BASE_URL = "https://open-api-v4.coinglass.com/api/futures"
-API_KEY_ENV = "COINGLASS_API_KEY"
 
-def _make_api_request(endpoint: str, params: dict) -> list:
+def _make_api_request(endpoint: str, api_key: str, params: dict) -> list:
     """
     Makes a request to a specific Coinglass API endpoint.
     """
-    api_key = os.getenv(API_KEY_ENV)
     if not api_key:
-        logger.error(f"{API_KEY_ENV} not found in environment variables.")
+        # This check is redundant if the pre-flight check in main works, but good for defense-in-depth
+        logger.error("Coinglass API key was not provided to _make_api_request.")
         return []
 
     headers = {
@@ -27,7 +26,7 @@ def _make_api_request(endpoint: str, params: dict) -> list:
 
     try:
         response = requests.get(url, headers=headers, params=params, timeout=20)
-        response.raise_for_status()  # Raises an exception for 4XX/5XX errors
+        response.raise_for_status()
 
         response_data = response.json()
         if response_data.get("code") != "0" or not response_data.get("success"):
@@ -43,31 +42,22 @@ def _make_api_request(endpoint: str, params: dict) -> list:
         logger.error(f"An unexpected error occurred during Coinglass API request: {e}", exc_info=True)
         return []
 
-def get_coinglass_derivatives_data(symbol: str) -> dict:
+def get_coinglass_derivatives_data(symbol: str, api_key: str) -> dict:
     """
     Fetches historical funding rate and open interest from Coinglass API.
     """
     logger.debug(f"Executing {__name__}.get_coinglass_derivatives_data for symbol: {symbol}...")
 
-    # Coinglass uses uppercase symbols
     symbol_upper = symbol.upper()
 
-    # Fetch data for the last 30 days, interval 8h
     params = {
         "symbol": symbol_upper,
         "interval": "h8",
-        "limit": 90  # 3 data points per day * 30 days = 90
+        "limit": 90
     }
 
-    # Fetch funding rate data
-    fr_data_raw = _make_api_request("funding-rate/history", params)
-
-    # Fetch open interest data
-    oi_data_raw = _make_api_request("open-interest/history", params)
-
-    # The analyzer expects a specific format, let's adapt to it.
-    # It expects a list of dicts with a 'value' key.
-    # Coinglass provides 'close' for the funding rate and open interest value.
+    fr_data_raw = _make_api_request("funding-rate/history", api_key, params)
+    oi_data_raw = _make_api_request("open-interest/history", api_key, params)
 
     funding_rate_history = [
         {'datetime': item['time'], 'value': float(item['close'])}

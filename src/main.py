@@ -46,6 +46,16 @@ class TiburonBot:
         self.config_manager = ConfigManager()
         logger.info("ConfigManager listo.")
 
+        # --- Pre-flight checks for critical configurations ---
+        logger.info("Performing pre-flight checks for API keys...")
+        if not self.config_manager.get_coinglass_api_key():
+            logger.critical("CRITICAL: COINGLASS_API_KEY is not defined in the environment.")
+            logger.critical("The derivatives sense ('Protocolo Avizor') cannot function without it.")
+            logger.critical("Please add COINGLASS_API_KEY to your .env file and restart.")
+            raise ValueError("Missing critical configuration: COINGLASS_API_KEY")
+        logger.info("Coinglass API key found.")
+        # --- End of pre-flight checks ---
+
         # Initialize Broker
         try:
             logger.info("Iniciando Broker...")
@@ -138,7 +148,8 @@ class TiburonBot:
             return
 
         logger.debug("Fetching derivatives data from Coinglass...")
-        derivatives_data = get_coinglass_derivatives_data(symbol=target_slug)
+        coinglass_api_key = self.config_manager.get_coinglass_api_key()
+        derivatives_data = get_coinglass_derivatives_data(symbol=target_slug, api_key=coinglass_api_key)
         if not derivatives_data or not derivatives_data.get('funding_rate') or not derivatives_data.get('open_interest'):
             logger.warning("Could not fetch derivatives data from Coinglass. Continuing without it.")
             # Ensure keys exist even if empty to prevent downstream errors
