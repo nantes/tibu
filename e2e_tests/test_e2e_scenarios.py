@@ -44,7 +44,7 @@ class TestE2EScenarios(unittest.TestCase):
             'get_all_metrics': patch('src.main.get_all_metrics'),
             'fetch_asset_news': patch('src.main.fetch_asset_news'), # Mocking the news fetcher
             'get_technical_signal': patch('src.main.AnalysisEngine.get_technical_signal'), # Mocking the method directly
-            'place_order': patch('src.main.place_order'),
+            'place_order': patch('src.broker.mexc_client.MexcBroker.place_order'),
             'record_trade': patch('src.main.record_trade'),
             'check_and_update_trades': patch('src.main.check_and_update_trades'),
             'analyze_performance': patch('src.main.analyze_performance'),
@@ -52,7 +52,7 @@ class TestE2EScenarios(unittest.TestCase):
             'time_sleep': patch('src.main.time.sleep', side_effect=StopTestLoop),
             'detect_market_regime': patch('src.main.detect_market_regime'),
             'get_live_price': patch('src.main.get_live_price'),
-            'get_usdt_balance': patch('src.main.get_usdt_balance')
+            'get_usdt_balance': patch('src.broker.mexc_client.MexcBroker.get_usdt_balance')
         }
         self.mocks = {}
 

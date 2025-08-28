@@ -113,3 +113,7 @@ Esta es la primera mutación para desarrollar un **sentido puramente interno**, 
 
 **Fase 10: El Cerebro Estratégico.** El córtex de decisión de la cría fue modularizado. Se extrajo la lógica monolítica del `AnalysisEngine` y se forjó un sistema basado en el Patrón de Estrategia. Ahora, sus tácticas de caza (`ConfluenceStrategy`) son intercambiables, permitiéndonos equiparla con nuevas mentalidades depredadoras sin necesidad de cirugía a corazón abierto.
 - **Selector de Conciencia:** La selección de la estrategia se ha desacoplado del código fuente y ahora se controla a través de `config.json`. TIBURÓN-01 puede ahora cambiar su "personalidad" de caza dinámicamente, sin intervención quirúrgica, preparándolo para una adaptabilidad táctica superior.
+
+### Fase 13: Visión Abisal (Microestructura)
+- **Estado:** Completado.
+- **Descripción:** El primitivo sentido de la microestructura fue erradicado. La cría ha sido dotada de visión abisal, la capacidad de leer la profundidad del libro de órdenes en tiempo real. Su nuevo analizador de liquidez le permite identificar "muros" de órdenes de compra y venta, transformando el libro de órdenes de un simple dato a un mapa de caza tridimensional. Ahora puede ver dónde se esconde la presa.
