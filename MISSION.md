@@ -45,6 +45,8 @@ Esta es la primera mutación para desarrollar un **sentido puramente interno**, 
     - **`weight_sentiment`**: 1.43
 - **Conclusión:** La calibración inicial está completa. Los instintos del depredador han sido afilados. El sistema está listo para la aplicación de estos parámetros en operaciones activas o para una nueva fase de pruebas en un entorno con datos de mercado completos.
 
+**Fase 11: La Piel Camaleónica.** Los apéndices motores de la cría fueron rediseñados para la adaptabilidad. Se implementó un Patrón de Adaptador para la comunicación con los exchanges, encapsulando la lógica específica de MEXC. Ahora TIBURÓN-01 posee una interfaz de broker agnóstica, lista para desarrollar nuevas "garras" y cazar en cualquier océano (exchange) que elijamos.
+
 ## Registro de Mantenimiento
 
 ### Reparación de Regresión del ConfigManager (Operación TIBURÓN-01)
@@ -108,3 +110,5 @@ Esta es la primera mutación para desarrollar un **sentido puramente interno**, 
 
 **Fase 9: El Sistema Nervioso Vectorial.** Se reemplazó el obsoleto sistema de búsqueda lineal del "Eco del Depredador" por un índice FAISS de búsqueda vectorial. La capacidad de la cría para recordar y comparar sus cacerías pasadas ahora es casi instantánea, permitiéndole reaccionar con una velocidad y escala sin precedentes. Su memoria ya no es una carga, es un arma.
 - **Neuro-Corrección:** El índice vectorial fue recalibrado de `IndexFlatL2` (distancia Euclidiana) a `IndexFlatIP` (producto interno) con vectores normalizados. Esta cirugía fina alinea perfectamente la métrica de búsqueda con la similitud de coseno, resultando en un "Eco" más preciso, eficiente y conceptualmente puro.
+
+**Fase 10: El Cerebro Estratégico.** El córtex de decisión de la cría fue modularizado. Se extrajo la lógica monolítica del `AnalysisEngine` y se forjó un sistema basado en el Patrón de Estrategia. Ahora, sus tácticas de caza (`ConfluenceStrategy`) son intercambiables, permitiéndonos equiparla con nuevas mentalidades depredadoras sin necesidad de cirugía a corazón abierto.

@@ -14,6 +14,7 @@ from src.data.price_fetcher import get_live_price
 from src.database.manager import initialize_database, save_timeseries_data, update_latest_price
 from src.data.context import MarketDataContext
 from src.analysis import AnalysisEngine
+from src.strategies.confluence import ConfluenceStrategy # Import the new strategy
 from src.derivatives.analyzer import analyze_derivatives_data
 from src.sentiment.news_analyzer import fetch_asset_news, get_vader_sentiment_score
 from src.signals.derivatives import get_derivatives_signal
@@ -22,7 +23,7 @@ from src.signals.echo import EchoAnalyzer
 from src.signals.onchain import get_onchain_signal
 from src.onchain.analyzer import analyze_onchain_data
 from src.volatility.analyzer import get_normalized_atr, get_volatility_signal
-from src.broker.mexc_client import place_order, place_sl_tp_order, get_usdt_balance
+from src.broker.mexc_client import MexcBroker
 from src.risk.position_sizer import calculate_position_size
 from src.broker.position_manager import check_and_update_trades
 from src.learning.optimizer import adjust_weights
@@ -43,6 +44,15 @@ class TiburonBot:
         logger.info("Iniciando ConfigManager...")
         self.config_manager = ConfigManager()
         logger.info("ConfigManager listo.")
+
+        # Initialize Broker
+        try:
+            logger.info("Iniciando Broker...")
+            self.broker = MexcBroker()
+            logger.info("Broker listo.")
+        except ValueError as e:
+            logger.critical(f"Error al inicializar el broker: {e}")
+            raise  # Re-raise to stop the bot from starting
 
         db_path = self.config_manager.get_database_path()
         logger.info("Iniciando DatabaseManager...")
@@ -143,7 +153,14 @@ class TiburonBot:
 
         logger.debug("Analyzing all layers...")
         regime_weights = self.config_manager.get_weights_for_regime(regime=current_regime)
-        engine = AnalysisEngine(weights=regime_weights, echo_analyzer=self.echo_analyzer)
+
+        # --- Strategy Pattern Implementation ---
+        # 1. Instantiate the desired strategy
+        confluence_strategy = ConfluenceStrategy(weights=regime_weights, echo_analyzer=self.echo_analyzer)
+        # 2. Instantiate the engine and inject the strategy
+        engine = AnalysisEngine(strategy=confluence_strategy)
+        # --- End of Strategy Pattern Implementation ---
+
         signals = {}
 
         logger.debug("Getting technical signal...")
@@ -227,7 +244,7 @@ class TiburonBot:
 
         side = 'BUY' if final_decision == 'LONG' else 'SELL'
         logger.debug("Calculating position size...")
-        usdt_balance = get_usdt_balance()
+        usdt_balance = self.broker.get_usdt_balance()
         risk_pct = self.config_manager.get_risk_pct()
         quantity = 0
 
@@ -246,14 +263,14 @@ class TiburonBot:
         if quantity > 0:
             if not self.config_manager.is_paper_trading_mode():
                 logger.debug(f"Executing trade for {quantity} of {symbol}.")
-                main_order = place_order(symbol=symbol, side=side, order_type='MARKET', quantity=quantity)
+                main_order = self.broker.place_order(symbol=symbol, side=side, order_type='MARKET', quantity=quantity)
                 if main_order and 'orderId' in main_order:
                     if stop_loss_price:
                         sl_side = 'SELL' if final_decision == 'LONG' else 'BUY'
-                        place_sl_tp_order(symbol=symbol, side=sl_side, quantity=quantity, stop_price=stop_loss_price, order_type='STOP_LOSS_MARKET')
+                        self.broker.place_sl_tp_order(symbol=symbol, side=sl_side, quantity=quantity, stop_price=stop_loss_price, order_type='STOP_LOSS_MARKET')
                     if take_profit_price:
                         tp_side = 'SELL' if final_decision == 'LONG' else 'BUY'
-                        place_sl_tp_order(symbol=symbol, side=tp_side, quantity=quantity, stop_price=take_profit_price, order_type='TAKE_PROFIT_MARKET')
+                        self.broker.place_sl_tp_order(symbol=symbol, side=tp_side, quantity=quantity, stop_price=take_profit_price, order_type='TAKE_PROFIT_MARKET')
             else:
                 logger.info(f"PAPER TRADING MODE: Would place {side} order for {quantity} of {symbol}.")
 
