@@ -101,6 +101,10 @@ class ConfigManager:
         """Returns the asset symbol mapping."""
         return self.config.get('asset_mapping', {})
 
+    def get_strategy_config(self) -> dict:
+        """Returns the strategy configuration."""
+        return self.config.get('strategy', {})
+
     def get_database_path(self) -> str:
         """Returns the path to the main application database."""
         if 'database_path' not in self.config:

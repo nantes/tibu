@@ -6,10 +6,15 @@
     "light_cycle_enabled": true,
     "light_cycles_per_full_cycle": 10,
     "light_cycle_interval_seconds": 360,
-    "confluence_threshold": 0.7,
     "risk_per_trade_pct": 0.01,
     "learning_rate": 0.05,
     "echo_similarity_threshold": 0.8,
+    "strategy": {
+        "name": "ConfluenceStrategy",
+        "params": {
+            "confluence_threshold": 0.45
+        }
+    },
     "asset_mapping": {
         "bitcoin": "BTCUSDT",
         "ethereum": "ETHUSDT",

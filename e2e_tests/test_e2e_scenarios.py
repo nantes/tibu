@@ -77,6 +77,7 @@ class TestE2EScenarios(unittest.TestCase):
         mock_cm_instance.get_take_profit_pct.return_value = 0.04
         mock_cm_instance.get_risk_pct.return_value = 0.01 # Risk 1%
         mock_cm_instance.get_echo_similarity_threshold.return_value = 0.8
+        mock_cm_instance.get_strategy_config.return_value = {'name': 'ConfluenceStrategy', 'params': {'confluence_threshold': 0.7}}
         self.mocks['get_usdt_balance'].return_value = 10000.0
 
 
