@@ -14,13 +14,13 @@ class TestMexcClient(unittest.TestCase):
         """
         Test that place_order builds and signs the request correctly.
         """
-        # 1. Setup the mock response from the server
+        broker = MexcBroker()
+
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.json.return_value = {'symbol': 'BTCUSDT', 'orderId': '12345'}
         mock_post.return_value = mock_response
 
-        # 2. Call the function
         symbol = 'BTCUSDT'
         side = 'BUY'
         order_type = 'MARKET'
@@ -39,7 +39,9 @@ class TestMexcClient(unittest.TestCase):
 
     @patch('requests.get')
     def test_get_account_info_constructs_correct_request(self, mock_get):
-        """Test that get_account_info builds and signs the request correctly."""
+        """Test that _get_account_info builds and signs the request correctly."""
+        broker = MexcBroker()
+
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.json.return_value = {
