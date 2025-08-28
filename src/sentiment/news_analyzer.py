@@ -26,8 +26,7 @@ def fetch_asset_news(asset_slug: str) -> list[str]:
             q=asset_slug,
             language='en',
             sort_by='publishedAt',
-            page_size=20,
-            request_timeout=15
+            page_size=20
         )
         headlines = [article['title'] for article in all_articles.get('articles', [])]
         logger.debug(f"{__name__}.fetch_asset_news completed successfully. Found {len(headlines)} headlines.")
