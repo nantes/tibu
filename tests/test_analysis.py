@@ -41,7 +41,7 @@ class TestAnalysisEngineTechnicalSignal(unittest.TestCase):
         })
         mock_ta.bbands.return_value = mock_bbands
 
-        context = MarketDataContext(self.base_df)
+        context = MarketDataContext(self.base_df, pair_symbol='BTC/USD')
         # Pass params dictionary to the call
         self.assertEqual(self.engine.get_technical_signal(context, self.default_params), 1)
 
@@ -56,7 +56,7 @@ class TestAnalysisEngineTechnicalSignal(unittest.TestCase):
         })
         mock_ta.bbands.return_value = mock_bbands
 
-        context = MarketDataContext(self.base_df)
+        context = MarketDataContext(self.base_df, pair_symbol='BTC/USD')
         self.assertEqual(self.engine.get_technical_signal(context, self.default_params), -1)
 
     @patch('src.signals.technical.ta')
@@ -70,14 +70,14 @@ class TestAnalysisEngineTechnicalSignal(unittest.TestCase):
         })
         mock_ta.bbands.return_value = mock_bbands
 
-        context = MarketDataContext(self.base_df)
+        context = MarketDataContext(self.base_df, pair_symbol='BTC/USD')
         self.assertEqual(self.engine.get_technical_signal(context, self.default_params), 0)
 
     def test_technical_signal_insufficient_data(self):
         """Test NEUTRAL signal for insufficient data."""
         # This test no longer needs a mock because the function now checks data length
         insufficient_df = self.base_df.head(40)
-        context = MarketDataContext(insufficient_df)
+        context = MarketDataContext(insufficient_df, pair_symbol='BTC/USD')
         # Use params that require more data than available
         long_params = {'sma_len': 50, 'bband_len': 20, 'rsi_len': 14, 'confluence_n_signals': 2}
         self.assertEqual(self.engine.get_technical_signal(context, long_params), 0)
