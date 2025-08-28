@@ -14,6 +14,7 @@ from src.data.price_fetcher import get_live_price
 from src.database.manager import initialize_database, save_timeseries_data, update_latest_price
 from src.data.context import MarketDataContext
 from src.analysis import AnalysisEngine
+from src.strategies.confluence import ConfluenceStrategy # Import the new strategy
 from src.derivatives.analyzer import analyze_derivatives_data
 from src.sentiment.news_analyzer import fetch_asset_news, get_vader_sentiment_score
 from src.signals.derivatives import get_derivatives_signal
@@ -143,7 +144,14 @@ class TiburonBot:
 
         logger.debug("Analyzing all layers...")
         regime_weights = self.config_manager.get_weights_for_regime(regime=current_regime)
-        engine = AnalysisEngine(weights=regime_weights, echo_analyzer=self.echo_analyzer)
+
+        # --- Strategy Pattern Implementation ---
+        # 1. Instantiate the desired strategy
+        confluence_strategy = ConfluenceStrategy(weights=regime_weights, echo_analyzer=self.echo_analyzer)
+        # 2. Instantiate the engine and inject the strategy
+        engine = AnalysisEngine(strategy=confluence_strategy)
+        # --- End of Strategy Pattern Implementation ---
+
         signals = {}
 
         logger.debug("Getting technical signal...")
