@@ -9,18 +9,18 @@ class ConfluenceStrategy(BaseStrategy):
     A strategy that combines multiple signals (confluence) to make a decision.
     This was the original logic of the AnalysisEngine.
     """
-    def __init__(self, weights: dict, echo_analyzer):
+    def __init__(self, weights: dict, echo_analyzer, confluence_threshold: float = 0.7):
         """
         Initializes the ConfluenceStrategy.
 
         :param weights: A dictionary of weights for each analysis layer.
         :param echo_analyzer: An instance of the EchoAnalyzer.
+        :param confluence_threshold: The score threshold to trigger a trade.
         """
         logger.debug(f"Executing {__name__}.ConfluenceStrategy.__init__...")
         self.weights = weights
         self.echo_analyzer = echo_analyzer
-        config = ConfigManager()
-        self.confluence_threshold = config.get_confluence_threshold()
+        self.confluence_threshold = confluence_threshold
         logger.debug(f"{__name__}.ConfluenceStrategy.__init__ completed.")
 
 
