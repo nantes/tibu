@@ -10,6 +10,7 @@ import logging
 from src.config.manager import ConfigManager
 from src.config.logger import setup_logger
 from src.data_fetcher import get_all_metrics, get_latest_ohlcv
+from src.derivatives.coinglass_fetcher import get_coinglass_derivatives_data
 from src.data.price_fetcher import get_live_price
 from src.database.manager import initialize_database, save_timeseries_data, update_latest_price
 from src.data.context import MarketDataContext
@@ -131,10 +132,20 @@ class TiburonBot:
         logger.info(f"--- Analyzing Asset: {target_slug} ---")
 
         logger.debug("Fetching all metrics...")
-        all_data = get_all_metrics(slug=target_slug)
-        if not all_data:
-            logger.critical("Could not fetch data from Santiment. Skipping cycle.")
+        santiment_data = get_all_metrics(slug=target_slug)
+        if not santiment_data or not santiment_data.get('ohlcv'):
+            logger.critical("Could not fetch critical data from Santiment (OHLCV). Skipping cycle.")
             return
+
+        logger.debug("Fetching derivatives data from Coinglass...")
+        derivatives_data = get_coinglass_derivatives_data(symbol=target_slug)
+        if not derivatives_data or not derivatives_data.get('funding_rate') or not derivatives_data.get('open_interest'):
+            logger.warning("Could not fetch derivatives data from Coinglass. Continuing without it.")
+            # Ensure keys exist even if empty to prevent downstream errors
+            derivatives_data = {'funding_rate': [], 'open_interest': []}
+
+        # Merge data from all sources
+        all_data = {**santiment_data, **derivatives_data}
 
         logger.debug("Creating market context...")
         price_df = pd.DataFrame(all_data.get('ohlcv', []))

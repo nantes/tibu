@@ -7,8 +7,9 @@ logger = logging.getLogger(__name__)
 
 def get_all_metrics(slug: str) -> dict:
     """
-    Fetches all required metrics for a given asset from the Santiment API
+    Fetches all non-derivatives metrics for a given asset from the Santiment API
     using a single, unified GraphQL query with aliases for robust parsing.
+    Derivatives data is now fetched from Coinglass.
     """
     logger.debug(f"Executing {__name__}.get_all_metrics for slug: {slug}...")
     if not os.getenv("SANTIMENT_API_KEY"):
@@ -39,28 +40,6 @@ def get_all_metrics(slug: str) -> dict:
         highPriceUsd
         lowPriceUsd
         closePriceUsd
-      }}
-      openInterest: getMetric(metric: "open_interest_aggregated") {{
-        timeseriesData(
-          slug: "{slug}",
-          from: "{from_date_2d_str}",
-          to: "{to_date_str}",
-          interval: "1d"
-        ) {{
-          datetime
-          value
-        }}
-      }}
-      fundingRate: getMetric(metric: "funding_rates_aggregated_by_exchange") {{
-        timeseriesData(
-          slug: "{slug}",
-          from: "{from_date_30d_str}",
-          to: "{to_date_str}",
-          interval: "8h"
-        ) {{
-          datetime
-          value
-        }}
       }}
       socialVolume: getMetric(metric: "social_volume_total") {{
         timeseriesData(
@@ -113,8 +92,6 @@ def get_all_metrics(slug: str) -> dict:
         logger.info(f"Fetching unified metrics from Santiment for {slug}...")
         response = san.graphql.execute_gql(query)
         logger.info("Successfully fetched data from Santiment.")
-        # This debug log is for diagnosing the exact structure of the response
-        logger.debug(f"SANTIMENT RAW RESPONSE: {response}")
 
         ohlc_data = response.get('ohlc', [])
         parsed_ohlcv = [
@@ -128,21 +105,13 @@ def get_all_metrics(slug: str) -> dict:
             for item in ohlc_data if item is not None
         ]
 
-        # Robust parsing using explicit aliases from the GraphQL query
         parsed_data = {
             "ohlcv": parsed_ohlcv,
-            "open_interest": response.get('openInterest', {}).get('timeseriesData', []),
-            "funding_rate": response.get('fundingRate', {}).get('timeseriesData', []),
             "social_volume": response.get('socialVolume', {}).get('timeseriesData', []),
             "sentiment_balance": response.get('sentimentBalance', {}).get('timeseriesData', []),
             "exchange_inflow": response.get('exchangeInflow', {}).get('timeseriesData', []),
             "exchange_outflow": response.get('exchangeOutflow', {}).get('timeseriesData', []),
         }
-
-        # Final check to ensure critical data is not None
-        if parsed_data["funding_rate"] is None:
-            logger.error("Funding rate data is None after parsing! Check Santiment response and query aliases.")
-            parsed_data["funding_rate"] = []
 
         logger.debug(f"{__name__}.get_all_metrics completed successfully.")
         return parsed_data
