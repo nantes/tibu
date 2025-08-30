@@ -37,6 +37,16 @@ class ConfluenceStrategy(BaseStrategy):
             logger.debug(f"{__name__}.analyze completed. Result: NEUTRAL")
             return 'NEUTRAL'
 
+        # --- Abyssal Vision Override ---
+        # If the microstructure sense detects a clear, actionable wall, it has absolute authority.
+        microstructure_signal = market_data.get('microstructure', 0)
+        if microstructure_signal == 1:
+            logger.info("ABYSSAL VISION OVERRIDE: Strong support wall detected. Forcing LONG decision.")
+            return 'LONG'
+        if microstructure_signal == -1:
+            logger.info("ABYSSAL VISION OVERRIDE: Strong resistance wall detected. Forcing SHORT decision.")
+            return 'SHORT'
+
         # --- Generate Echo Signal ---
         # The echo sense is purely internal, using the database of past trades.
         # It must be called before the main score calculation.

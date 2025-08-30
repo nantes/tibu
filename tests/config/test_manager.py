@@ -9,6 +9,7 @@ class TestConfigManager(unittest.TestCase):
         """Set up a mock config for all tests."""
         self.mock_config_data = {
             "target_slug": "ethereum",
+            "target_cashtag": "$ETH",
             "paper_trading_mode": False,
             "full_cycle_interval_seconds": 1800,
             "light_cycle_enabled": True,
@@ -40,6 +41,7 @@ class TestConfigManager(unittest.TestCase):
         with patch('builtins.open', mock_open(read_data=self.mock_config_json)):
             manager = ConfigManager()
             self.assertEqual(manager.get_target_slug(), "ethereum")
+            self.assertEqual(manager.get_target_cashtag(), "$ETH")
             self.assertEqual(manager.is_paper_trading_mode(), False)
             self.assertEqual(manager.get_full_cycle_interval(), 1800)
             self.assertEqual(manager.get_light_cycle_interval(), 300)
@@ -65,6 +67,7 @@ class TestConfigManager(unittest.TestCase):
         mock_data = json.dumps({})
         with patch('builtins.open', mock_open(read_data=mock_data)):
             manager = ConfigManager()
+            self.assertEqual(manager.get_target_cashtag(), "$BTC") # Test default value
             self.assertEqual(manager.get_sentiment_frenzy_threshold(), 3.0)
             self.assertEqual(manager.get_sentiment_frenzy_multiplier(), 1.0)
             self.assertEqual(manager.get_volatility_min_threshold(), 0.5)

@@ -53,6 +53,10 @@ class ConfigManager:
         """Returns the target asset slug for Santiment."""
         return self.config.get('target_slug', 'bitcoin')
 
+    def get_target_cashtag(self) -> str:
+        """Returns the target asset cashtag for Twitter (e.g., '$BTC')."""
+        return self.config.get('target_cashtag', '$BTC')
+
     def get_full_cycle_interval(self) -> int:
         """Returns the interval in seconds between full analysis cycles."""
         return self.config.get('full_cycle_interval_seconds', 7200)

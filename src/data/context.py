@@ -8,18 +8,22 @@ class MarketDataContext:
     """
     A centralized context for market data and pre-computed technical indicators.
     """
-    def __init__(self, price_df: pd.DataFrame):
+    def __init__(self, price_df: pd.DataFrame, pair_symbol: str):
         """
         Initializes the MarketDataContext.
 
         Args:
             price_df (pd.DataFrame): The OHLCV price data.
+            pair_symbol (str): The trading pair symbol (e.g., 'BTC/USD').
         """
         logger.debug(f"Executing {__name__}.MarketDataContext.__init__...")
         if price_df is None or price_df.empty:
             raise ValueError("Price DataFrame cannot be None or empty.")
+        if not pair_symbol:
+            raise ValueError("Pair symbol cannot be None or empty.")
 
         self.price_df = price_df.copy()
+        self.pair_symbol = pair_symbol
         self.precompute_indicators()
         logger.debug(f"{__name__}.MarketDataContext.__init__ completed.")
 
@@ -45,3 +49,14 @@ class MarketDataContext:
         # Average True Range (for volatility)
         self.price_df.ta.atr(length=14, append=True)
         logger.debug(f"{__name__}.precompute_indicators completed.")
+
+    def get_current_price(self) -> float:
+        """Returns the most recent closing price."""
+        if self.price_df.empty:
+            logger.warning("Price data is empty, cannot get current price.")
+            return None
+        return self.price_df['close'].iloc[-1]
+
+    def get_pair_symbol(self) -> str:
+        """Returns the trading pair symbol for this context."""
+        return self.pair_symbol
