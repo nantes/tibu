@@ -36,10 +36,16 @@ class MexcBroker(BaseBroker):
         url = BASE_URL + endpoint
 
         timestamp = int(time.time() * 1000)
-        params = {'timestamp': timestamp}
-        query_string = '&'.join([f"{key}={value}" for key, value in params.items()])
+        # recvWindow is recommended by MEXC docs
+        params = {'timestamp': timestamp, 'recvWindow': 5000}
 
+        # Parameters must be sorted alphabetically to create the query string
+        query_string = '&'.join([f"{key}={params[key]}" for key in sorted(params)])
+
+        logger.debug(f"String to sign for MEXC auth: {query_string}")
         signature = hmac.new(self.api_secret.encode('utf-8'), query_string.encode('utf-8'), hashlib.sha256).hexdigest()
+        logger.debug(f"Generated MEXC signature: {signature}")
+
         params['signature'] = signature
 
         headers = {'X-MEXC-APIKEY': self.api_key}
@@ -103,8 +109,10 @@ class MexcBroker(BaseBroker):
             'timestamp': timestamp
         }
 
-        query_string = '&'.join([f"{key}={value}" for key, value in params.items()])
+        query_string = '&'.join([f"{key}={params[key]}" for key in sorted(params)])
+        logger.debug(f"String to sign for MEXC auth (place_order): {query_string}")
         signature = hmac.new(self.api_secret.encode('utf-8'), query_string.encode('utf-8'), hashlib.sha256).hexdigest()
+        logger.debug(f"Generated MEXC signature: {signature}")
         params['signature'] = signature
 
         headers = {
@@ -152,8 +160,10 @@ class MexcBroker(BaseBroker):
             'timestamp': timestamp
         }
 
-        query_string = '&'.join([f"{key}={value}" for key, value in params.items()])
+        query_string = '&'.join([f"{key}={params[key]}" for key in sorted(params)])
+        logger.debug(f"String to sign for MEXC auth (place_sl_tp_order): {query_string}")
         signature = hmac.new(self.api_secret.encode('utf-8'), query_string.encode('utf-8'), hashlib.sha256).hexdigest()
+        logger.debug(f"Generated MEXC signature: {signature}")
         params['signature'] = signature
 
         headers = {

@@ -1,60 +1,105 @@
 import os
 import logging
+import time
 import tweepy
-from typing import List
+from typing import List, Dict, Optional
 
 # Configure logging
 logger = logging.getLogger(__name__)
 
-def fetch_tweets_for_asset(cashtag: str, max_results: int = 100) -> List[str]:
+class TwitterFetcher:
     """
-    Fetches recent tweets for a given asset's cashtag (e.g., "$BTC").
-
-    Args:
-        cashtag (str): The cashtag of the asset to search for.
-        max_results (int): The maximum number of tweets to return (between 10 and 100).
-
-    Returns:
-        List[str]: A list of tweet texts. Returns an empty list if an error occurs
-                   or no tweets are found.
+    A class to fetch tweets for a given asset's cashtag, with caching.
     """
-    logger.debug(f"Executing fetch_tweets_for_asset for cashtag: {cashtag}")
-    bearer_token = os.getenv('TWITTER_BEARER_TOKEN')
+    def __init__(self, cache_duration_seconds: int = 600):
+        """
+        Initializes the TwitterFetcher.
 
-    if not bearer_token:
-        logger.warning("TWITTER_BEARER_TOKEN is not set. Cannot fetch tweets.")
-        return []
+        Args:
+            cache_duration_seconds (int): The duration in seconds to cache results.
+                                          Defaults to 600 (10 minutes).
+        """
+        self.bearer_token: Optional[str] = os.getenv('TWITTER_BEARER_TOKEN')
+        self.client: Optional[tweepy.Client] = None
 
-    try:
-        # Initialize Tweepy Client with the bearer token
-        client = tweepy.Client(bearer_token)
+        if not self.bearer_token:
+            logger.warning("TWITTER_BEARER_TOKEN is not set. Cannot fetch new tweets.")
+        else:
+            self.client = tweepy.Client(self.bearer_token)
 
-        # Construct the query: search for the cashtag, exclude retweets, and filter for English
-        query = f"{cashtag} -is:retweet lang:en"
-        logger.debug(f"Constructed Twitter search query: {query}")
+        self.cache: Dict[str, List[str]] = {}
+        self.last_fetch_time: Dict[str, float] = {}
+        self.cache_duration: int = cache_duration_seconds
+        logger.debug("TwitterFetcher initialized.")
 
-        # Fetch recent tweets
-        response = client.search_recent_tweets(query=query, max_results=max_results)
+    def fetch_tweets_for_asset(self, asset_slug: str, max_results: int = 100) -> List[str]:
+        """
+        Fetches recent tweets for a given asset's slug (e.g., "bitcoin").
+        Uses a cache to avoid frequent API calls.
 
-        # The response object's `data` attribute contains the list of Tweet objects
-        tweets = response.data
-        if not tweets:
-            logger.info(f"No recent tweets found for query: {query}")
+        Args:
+            asset_slug (str): The slug of the asset to search for.
+            max_results (int): The maximum number of tweets to return (between 10 and 100).
+
+        Returns:
+            List[str]: A list of tweet texts. Returns cached data if available and fresh,
+                       or if a new API call fails. Returns an empty list if no data can be retrieved.
+        """
+        logger.debug(f"Request to fetch tweets for asset_slug: {asset_slug}")
+
+        current_time = time.time()
+        last_fetch = self.last_fetch_time.get(asset_slug)
+        cached_tweets = self.cache.get(asset_slug)
+
+        if last_fetch and (current_time - last_fetch) < self.cache_duration:
+            age = int(current_time - last_fetch)
+            logger.info(f"Using cached tweets for {asset_slug}. Cache is {age} seconds old (limit: {self.cache_duration}s).")
+            return cached_tweets if cached_tweets is not None else []
+
+        if not self.client:
+            logger.warning("Twitter client not initialized. Cannot fetch new tweets.")
+            if cached_tweets:
+                logger.warning(f"Returning stale cache for {asset_slug} as client is unavailable.")
+                return cached_tweets
             return []
 
-        # Extract the text from each tweet
-        tweet_texts = [tweet.text for tweet in tweets]
-        logger.info(f"Successfully fetched {len(tweet_texts)} tweets for {cashtag}.")
-        logger.debug(f"First tweet example: {tweet_texts[0]}" if tweet_texts else "No tweets to show.")
+        try:
+            logger.info(f"Cache for {asset_slug} is stale or empty. Fetching new tweets from Twitter API.")
+            # New query format as per directive
+            query = f'"{asset_slug}" crypto lang:en -is:retweet'
+            logger.debug(f"Constructed Twitter search query: {query}")
 
-        return tweet_texts
+            response = self.client.search_recent_tweets(query=query, max_results=max_results)
+            tweets = response.data
 
-    except tweepy.errors.TweepyException as e:
-        logger.error(f"An error occurred while fetching tweets from Twitter API: {e}", exc_info=True)
-        return []
-    except Exception as e:
-        logger.error(f"An unexpected error occurred in fetch_tweets_for_asset: {e}", exc_info=True)
-        return []
+            if not tweets:
+                logger.info(f"No recent tweets found for query: {query}")
+                # Still update cache time to avoid rapid re-queries for non-existent tweets
+                self.last_fetch_time[asset_slug] = time.time()
+                self.cache[asset_slug] = []
+                return []
+
+            tweet_texts = [tweet.text for tweet in tweets]
+            logger.info(f"Successfully fetched {len(tweet_texts)} new tweets for {asset_slug}.")
+
+            # Update cache and timestamp
+            self.cache[asset_slug] = tweet_texts
+            self.last_fetch_time[asset_slug] = time.time()
+
+            return tweet_texts
+
+        except tweepy.errors.TweepyException as e:
+            logger.error(f"A Tweepy error occurred while fetching tweets for {asset_slug}: {e}", exc_info=True)
+            if cached_tweets:
+                logger.warning(f"Using stale cache for {asset_slug} due to Tweepy API error.")
+                return cached_tweets
+            return []
+        except Exception as e:
+            logger.error(f"An unexpected error occurred in fetch_tweets_for_asset for {asset_slug}: {e}", exc_info=True)
+            if cached_tweets:
+                logger.warning(f"Using stale cache for {asset_slug} due to an unexpected error.")
+                return cached_tweets
+            return []
 
 if __name__ == '__main__':
     # Example usage for testing.
@@ -62,20 +107,29 @@ if __name__ == '__main__':
     from dotenv import load_dotenv
     load_dotenv()
 
-    logging.basicConfig(level=logging.INFO)
+    logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
-    btc_tweets = fetch_tweets_for_asset("$BTC")
+    fetcher = TwitterFetcher(cache_duration_seconds=15)
+
+    print("\n--- First fetch for bitcoin ---")
+    btc_tweets = fetcher.fetch_tweets_for_asset("bitcoin")
     if btc_tweets:
-        print(f"\n--- Found {len(btc_tweets)} tweets for $BTC ---")
-        for i, tweet in enumerate(btc_tweets[:5]):
-            print(f"{i+1}. {tweet[:100]}...")
+        print(f"Found {len(btc_tweets)} tweets.")
     else:
-        print("\nCould not fetch tweets for $BTC. Check token and API access.")
+        print("Could not fetch tweets for bitcoin.")
 
-    eth_tweets = fetch_tweets_for_asset("$ETH")
-    if eth_tweets:
-        print(f"\n--- Found {len(eth_tweets)} tweets for $ETH ---")
-        for i, tweet in enumerate(eth_tweets[:5]):
-            print(f"{i+1}. {tweet[:100]}...")
+    print("\n--- Second fetch for bitcoin (should be cached) ---")
+    time.sleep(5)
+    btc_tweets_cached = fetcher.fetch_tweets_for_asset("bitcoin")
+    if btc_tweets_cached:
+        print(f"Found {len(btc_tweets_cached)} tweets from cache.")
+
+    print("\n--- Waiting for cache to expire (15s) ---")
+    time.sleep(11)
+
+    print("\n--- Third fetch for bitcoin (should be a new API call) ---")
+    btc_tweets_new = fetcher.fetch_tweets_for_asset("bitcoin")
+    if btc_tweets_new:
+        print(f"Found {len(btc_tweets_new)} new tweets.")
     else:
-        print("\nCould not fetch tweets for $ETH. Check token and API access.")
+        print("Could not fetch new tweets for bitcoin.")
