@@ -107,6 +107,30 @@ class ConfigManager:
         """Returns the asset symbol mapping."""
         return self.config.get('asset_mapping', {})
 
+    def get_bybit_symbol(self, slug: str) -> str:
+        """
+        Gets the Bybit symbol for a given asset slug.
+        Handles both new (dict) and old (str) config formats.
+        """
+        asset_map = self.get_symbol_mapping()
+        slug_map = asset_map.get(slug)
+        if isinstance(slug_map, dict):
+            return slug_map.get('bybit', 'BTCUSDT')
+        # Fallback for old format or if slug is missing
+        return slug_map if isinstance(slug_map, str) else 'BTCUSDT'
+
+    def get_mexc_symbol(self, slug: str) -> str:
+        """
+        Gets the MEXC symbol for a given asset slug.
+        Handles both new (dict) and old (str) config formats.
+        """
+        asset_map = self.get_symbol_mapping()
+        slug_map = asset_map.get(slug)
+        if isinstance(slug_map, dict):
+            return slug_map.get('mexc', 'BTCUSDT')
+        # Fallback for old format or if slug is missing
+        return slug_map if isinstance(slug_map, str) else 'BTCUSDT'
+
     def get_strategy_config(self) -> dict:
         """Returns the strategy configuration."""
         return self.config.get('strategy', {})
