@@ -17,9 +17,14 @@ from src.data.context import MarketDataContext
 from src.analysis import AnalysisEngine
 from src.strategies import STRATEGY_MAP # Import the new strategy map
 from src.derivatives.analyzer import analyze_derivatives_data
+<<<<<<< HEAD
+=======
 from src.sentiment.news_analyzer import fetch_asset_news, get_vader_sentiment_score
 from src.sentiment.twitter_fetcher import TwitterFetcher
+>>>>>>> master
 from src.signals.derivatives import get_derivatives_signal
+from src.sentiment.news_analyzer import fetch_asset_news
+from src.sentiment.twitter_fetcher import fetch_tweets_for_asset
 from src.signals.sentiment import SentimentAnalyzer
 from src.signals.echo import EchoAnalyzer
 from src.signals.onchain import get_onchain_signal
@@ -223,6 +228,18 @@ class TiburonBot:
         derivatives_metrics = analyze_derivatives_data(all_data)
         signals['derivatives'] = get_derivatives_signal(derivatives_metrics)
 
+<<<<<<< HEAD
+        logger.debug("Getting hypersonic sentiment signal...")
+        # 1. Fetch data from both sources
+        news_headlines = fetch_asset_news(target_slug)
+        cashtag = f"${symbol.replace('USDT', '')}"
+        tweet_texts = fetch_tweets_for_asset(cashtag)
+
+        # 2. Get the fused sentiment signal
+        sentiment_result = self.sentiment_analyzer.analyze_sentiment(
+            news_headlines=news_headlines,
+            tweet_texts=tweet_texts
+=======
         logger.debug("Getting sentiment signal...")
         # 1. Get News Sentiment
         news = fetch_asset_news(target_slug)
@@ -239,14 +256,23 @@ class TiburonBot:
         signals['sentiment'] = self.sentiment_analyzer.analyze_sentiment(
             news_score=news_score,
             twitter_score=twitter_score
+>>>>>>> master
         )
+        signals['sentiment'] = sentiment_result
 
         logger.debug("Persisting time-series data...")
+<<<<<<< HEAD
+        # Use the fused score for historical logging
+        fused_vader_score = sentiment_result.get('fused_score', 0.0)
+        if all_data: # symbol is guaranteed to exist from earlier check
+            save_timeseries_data(symbol, all_data, fused_vader_score)
+=======
         asset_map = self.config_manager.get_symbol_mapping()
         symbol = asset_map.get(target_slug)
         # We save the news score as the representative VADER score for historical continuity.
         if symbol and all_data:
             save_timeseries_data(symbol, all_data, news_score)
+>>>>>>> master
 
         logger.debug("Getting on-chain signal...")
         onchain_metrics = analyze_onchain_data(all_data)
