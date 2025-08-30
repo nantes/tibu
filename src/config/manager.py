@@ -1,5 +1,7 @@
 import json
 import logging
+import os
+from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -180,6 +182,12 @@ class ConfigManager:
             'confluence_n_signals': 2
         }
         return all_params.get(regime, default_params)
+
+    def get_coinglass_api_key(self) -> Optional[str]:
+        """
+        Retrieves the Coinglass API key from environment variables.
+        """
+        return os.getenv("COINGLASS_API_KEY")
 
     def _save_config(self):
         """Saves the current in-memory config to the JSON file."""

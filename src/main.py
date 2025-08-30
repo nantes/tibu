@@ -10,6 +10,7 @@ import logging
 from src.config.manager import ConfigManager
 from src.config.logger import setup_logger
 from src.data_fetcher import get_all_metrics, get_latest_ohlcv
+from src.derivatives.coinglass_fetcher import get_coinglass_derivatives_data
 from src.data.price_fetcher import get_live_price
 from src.database.manager import initialize_database, save_timeseries_data, update_latest_price
 from src.data.context import MarketDataContext
@@ -46,6 +47,16 @@ class TiburonBot:
         logger.info("Iniciando ConfigManager...")
         self.config_manager = ConfigManager()
         logger.info("ConfigManager listo.")
+
+        # --- Pre-flight checks for critical configurations ---
+        logger.info("Performing pre-flight checks for API keys...")
+        if not self.config_manager.get_coinglass_api_key():
+            logger.critical("CRITICAL: COINGLASS_API_KEY is not defined in the environment.")
+            logger.critical("The derivatives sense ('Protocolo Avizor') cannot function without it.")
+            logger.critical("Please add COINGLASS_API_KEY to your .env file and restart.")
+            raise ValueError("Missing critical configuration: COINGLASS_API_KEY")
+        logger.info("Coinglass API key found.")
+        # --- End of pre-flight checks ---
 
         # Initialize Broker
         try:
@@ -144,10 +155,21 @@ class TiburonBot:
         logger.info(f"--- Analyzing Asset: {target_slug} ---")
 
         logger.debug("Fetching all metrics...")
-        all_data = get_all_metrics(slug=target_slug)
-        if not all_data:
-            logger.critical("Could not fetch data from Santiment. Skipping cycle.")
+        santiment_data = get_all_metrics(slug=target_slug)
+        if not santiment_data or not santiment_data.get('ohlcv'):
+            logger.critical("Could not fetch critical data from Santiment (OHLCV). Skipping cycle.")
             return
+
+        logger.debug("Fetching derivatives data from Coinglass...")
+        coinglass_api_key = self.config_manager.get_coinglass_api_key()
+        derivatives_data = get_coinglass_derivatives_data(symbol=target_slug, api_key=coinglass_api_key)
+        if not derivatives_data or not derivatives_data.get('funding_rate') or not derivatives_data.get('open_interest'):
+            logger.warning("Could not fetch derivatives data from Coinglass. Continuing without it.")
+            # Ensure keys exist even if empty to prevent downstream errors
+            derivatives_data = {'funding_rate': [], 'open_interest': []}
+
+        # Merge data from all sources
+        all_data = {**santiment_data, **derivatives_data}
 
         logger.debug("Creating market context...")
         price_df = pd.DataFrame(all_data.get('ohlcv', []))

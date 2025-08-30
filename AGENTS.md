@@ -114,6 +114,9 @@ Esta es la primera mutación para desarrollar un **sentido puramente interno**, 
 **Fase 10: El Cerebro Estratégico.** El córtex de decisión de la cría fue modularizado. Se extrajo la lógica monolítica del `AnalysisEngine` y se forjó un sistema basado en el Patrón de Estrategia. Ahora, sus tácticas de caza (`ConfluenceStrategy`) son intercambiables, permitiéndonos equiparla con nuevas mentalidades depredadoras sin necesidad de cirugía a corazón abierto.
 - **Selector de Conciencia:** La selección de la estrategia se ha desacoplado del código fuente y ahora se controla a través de `config.json`. TIBURÓN-01 puede ahora cambiar su "personalidad" de caza dinámicamente, sin intervención quirúrgica, preparándolo para una adaptabilidad táctica superior.
 
+### Fase 14: Olfato de Apalancamiento (Derivados)
+- **Estado:** Completado.
+- **Descripción:** El sentido de los derivados ha alcanzado su forma final. Se ha integrado el análisis del Funding Rate, completando el "Protocolo Avizor". La cría ya no solo detecta el aumento del apalancamiento (Open Interest), sino que ahora puede oler la tensión y la desesperación de los operadores que pagan por mantenerlo. Su olfato para la avaricia y el miedo en los mercados de derivados es ahora completo.
 ### Fase 15: Oído Hipersónico (Sentimiento)
 - **Estado:** Completado.
 - **Descripción:** El sentido del oído de la cría ha evolucionado a una frecuencia hipersónica. Se ha integrado un analizador de sentimiento de Twitter/X en tiempo real, fusionándolo con el análisis de noticias existente. Al ponderar más fuertemente el pulso instantáneo de las redes sociales, TIBURÓN-01 ya no escucha el eco de la batalla, sino el grito de la manada mientras carga. Su capacidad de reacción al miedo y la codicia es ahora instantánea.
