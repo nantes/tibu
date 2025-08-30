@@ -65,7 +65,7 @@ class TestDataFetcherResilience(unittest.TestCase):
         with self.assertLogs('src.data_fetcher', level='WARNING') as cm:
             data = get_all_metrics(slug="bitcoin")
             # Assert that the warning was logged
-            self.assertIn("Could not fetch Santiment metric 'social_volume_total'", cm.output[0])
+            self.assertIn("Could not fetch 'social_volume_total' for bitcoin", cm.output[0])
 
         # Assert
         self.assertEqual(mock_execute_gql.call_count, 5)

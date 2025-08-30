@@ -64,46 +64,65 @@ def fetch_ohlcv(slug: str, from_date_str: str, to_date_str: str) -> List[Dict[st
         logger.critical(f"CRITICAL: An unexpected error occurred while fetching OHLCV for {slug}: {e}", exc_info=True)
         return []
 
-def _fetch_secondary_metric(metric_name: str, slug: str, from_date_str: str, to_date_str: str, interval: str = "1d") -> List[Dict[str, Any]]:
-    """
-    Generic helper to fetch a single secondary metric from Santiment.
-    Failures are logged as warnings and do not stop the execution flow.
-    """
-    if not _get_api_key():
-        return []
-
-    query = f"""
-    {{
-      getMetric(metric: "{metric_name}") {{
-        timeseriesData(
-          slug: "{slug}",
-          from: "{from_date_str}",
-          to: "{to_date_str}",
-          interval: "{interval}"
-        ) {{
-          datetime
-          value
-        }}
-      }}
-    }}
-    """
+def fetch_social_volume(slug: str, from_date_str: str, to_date_str: str) -> List[Dict[str, Any]]:
+    """Fetches social_volume_total. A failure will be logged as a WARNING."""
+    if not _get_api_key(): return []
+    query = f"""{{ getMetric(metric: "social_volume_total") {{ timeseriesData(slug: "{slug}", from: "{from_date_str}", to: "{to_date_str}", interval: "1d") {{ datetime value }} }} }}"""
     try:
-        logger.info(f"Fetching Santiment metric: {metric_name} for {slug}...")
+        logger.info(f"Fetching metric: social_volume_total for {slug}...")
         response = san.graphql.execute_gql(query)
         data = response.get('getMetric', {}).get('timeseriesData', [])
-        logger.info(f"Successfully fetched {metric_name}.")
+        logger.info("Successfully fetched social_volume_total.")
         return data
-    except SanError as e:
-        logger.warning(f"WARNING: Could not fetch Santiment metric '{metric_name}' for {slug}. Reason: {e}. Proceeding without it.")
-        return []
     except Exception as e:
-        logger.error(f"An unexpected error occurred while fetching metric '{metric_name}': {e}", exc_info=True)
-        logger.warning(f"Proceeding without '{metric_name}' data.")
+        logger.warning(f"WARNING: Could not fetch 'social_volume_total' for {slug}. Reason: {e}. Proceeding without it.")
+        return []
+
+def fetch_sentiment_balance(slug: str, from_date_str: str, to_date_str: str) -> List[Dict[str, Any]]:
+    """Fetches sentiment_balance_total. A failure will be logged as a WARNING."""
+    if not _get_api_key(): return []
+    query = f"""{{ getMetric(metric: "sentiment_balance_total") {{ timeseriesData(slug: "{slug}", from: "{from_date_str}", to: "{to_date_str}", interval: "1d") {{ datetime value }} }} }}"""
+    try:
+        logger.info(f"Fetching metric: sentiment_balance_total for {slug}...")
+        response = san.graphql.execute_gql(query)
+        data = response.get('getMetric', {}).get('timeseriesData', [])
+        logger.info("Successfully fetched sentiment_balance_total.")
+        return data
+    except Exception as e:
+        logger.warning(f"WARNING: Could not fetch 'sentiment_balance_total' for {slug}. Reason: {e}. Proceeding without it.")
+        return []
+
+def fetch_exchange_inflow(slug: str, from_date_str: str, to_date_str: str) -> List[Dict[str, Any]]:
+    """Fetches exchange_inflow. A failure will be logged as a WARNING."""
+    if not _get_api_key(): return []
+    query = f"""{{ getMetric(metric: "exchange_inflow") {{ timeseriesData(slug: "{slug}", from: "{from_date_str}", to: "{to_date_str}", interval: "1d") {{ datetime value }} }} }}"""
+    try:
+        logger.info(f"Fetching metric: exchange_inflow for {slug}...")
+        response = san.graphql.execute_gql(query)
+        data = response.get('getMetric', {}).get('timeseriesData', [])
+        logger.info("Successfully fetched exchange_inflow.")
+        return data
+    except Exception as e:
+        logger.warning(f"WARNING: Could not fetch 'exchange_inflow' for {slug}. Reason: {e}. Proceeding without it.")
+        return []
+
+def fetch_exchange_outflow(slug: str, from_date_str: str, to_date_str: str) -> List[Dict[str, Any]]:
+    """Fetches exchange_outflow. A failure will be logged as a WARNING."""
+    if not _get_api_key(): return []
+    query = f"""{{ getMetric(metric: "exchange_outflow") {{ timeseriesData(slug: "{slug}", from: "{from_date_str}", to: "{to_date_str}", interval: "1d") {{ datetime value }} }} }}"""
+    try:
+        logger.info(f"Fetching metric: exchange_outflow for {slug}...")
+        response = san.graphql.execute_gql(query)
+        data = response.get('getMetric', {}).get('timeseriesData', [])
+        logger.info("Successfully fetched exchange_outflow.")
+        return data
+    except Exception as e:
+        logger.warning(f"WARNING: Could not fetch 'exchange_outflow' for {slug}. Reason: {e}. Proceeding without it.")
         return []
 
 def get_all_metrics(slug: str) -> Dict[str, List[Dict[str, Any]]]:
     """
-    Fetches all non-derivatives metrics for a given asset from the Santiment API
+    Fetches all non-derivatives metrics for a given asset from Santiment
     using multiple, isolated queries for resilience.
     """
     logger.debug(f"Executing resilient {__name__}.get_all_metrics for slug: {slug}...")
@@ -123,10 +142,10 @@ def get_all_metrics(slug: str) -> Dict[str, List[Dict[str, Any]]]:
     # 2. Fetch secondary metrics with graceful degradation.
     parsed_data = {
         "ohlcv": ohlcv_data,
-        "social_volume": _fetch_secondary_metric("social_volume_total", slug, from_date_2d_str, to_date_str),
-        "sentiment_balance": _fetch_secondary_metric("sentiment_balance_total", slug, from_date_2d_str, to_date_str),
-        "exchange_inflow": _fetch_secondary_metric("exchange_inflow", slug, from_date_30d_str, to_date_str),
-        "exchange_outflow": _fetch_secondary_metric("exchange_outflow", slug, from_date_30d_str, to_date_str),
+        "social_volume": fetch_social_volume(slug, from_date_2d_str, to_date_str),
+        "sentiment_balance": fetch_sentiment_balance(slug, from_date_2d_str, to_date_str),
+        "exchange_inflow": fetch_exchange_inflow(slug, from_date_30d_str, to_date_str),
+        "exchange_outflow": fetch_exchange_outflow(slug, from_date_30d_str, to_date_str),
     }
 
     logger.debug(f"{__name__}.get_all_metrics completed for {slug}.")

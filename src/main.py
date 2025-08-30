@@ -21,7 +21,6 @@ from src.sentiment.news_analyzer import fetch_asset_news, get_vader_sentiment_sc
 from src.sentiment.twitter_fetcher import TwitterFetcher
 from src.signals.derivatives import get_derivatives_signal
 from src.sentiment.news_analyzer import fetch_asset_news
-from src.sentiment.twitter_fetcher import fetch_tweets_for_asset
 from src.signals.sentiment import SentimentAnalyzer
 from src.signals.echo import EchoAnalyzer
 from src.signals.onchain import get_onchain_signal
@@ -233,7 +232,7 @@ class TiburonBot:
 
         # 2. Get Twitter Sentiment
         target_cashtag = self.config_manager.get_target_cashtag()
-        tweets = self.twitter_fetcher.fetch_tweets(target_cashtag)
+        tweets = self.twitter_fetcher.fetch_tweets_for_asset(target_cashtag)
         twitter_score = get_vader_sentiment_score(tweets)
         logger.info(f"Twitter sentiment score: {twitter_score:.4f}")
 
@@ -242,7 +241,6 @@ class TiburonBot:
             news_score=news_score,
             twitter_score=twitter_score
         )
-        signals['sentiment'] = sentiment_result
 
         logger.debug("Persisting time-series data...")
         asset_map = self.config_manager.get_symbol_mapping()
