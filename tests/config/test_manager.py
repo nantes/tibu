@@ -105,3 +105,45 @@ class TestConfigManager(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestSymbolGetters(unittest.TestCase):
+
+    def test_get_symbols_with_new_config_format(self):
+        """Test symbol getters with the new nested dictionary format."""
+        mock_config = {
+            "asset_mapping": {
+                "bitcoin": {
+                    "mexc": "BTCUSDT_MEXC",
+                    "bybit": "BTCUSDT_BYBIT"
+                },
+                "ethereum": {
+                    "mexc": "ETHUSDT_MEXC",
+                    "bybit": "ETHUSDT_BYBIT"
+                }
+            }
+        }
+        with patch('builtins.open', mock_open(read_data=json.dumps(mock_config))):
+            manager = ConfigManager()
+            self.assertEqual(manager.get_bybit_symbol("bitcoin"), "BTCUSDT_BYBIT")
+            self.assertEqual(manager.get_mexc_symbol("bitcoin"), "BTCUSDT_MEXC")
+            self.assertEqual(manager.get_bybit_symbol("ethereum"), "ETHUSDT_BYBIT")
+            self.assertEqual(manager.get_mexc_symbol("ethereum"), "ETHUSDT_MEXC")
+            # Test fallback for unknown slug
+            self.assertEqual(manager.get_bybit_symbol("solana"), "BTCUSDT")
+
+    def test_get_symbols_with_old_config_format(self):
+        """Test symbol getters with the old flat string format for backward compatibility."""
+        mock_config = {
+            "asset_mapping": {
+                "bitcoin": "BTCUSDT_OLD",
+                "ethereum": "ETHUSDT_OLD"
+            }
+        }
+        with patch('builtins.open', mock_open(read_data=json.dumps(mock_config))):
+            manager = ConfigManager()
+            # The getters should return the string value as a fallback
+            self.assertEqual(manager.get_bybit_symbol("bitcoin"), "BTCUSDT_OLD")
+            self.assertEqual(manager.get_mexc_symbol("bitcoin"), "BTCUSDT_OLD")
+            self.assertEqual(manager.get_bybit_symbol("ethereum"), "ETHUSDT_OLD")
+            self.assertEqual(manager.get_mexc_symbol("ethereum"), "ETHUSDT_OLD")

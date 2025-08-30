@@ -17,9 +17,21 @@
         }
     },
     "asset_mapping": {
-        "bitcoin": "BTCUSDT",
-        "ethereum": "ETHUSDT",
-        "solana": "SOLUSDT"
+        "bitcoin": {
+            "mexc": "BTCUSDT",
+            "bybit": "BTCUSDT",
+            "kraken": "XBT/USD"
+        },
+        "ethereum": {
+            "mexc": "ETHUSDT",
+            "bybit": "ETHUSDT",
+            "kraken": "ETH/USD"
+        },
+        "solana": {
+            "mexc": "SOLUSDT",
+            "bybit": "SOLUSDT",
+            "kraken": "SOL/USD"
+        }
     },
     "weights": {
         "Uptrend": {
