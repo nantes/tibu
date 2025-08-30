@@ -230,8 +230,8 @@ class TiburonBot:
         logger.info(f"News sentiment score: {news_score:.4f}")
 
         # 2. Get Twitter Sentiment
-        target_cashtag = self.config_manager.get_target_cashtag()
-        tweets = self.twitter_fetcher.fetch_tweets_for_asset(target_cashtag)
+        # The directive requires using the slug (e.g., "bitcoin") instead of the cashtag ($BTC).
+        tweets = self.twitter_fetcher.fetch_tweets_for_asset(target_slug)
         twitter_score = get_vader_sentiment_score(tweets)
         logger.info(f"Twitter sentiment score: {twitter_score:.4f}")
 

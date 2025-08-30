@@ -8,17 +8,20 @@ from src.broker.mexc_client import MexcBroker
 class TestMexcClient(unittest.TestCase):
 
     def setUp(self):
-        """Set up a new broker instance for each test."""
-        with patch.dict('os.environ', {'MEXC_API_KEY': 'test_key', 'MEXC_API_SECRET': 'test_secret'}):
-            self.broker = MexcBroker()
+        """Set up a new broker instance for each test, with patched environment variables."""
+        self.patcher = patch.dict('os.environ', {'MEXC_API_KEY': 'test_key', 'MEXC_API_SECRET': 'test_secret'})
+        self.mock_environ = self.patcher.start()
+        self.broker = MexcBroker()
+
+    def tearDown(self):
+        """Stop the patcher."""
+        self.patcher.stop()
 
     @patch('requests.post')
     def test_place_order_constructs_correct_request(self, mock_post):
         """
         Test that place_order builds and signs the request correctly.
         """
-        broker = MexcBroker()
-
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.json.return_value = {'symbol': 'BTCUSDT', 'orderId': '12345'}
@@ -29,33 +32,39 @@ class TestMexcClient(unittest.TestCase):
         order_type = 'MARKET'
         quantity = 0.001
 
-        broker.place_order(symbol, side, order_type, quantity)
+        # Use the broker instance from setUp
+        self.broker.place_order(symbol, side, order_type, quantity)
 
-        self.assertTrue(mock_post.called)
+        mock_post.assert_called_once()
         args, kwargs = mock_post.call_args
+
+        # Check basic request details
         self.assertEqual(args[0], 'https://api.mexc.com/api/v3/order')
         self.assertEqual(kwargs['headers']['X-MEXC-APIKEY'], 'test_key')
-        self.assertEqual(kwargs['params']['symbol'], symbol)
-        self.assertEqual(kwargs['params']['side'], side)
-        self.assertIn('signature', kwargs['params'])
 
+        # Check payload and signature logic
         sent_params = kwargs['params']
+        self.assertIn('signature', sent_params)
         self.assertEqual(sent_params['symbol'], symbol)
         self.assertEqual(sent_params['side'], side)
         self.assertEqual(sent_params['type'], order_type)
         self.assertEqual(sent_params['quantity'], quantity)
+        self.assertIn('timestamp', sent_params)
+        self.assertIn('recvWindow', sent_params)
 
+        # Re-create the signature to verify it's correct
         signature = sent_params.pop('signature')
-        query_string = '&'.join([f"{key}={value}" for key, value in sent_params.items()])
+
+        # The signing logic sorts the parameters, so we must too
+        sorted_params = sorted(sent_params.items())
+        query_string = '&'.join([f"{key}={value}" for key, value in sorted_params])
+
         expected_signature = hmac.new('test_secret'.encode('utf-8'), query_string.encode('utf-8'), hashlib.sha256).hexdigest()
         self.assertEqual(signature, expected_signature)
 
-    @patch.dict('os.environ', {'MEXC_API_KEY': 'test_key', 'MEXC_API_SECRET': 'test_secret'})
     @patch('requests.get')
     def test_get_account_info_constructs_correct_request(self, mock_get):
         """Test that _get_account_info builds and signs the request correctly."""
-        broker = MexcBroker()
-
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.json.return_value = {
@@ -63,12 +72,13 @@ class TestMexcClient(unittest.TestCase):
         }
         mock_get.return_value = mock_response
 
-        response = broker._get_account_info()
+        response = self.broker._get_account_info()
 
         mock_get.assert_called_once()
         args, kwargs = mock_get.call_args
         self.assertIn('/api/v3/account', args[0])
         self.assertIn('timestamp', kwargs['params'])
+        self.assertIn('recvWindow', kwargs['params'])
         self.assertIn('signature', kwargs['params'])
         self.assertEqual(response['balances'][0]['asset'], 'USDT')
 
@@ -84,8 +94,6 @@ class TestMexcClient(unittest.TestCase):
         """
         Test that place_sl_tp_order builds and signs the request correctly.
         """
-        broker = MexcBroker()
-
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.json.return_value = {'symbol': 'BTCUSDT', 'orderId': '12345'}
@@ -97,20 +105,18 @@ class TestMexcClient(unittest.TestCase):
         stop_price = 50000.0
         order_type = 'STOP_LOSS_MARKET'
 
-        broker.place_sl_tp_order(symbol, side, quantity, stop_price, order_type)
+        self.broker.place_sl_tp_order(symbol, side, quantity, stop_price, order_type)
 
-        self.assertTrue(mock_post.called)
+        mock_post.assert_called_once()
         args, kwargs = mock_post.call_args
         sent_params = kwargs['params']
         self.assertEqual(sent_params['stopPrice'], stop_price)
         self.assertEqual(sent_params['type'], order_type)
+        self.assertIn('signature', sent_params)
 
-    @patch.dict('os.environ', {'MEXC_API_KEY': 'test_key', 'MEXC_API_SECRET': 'test_secret'})
     @patch('src.broker.mexc_client.MexcBroker._get_account_info')
     def test_get_usdt_balance(self, mock_get_account_info):
         """Test the parsing of USDT balance from the account info response."""
-        broker = MexcBroker()
-
         # Case 1: Successful retrieval
         mock_get_account_info.return_value = {
             'balances': [
@@ -119,7 +125,7 @@ class TestMexcClient(unittest.TestCase):
                 {'asset': 'ETH', 'free': '2.5', 'locked': '0.0'}
             ]
         }
-        self.assertEqual(broker.get_usdt_balance(), 1234.56)
+        self.assertEqual(self.broker.get_usdt_balance(), 1234.56)
 
         # Case 2: USDT not in balances
         mock_get_account_info.return_value = {
@@ -127,15 +133,15 @@ class TestMexcClient(unittest.TestCase):
                 {'asset': 'BTC', 'free': '0.1', 'locked': '0.0'}
             ]
         }
-        self.assertEqual(broker.get_usdt_balance(), 0.0)
+        self.assertEqual(self.broker.get_usdt_balance(), 0.0)
 
         # Case 3: API error
         mock_get_account_info.return_value = {"error": "API key is invalid."}
-        self.assertEqual(broker.get_usdt_balance(), 0.0)
+        self.assertEqual(self.broker.get_usdt_balance(), 0.0)
 
         # Case 4: Malformed response
         mock_get_account_info.return_value = {"data": "malformed"}
-        self.assertEqual(broker.get_usdt_balance(), 0.0)
+        self.assertEqual(self.broker.get_usdt_balance(), 0.0)
 
 if __name__ == '__main__':
     unittest.main()
