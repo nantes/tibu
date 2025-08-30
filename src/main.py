@@ -10,12 +10,18 @@ import logging
 from src.config.manager import ConfigManager
 from src.config.logger import setup_logger
 from src.data_fetcher import get_all_metrics, get_latest_ohlcv
+from src.derivatives.coinglass_fetcher import get_coinglass_derivatives_data
 from src.data.price_fetcher import get_live_price
 from src.database.manager import initialize_database, save_timeseries_data, update_latest_price
 from src.data.context import MarketDataContext
 from src.analysis import AnalysisEngine
 from src.strategies import STRATEGY_MAP # Import the new strategy map
 from src.derivatives.analyzer import analyze_derivatives_data
+<<<<<<< HEAD
+=======
+from src.sentiment.news_analyzer import fetch_asset_news, get_vader_sentiment_score
+from src.sentiment.twitter_fetcher import TwitterFetcher
+>>>>>>> master
 from src.signals.derivatives import get_derivatives_signal
 from src.sentiment.news_analyzer import fetch_asset_news
 from src.sentiment.twitter_fetcher import fetch_tweets_for_asset
@@ -47,6 +53,16 @@ class TiburonBot:
         self.config_manager = ConfigManager()
         logger.info("ConfigManager listo.")
 
+        # --- Pre-flight checks for critical configurations ---
+        logger.info("Performing pre-flight checks for API keys...")
+        if not self.config_manager.get_coinglass_api_key():
+            logger.critical("CRITICAL: COINGLASS_API_KEY is not defined in the environment.")
+            logger.critical("The derivatives sense ('Protocolo Avizor') cannot function without it.")
+            logger.critical("Please add COINGLASS_API_KEY to your .env file and restart.")
+            raise ValueError("Missing critical configuration: COINGLASS_API_KEY")
+        logger.info("Coinglass API key found.")
+        # --- End of pre-flight checks ---
+
         # Initialize Broker
         try:
             logger.info("Iniciando Broker...")
@@ -64,6 +80,10 @@ class TiburonBot:
         logger.info("Iniciando y cargando estado de SentimentAnalyzer...")
         self.sentiment_analyzer = SentimentAnalyzer()
         logger.info("SentimentAnalyzer listo.")
+
+        logger.info("Iniciando TwitterFetcher...")
+        self.twitter_fetcher = TwitterFetcher()
+        logger.info("TwitterFetcher listo.")
 
         logger.info("Iniciando y cacheando firmas de EchoAnalyzer...")
         self.echo_analyzer = EchoAnalyzer(
@@ -140,10 +160,21 @@ class TiburonBot:
         logger.info(f"--- Analyzing Asset: {target_slug} ---")
 
         logger.debug("Fetching all metrics...")
-        all_data = get_all_metrics(slug=target_slug)
-        if not all_data:
-            logger.critical("Could not fetch data from Santiment. Skipping cycle.")
+        santiment_data = get_all_metrics(slug=target_slug)
+        if not santiment_data or not santiment_data.get('ohlcv'):
+            logger.critical("Could not fetch critical data from Santiment (OHLCV). Skipping cycle.")
             return
+
+        logger.debug("Fetching derivatives data from Coinglass...")
+        coinglass_api_key = self.config_manager.get_coinglass_api_key()
+        derivatives_data = get_coinglass_derivatives_data(symbol=target_slug, api_key=coinglass_api_key)
+        if not derivatives_data or not derivatives_data.get('funding_rate') or not derivatives_data.get('open_interest'):
+            logger.warning("Could not fetch derivatives data from Coinglass. Continuing without it.")
+            # Ensure keys exist even if empty to prevent downstream errors
+            derivatives_data = {'funding_rate': [], 'open_interest': []}
+
+        # Merge data from all sources
+        all_data = {**santiment_data, **derivatives_data}
 
         logger.debug("Creating market context...")
         price_df = pd.DataFrame(all_data.get('ohlcv', []))
@@ -197,6 +228,7 @@ class TiburonBot:
         derivatives_metrics = analyze_derivatives_data(all_data)
         signals['derivatives'] = get_derivatives_signal(derivatives_metrics)
 
+<<<<<<< HEAD
         logger.debug("Getting hypersonic sentiment signal...")
         # 1. Fetch data from both sources
         news_headlines = fetch_asset_news(target_slug)
@@ -207,14 +239,40 @@ class TiburonBot:
         sentiment_result = self.sentiment_analyzer.analyze_sentiment(
             news_headlines=news_headlines,
             tweet_texts=tweet_texts
+=======
+        logger.debug("Getting sentiment signal...")
+        # 1. Get News Sentiment
+        news = fetch_asset_news(target_slug)
+        news_score = get_vader_sentiment_score(news)
+        logger.info(f"News sentiment score: {news_score:.4f}")
+
+        # 2. Get Twitter Sentiment
+        target_cashtag = self.config_manager.get_target_cashtag()
+        tweets = self.twitter_fetcher.fetch_tweets(target_cashtag)
+        twitter_score = get_vader_sentiment_score(tweets)
+        logger.info(f"Twitter sentiment score: {twitter_score:.4f}")
+
+        # 3. Get Fused Sentiment Signal
+        signals['sentiment'] = self.sentiment_analyzer.analyze_sentiment(
+            news_score=news_score,
+            twitter_score=twitter_score
+>>>>>>> master
         )
         signals['sentiment'] = sentiment_result
 
         logger.debug("Persisting time-series data...")
+<<<<<<< HEAD
         # Use the fused score for historical logging
         fused_vader_score = sentiment_result.get('fused_score', 0.0)
         if all_data: # symbol is guaranteed to exist from earlier check
             save_timeseries_data(symbol, all_data, fused_vader_score)
+=======
+        asset_map = self.config_manager.get_symbol_mapping()
+        symbol = asset_map.get(target_slug)
+        # We save the news score as the representative VADER score for historical continuity.
+        if symbol and all_data:
+            save_timeseries_data(symbol, all_data, news_score)
+>>>>>>> master
 
         logger.debug("Getting on-chain signal...")
         onchain_metrics = analyze_onchain_data(all_data)

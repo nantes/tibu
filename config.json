@@ -1,8 +1,9 @@
 {
     "database_path": "data/tiburon_lair.db",
     "target_slug": "bitcoin",
+    "target_cashtag": "$BTC",
     "paper_trading_mode": true,
-    "full_cycle_interval_seconds": 7200,
+    "full_cycle_interval_seconds": 1800,
     "light_cycle_enabled": true,
     "light_cycles_per_full_cycle": 10,
     "light_cycle_interval_seconds": 360,
@@ -24,8 +25,8 @@
         "Uptrend": {
             "technical": 1.0,
             "sentiment": 1.43,
-            "derivatives": 1.0,
-            "onchain": 1.0,
+            "derivatives": 0.5,
+            "onchain": 0.5,
             "volatility": 1.0,
             "echo": 0.69,
             "microstructure": 1.8
@@ -33,8 +34,8 @@
         "Downtrend": {
             "technical": 1.0,
             "sentiment": 1.43,
-            "derivatives": 1.0,
-            "onchain": 1.0,
+            "derivatives": 0.5,
+            "onchain": 0.5,
             "volatility": 1.0,
             "echo": 0.69,
             "microstructure": 1.8
@@ -42,8 +43,8 @@
         "Sideways": {
             "technical": 1.0,
             "sentiment": 1.43,
-            "derivatives": 1.0,
-            "onchain": 1.0,
+            "derivatives": 0.2,
+            "onchain": 0.2,
             "volatility": 1.0,
             "echo": 0.69,
             "microstructure": 1.8

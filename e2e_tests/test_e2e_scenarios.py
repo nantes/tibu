@@ -41,20 +41,18 @@ class TestE2EScenarios(unittest.TestCase):
         self.patchers = {
             'os_getenv': patch('src.data_fetcher.os.getenv'),
             'ConfigManager': patch('src.main.ConfigManager'),
+            'MexcBroker': patch('src.main.MexcBroker'),
+            'TwitterFetcher': patch('src.main.TwitterFetcher'),
             'get_all_metrics': patch('src.main.get_all_metrics'),
-            'SentimentAnalyzer': patch('src.main.SentimentAnalyzer'), # Mock the whole class
             'fetch_asset_news': patch('src.main.fetch_asset_news'),
-            'fetch_tweets_for_asset': patch('src.main.fetch_tweets_for_asset'),
-            'get_technical_signal': patch('src.main.AnalysisEngine.get_technical_signal'),
-            'place_order': patch('src.broker.mexc_client.MexcBroker.place_order'),
+            'get_technical_signal': patch('src.main.AnalysisEngine.get_technical_signal'), # Mocking the method directly
             'record_trade': patch('src.main.record_trade'),
             'check_and_update_trades': patch('src.main.check_and_update_trades'),
             'analyze_performance': patch('src.main.analyze_performance'),
             'adjust_weights': patch('src.main.adjust_weights'),
             'time_sleep': patch('src.main.time.sleep', side_effect=StopTestLoop),
             'detect_market_regime': patch('src.main.detect_market_regime'),
-            'get_live_price': patch('src.main.get_live_price'),
-            'get_usdt_balance': patch('src.broker.mexc_client.MexcBroker.get_usdt_balance')
+            'get_latest_ohlcv': patch('src.main.get_latest_ohlcv'),
         }
         self.mocks = {}
 
@@ -80,23 +78,25 @@ class TestE2EScenarios(unittest.TestCase):
         mock_cm_instance.get_risk_pct.return_value = 0.01 # Risk 1%
         mock_cm_instance.get_echo_similarity_threshold.return_value = 0.8
         mock_cm_instance.get_strategy_config.return_value = {'name': 'ConfluenceStrategy', 'params': {'confluence_threshold': 0.7}}
-        self.mocks['get_usdt_balance'].return_value = 10000.0
+        mock_cm_instance.get_target_cashtag.return_value = "$BTC"
+
+        # Configure the mock broker instance
+        mock_broker_instance = self.mocks['MexcBroker'].return_value
+        mock_broker_instance.get_usdt_balance.return_value = 10000.0
+        mock_broker_instance.place_order.return_value = {'orderId': '12345'}
+
+        # Configure the mock twitter fetcher instance
+        mock_twitter_fetcher_instance = self.mocks['TwitterFetcher'].return_value
+        mock_twitter_fetcher_instance.fetch_tweets.return_value = ["$BTC is dead, selling everything!", "Total panic in the market for #Bitcoin"]
 
 
         self.mocks['get_all_metrics'].return_value = self.mock_santiment_data
-        self.mocks['fetch_asset_news'].return_value = []
-        self.mocks['fetch_tweets_for_asset'].return_value = []
-
-        # Mock the sentiment analyzer to return a strong buy signal
-        mock_sentiment_analyzer_instance = self.mocks['SentimentAnalyzer'].return_value
-        mock_sentiment_analyzer_instance.analyze_sentiment.return_value = {
-            "signal": 1.0, "frenzy_mode_active": False
-        }
-
+        # Mock extreme fear to get a contrarian BUY signal from the sentiment analyzer
+        self.mocks['fetch_asset_news'].return_value = ["Bitcoin is crashing, horrible outlook!"]
         # Force the technical signal to be a BUY
         self.mocks['get_technical_signal'].return_value = 1
         self.mocks['detect_market_regime'].return_value = "Uptrend" # Mock the regime
-        self.mocks['get_live_price'].return_value = 50000.0 # Mock live price for light cycle
+        self.mocks['get_latest_ohlcv'].return_value = self.mock_santiment_data['ohlcv']
 
     def test_e2e_long_decision(self):
         """E2E Test: A clear LONG signal should result in a trade."""
@@ -108,7 +108,8 @@ class TestE2EScenarios(unittest.TestCase):
             bot = main.TiburonBot()
             bot.run()
 
-        self.mocks['place_order'].assert_called()
+        mock_broker_instance = self.mocks['MexcBroker'].return_value
+        mock_broker_instance.place_order.assert_called()
         self.mocks['record_trade'].assert_called()
         # Check that market_regime was passed to record_trade
         args, kwargs = self.mocks['record_trade'].call_args
@@ -125,7 +126,8 @@ class TestE2EScenarios(unittest.TestCase):
             bot = main.TiburonBot()
             bot.run()
 
-        self.mocks['place_order'].assert_not_called()
+        mock_broker_instance = self.mocks['MexcBroker'].return_value
+        mock_broker_instance.place_order.assert_not_called()
         self.mocks['record_trade'].assert_called()
         # Check that market_regime was passed to record_trade
         args, kwargs = self.mocks['record_trade'].call_args
