@@ -14,12 +14,13 @@ class TestTwitterFetcher(unittest.TestCase):
         mock_api = mock_tweepy_client.return_value
         mock_api.search_recent_tweets.return_value = MagicMock(data=[MagicMock(text="Tweet 1")])
         fetcher = TwitterFetcher()
+        expected_query = '"bitcoin" crypto lang:en -is:retweet'
 
         # Act
-        tweets = fetcher.fetch_tweets_for_asset("$BTC")
+        tweets = fetcher.fetch_tweets_for_asset("bitcoin")
 
         # Assert
-        mock_api.search_recent_tweets.assert_called_once()
+        mock_api.search_recent_tweets.assert_called_once_with(query=expected_query, max_results=100)
         self.assertEqual(len(tweets), 1)
         self.assertEqual(tweets[0], "Tweet 1")
 
@@ -33,8 +34,8 @@ class TestTwitterFetcher(unittest.TestCase):
         fetcher = TwitterFetcher()
 
         # Act
-        first_call_tweets = fetcher.fetch_tweets_for_asset("$BTC")
-        second_call_tweets = fetcher.fetch_tweets_for_asset("$BTC")
+        first_call_tweets = fetcher.fetch_tweets_for_asset("bitcoin")
+        second_call_tweets = fetcher.fetch_tweets_for_asset("bitcoin")
 
         # Assert
         mock_api.search_recent_tweets.assert_called_once()  # Should only be called once
@@ -59,12 +60,12 @@ class TestTwitterFetcher(unittest.TestCase):
         mock_time.return_value = initial_time
 
         # Act
-        first_call_tweets = fetcher.fetch_tweets_for_asset("$BTC")
+        first_call_tweets = fetcher.fetch_tweets_for_asset("bitcoin")
 
         # Advance time to expire the cache
         mock_time.return_value = initial_time + cache_duration + 5
 
-        second_call_tweets = fetcher.fetch_tweets_for_asset("$BTC")
+        second_call_tweets = fetcher.fetch_tweets_for_asset("bitcoin")
 
         # Assert
         self.assertEqual(mock_api.search_recent_tweets.call_count, 2)
@@ -90,13 +91,13 @@ class TestTwitterFetcher(unittest.TestCase):
 
         # Act
         # First call populates the cache
-        good_tweets = fetcher.fetch_tweets_for_asset("$BTC")
+        good_tweets = fetcher.fetch_tweets_for_asset("bitcoin")
 
         # Advance time to expire the cache, so a new call is attempted
         mock_time.return_value = initial_time + cache_duration + 5
 
         # This call will fail internally, but should return the old cached data
-        stale_tweets = fetcher.fetch_tweets_for_asset("$BTC")
+        stale_tweets = fetcher.fetch_tweets_for_asset("bitcoin")
 
         # Assert
         self.assertEqual(mock_api.search_recent_tweets.call_count, 2)

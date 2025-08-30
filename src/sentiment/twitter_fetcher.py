@@ -32,40 +32,41 @@ class TwitterFetcher:
         self.cache_duration: int = cache_duration_seconds
         logger.debug("TwitterFetcher initialized.")
 
-    def fetch_tweets_for_asset(self, cashtag: str, max_results: int = 100) -> List[str]:
+    def fetch_tweets_for_asset(self, asset_slug: str, max_results: int = 100) -> List[str]:
         """
-        Fetches recent tweets for a given asset's cashtag (e.g., "$BTC").
+        Fetches recent tweets for a given asset's slug (e.g., "bitcoin").
         Uses a cache to avoid frequent API calls.
 
         Args:
-            cashtag (str): The cashtag of the asset to search for.
+            asset_slug (str): The slug of the asset to search for (e.g., "bitcoin").
             max_results (int): The maximum number of tweets to return (between 10 and 100).
 
         Returns:
             List[str]: A list of tweet texts. Returns cached data if available and fresh,
                        or if a new API call fails. Returns an empty list if no data can be retrieved.
         """
-        logger.debug(f"Request to fetch tweets for cashtag: {cashtag}")
+        logger.debug(f"Request to fetch tweets for asset_slug: {asset_slug}")
 
         current_time = time.time()
-        last_fetch = self.last_fetch_time.get(cashtag)
-        cached_tweets = self.cache.get(cashtag)
+        last_fetch = self.last_fetch_time.get(asset_slug)
+        cached_tweets = self.cache.get(asset_slug)
 
         if last_fetch and (current_time - last_fetch) < self.cache_duration:
             age = int(current_time - last_fetch)
-            logger.info(f"Using cached tweets for {cashtag}. Cache is {age} seconds old (limit: {self.cache_duration}s).")
+            logger.info(f"Using cached tweets for {asset_slug}. Cache is {age} seconds old (limit: {self.cache_duration}s).")
             return cached_tweets if cached_tweets is not None else []
 
         if not self.client:
             logger.warning("Twitter client not initialized. Cannot fetch new tweets.")
             if cached_tweets:
-                logger.warning(f"Returning stale cache for {cashtag} as client is unavailable.")
+                logger.warning(f"Returning stale cache for {asset_slug} as client is unavailable.")
                 return cached_tweets
             return []
 
         try:
-            logger.info(f"Cache for {cashtag} is stale or empty. Fetching new tweets from Twitter API.")
-            query = f"{cashtag} -is:retweet lang:en"
+            logger.info(f"Cache for {asset_slug} is stale or empty. Fetching new tweets from Twitter API.")
+            # Use the asset slug for a broader and more robust search, as per the directive.
+            query = f'"{asset_slug}" crypto lang:en -is:retweet'
             logger.debug(f"Constructed Twitter search query: {query}")
 
             response = self.client.search_recent_tweets(query=query, max_results=max_results)
@@ -79,24 +80,24 @@ class TwitterFetcher:
                 return []
 
             tweet_texts = [tweet.text for tweet in tweets]
-            logger.info(f"Successfully fetched {len(tweet_texts)} new tweets for {cashtag}.")
+            logger.info(f"Successfully fetched {len(tweet_texts)} new tweets for {asset_slug}.")
 
             # Update cache and timestamp
-            self.cache[cashtag] = tweet_texts
-            self.last_fetch_time[cashtag] = time.time()
+            self.cache[asset_slug] = tweet_texts
+            self.last_fetch_time[asset_slug] = time.time()
 
             return tweet_texts
 
         except tweepy.errors.TweepyException as e:
-            logger.error(f"A Tweepy error occurred while fetching tweets for {cashtag}: {e}", exc_info=True)
+            logger.error(f"A Tweepy error occurred while fetching tweets for {asset_slug}: {e}", exc_info=True)
             if cached_tweets:
-                logger.warning(f"Using stale cache for {cashtag} due to Tweepy API error.")
+                logger.warning(f"Using stale cache for {asset_slug} due to Tweepy API error.")
                 return cached_tweets
             return []
         except Exception as e:
-            logger.error(f"An unexpected error occurred in fetch_tweets_for_asset for {cashtag}: {e}", exc_info=True)
+            logger.error(f"An unexpected error occurred in fetch_tweets_for_asset for {asset_slug}: {e}", exc_info=True)
             if cached_tweets:
-                logger.warning(f"Using stale cache for {cashtag} due to an unexpected error.")
+                logger.warning(f"Using stale cache for {asset_slug} due to an unexpected error.")
                 return cached_tweets
             return []
 
