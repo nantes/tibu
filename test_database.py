@@ -19,7 +19,7 @@ def test_database():
     # 2. Fetch some data
     config_manager = ConfigManager()
     target_slug = config_manager.get_target_slug()
-    symbol = config_manager.get_symbol_mapping().get(target_slug)
+    symbol = config_manager.get_mexc_symbol(target_slug)
 
     print(f"Fetching data for {target_slug}...")
     all_data = get_all_metrics(slug=target_slug)
