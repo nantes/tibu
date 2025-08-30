@@ -10,7 +10,7 @@ import logging
 from src.config.manager import ConfigManager
 from src.config.logger import setup_logger
 from src.data_fetcher import get_all_metrics, get_latest_ohlcv
-from src.derivatives.coinglass_fetcher import get_coinglass_derivatives_data
+from src.derivatives.bybit_fetcher import get_funding_rate_history, get_open_interest_history
 from src.data.price_fetcher import get_live_price
 from src.database.manager import initialize_database, save_timeseries_data, update_latest_price
 from src.data.context import MarketDataContext
@@ -50,13 +50,8 @@ class TiburonBot:
         logger.info("ConfigManager listo.")
 
         # --- Pre-flight checks for critical configurations ---
-        logger.info("Performing pre-flight checks for API keys...")
-        if not self.config_manager.get_coinglass_api_key():
-            logger.critical("CRITICAL: COINGLASS_API_KEY is not defined in the environment.")
-            logger.critical("The derivatives sense ('Protocolo Avizor') cannot function without it.")
-            logger.critical("Please add COINGLASS_API_KEY to your .env file and restart.")
-            raise ValueError("Missing critical configuration: COINGLASS_API_KEY")
-        logger.info("Coinglass API key found.")
+        # (Coinglass API key check removed as it's no longer used)
+        logger.info("Pre-flight checks complete.")
         # --- End of pre-flight checks ---
 
         # Initialize Broker
@@ -161,13 +156,21 @@ class TiburonBot:
             logger.critical("Could not fetch critical data from Santiment (OHLCV). Skipping cycle.")
             return
 
-        logger.debug("Fetching derivatives data from Coinglass...")
-        coinglass_api_key = self.config_manager.get_coinglass_api_key()
-        derivatives_data = get_coinglass_derivatives_data(symbol=target_slug, api_key=coinglass_api_key)
-        if not derivatives_data or not derivatives_data.get('funding_rate') or not derivatives_data.get('open_interest'):
-            logger.warning("Could not fetch derivatives data from Coinglass. Continuing without it.")
-            # Ensure keys exist even if empty to prevent downstream errors
-            derivatives_data = {'funding_rate': [], 'open_interest': []}
+        logger.debug("Fetching derivatives data from Bybit...")
+        # The symbol for Bybit might be different from the Santiment slug
+        asset_map = self.config_manager.get_symbol_mapping()
+        bybit_symbol = asset_map.get(target_slug, {}).get('bybit', 'BTCUSDT')
+
+        funding_rate_history = get_funding_rate_history(symbol=bybit_symbol)
+        open_interest_history = get_open_interest_history(symbol=bybit_symbol)
+
+        derivatives_data = {
+            'funding_rate': funding_rate_history,
+            'open_interest': open_interest_history
+        }
+
+        if not funding_rate_history or not open_interest_history:
+            logger.warning("Derivatives metrics are incomplete. Continuing without them.")
 
         # Merge data from all sources
         all_data = {**santiment_data, **derivatives_data}

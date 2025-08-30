@@ -183,12 +183,6 @@ class ConfigManager:
         }
         return all_params.get(regime, default_params)
 
-    def get_coinglass_api_key(self) -> Optional[str]:
-        """
-        Retrieves the Coinglass API key from environment variables.
-        """
-        return os.getenv("COINGLASS_API_KEY")
-
     def _save_config(self):
         """Saves the current in-memory config to the JSON file."""
         logger.debug(f"Executing {__name__}._save_config...")
