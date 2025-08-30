@@ -10,7 +10,7 @@ import logging
 from src.config.manager import ConfigManager
 from src.config.logger import setup_logger
 from src.data_fetcher import get_all_metrics, get_latest_ohlcv
-from src.derivatives.coinglass_fetcher import get_coinglass_derivatives_data
+from src.derivatives.bybit_fetcher import get_funding_rate_history, get_open_interest_history
 from src.data.price_fetcher import get_live_price
 from src.database.manager import initialize_database, save_timeseries_data, update_latest_price
 from src.data.context import MarketDataContext
@@ -21,7 +21,6 @@ from src.sentiment.news_analyzer import fetch_asset_news, get_vader_sentiment_sc
 from src.sentiment.twitter_fetcher import TwitterFetcher
 from src.signals.derivatives import get_derivatives_signal
 from src.sentiment.news_analyzer import fetch_asset_news
-from src.sentiment.twitter_fetcher import fetch_tweets_for_asset
 from src.signals.sentiment import SentimentAnalyzer
 from src.signals.echo import EchoAnalyzer
 from src.signals.onchain import get_onchain_signal
@@ -51,13 +50,8 @@ class TiburonBot:
         logger.info("ConfigManager listo.")
 
         # --- Pre-flight checks for critical configurations ---
-        logger.info("Performing pre-flight checks for API keys...")
-        if not self.config_manager.get_coinglass_api_key():
-            logger.critical("CRITICAL: COINGLASS_API_KEY is not defined in the environment.")
-            logger.critical("The derivatives sense ('Protocolo Avizor') cannot function without it.")
-            logger.critical("Please add COINGLASS_API_KEY to your .env file and restart.")
-            raise ValueError("Missing critical configuration: COINGLASS_API_KEY")
-        logger.info("Coinglass API key found.")
+        # (Coinglass API key check removed as it's no longer used)
+        logger.info("Pre-flight checks complete.")
         # --- End of pre-flight checks ---
 
         # Initialize Broker
@@ -137,14 +131,13 @@ class TiburonBot:
 
         logger.debug("Updating market context with latest data...")
         # Get symbol for context instantiation
-        asset_map = self.config_manager.get_symbol_mapping()
-        symbol = asset_map.get(target_slug)
-        if not symbol:
-            logger.error(f"No symbol mapping found for slug {target_slug} in light cycle. Skipping.")
+        mexc_symbol = self.config_manager.get_mexc_symbol(target_slug)
+        if not mexc_symbol:
+            logger.error(f"No MEXC symbol mapping found for slug {target_slug} in light cycle. Skipping.")
             return
 
         # Instantiate to fulfill directive, even if temporary
-        _ = MarketDataContext(price_df, pair_symbol=symbol)
+        _ = MarketDataContext(price_df, pair_symbol=mexc_symbol)
         logger.info("--- Ciclo ligero completado. El depredador sigue acechando. ---")
         logger.debug("TiburonBot.run_light_cycle completed successfully.")
 
@@ -162,13 +155,19 @@ class TiburonBot:
             logger.critical("Could not fetch critical data from Santiment (OHLCV). Skipping cycle.")
             return
 
-        logger.debug("Fetching derivatives data from Coinglass...")
-        coinglass_api_key = self.config_manager.get_coinglass_api_key()
-        derivatives_data = get_coinglass_derivatives_data(symbol=target_slug, api_key=coinglass_api_key)
-        if not derivatives_data or not derivatives_data.get('funding_rate') or not derivatives_data.get('open_interest'):
-            logger.warning("Could not fetch derivatives data from Coinglass. Continuing without it.")
-            # Ensure keys exist even if empty to prevent downstream errors
-            derivatives_data = {'funding_rate': [], 'open_interest': []}
+        logger.debug("Fetching derivatives data from Bybit...")
+        bybit_symbol = self.config_manager.get_bybit_symbol(target_slug)
+
+        funding_rate_history = get_funding_rate_history(symbol=bybit_symbol)
+        open_interest_history = get_open_interest_history(symbol=bybit_symbol)
+
+        derivatives_data = {
+            'funding_rate': funding_rate_history,
+            'open_interest': open_interest_history
+        }
+
+        if not funding_rate_history or not open_interest_history:
+            logger.warning("Derivatives metrics are incomplete. Continuing without them.")
 
         # Merge data from all sources
         all_data = {**santiment_data, **derivatives_data}
@@ -180,13 +179,12 @@ class TiburonBot:
             return
 
         # Get symbol for context and later use
-        asset_map = self.config_manager.get_symbol_mapping()
-        symbol = asset_map.get(target_slug)
-        if not symbol:
-            logger.error(f"No symbol mapping found for slug {target_slug}. Skipping trade.")
+        mexc_symbol = self.config_manager.get_mexc_symbol(target_slug)
+        if not mexc_symbol:
+            logger.error(f"No MEXC symbol mapping found for slug {target_slug}. Skipping trade.")
             return
 
-        market_context = MarketDataContext(price_df, pair_symbol=symbol)
+        market_context = MarketDataContext(price_df, pair_symbol=mexc_symbol)
         logger.debug("Market context created.")
 
         logger.debug("Detecting market regime...")
@@ -233,7 +231,7 @@ class TiburonBot:
 
         # 2. Get Twitter Sentiment
         target_cashtag = self.config_manager.get_target_cashtag()
-        tweets = self.twitter_fetcher.fetch_tweets(target_cashtag)
+        tweets = self.twitter_fetcher.fetch_tweets_for_asset(target_cashtag)
         twitter_score = get_vader_sentiment_score(tweets)
         logger.info(f"Twitter sentiment score: {twitter_score:.4f}")
 
@@ -242,14 +240,11 @@ class TiburonBot:
             news_score=news_score,
             twitter_score=twitter_score
         )
-        signals['sentiment'] = sentiment_result
 
         logger.debug("Persisting time-series data...")
-        asset_map = self.config_manager.get_symbol_mapping()
-        symbol = asset_map.get(target_slug)
         # We save the news score as the representative VADER score for historical continuity.
-        if symbol and all_data:
-            save_timeseries_data(symbol, all_data, news_score)
+        if mexc_symbol and all_data:
+            save_timeseries_data(mexc_symbol, all_data, news_score)
 
         logger.debug("Getting on-chain signal...")
         onchain_metrics = analyze_onchain_data(all_data)
@@ -301,10 +296,9 @@ class TiburonBot:
             if take_profit_pct: take_profit_price = entry_price * (1 - take_profit_pct)
 
         target_slug = self.config_manager.get_target_slug()
-        asset_map = self.config_manager.get_symbol_mapping()
-        symbol = asset_map.get(target_slug)
-        if not symbol:
-            logger.error(f"No symbol mapping found for slug {target_slug}. Skipping trade.")
+        mexc_symbol = self.config_manager.get_mexc_symbol(target_slug)
+        if not mexc_symbol:
+            logger.error(f"No MEXC symbol mapping found for slug {target_slug}. Skipping trade.")
             return
 
         side = 'BUY' if final_decision == 'LONG' else 'SELL'
@@ -319,25 +313,25 @@ class TiburonBot:
                 risk_per_trade_pct=risk_pct,
                 entry_price=entry_price,
                 stop_loss_price=stop_loss_price,
-                symbol=symbol
+                symbol=mexc_symbol
             )
-            logger.info(f"Calculated position size: {quantity} {symbol.replace('USDT', '')}")
+            logger.info(f"Calculated position size: {quantity} {mexc_symbol.replace('USDT', '')}")
         else:
             logger.warning("Could not retrieve USDT balance or balance is zero. Cannot calculate position size.")
 
         if quantity > 0:
             if not self.config_manager.is_paper_trading_mode():
-                logger.debug(f"Executing trade for {quantity} of {symbol}.")
-                main_order = self.broker.place_order(symbol=symbol, side=side, order_type='MARKET', quantity=quantity)
+                logger.debug(f"Executing trade for {quantity} of {mexc_symbol}.")
+                main_order = self.broker.place_order(symbol=mexc_symbol, side=side, order_type='MARKET', quantity=quantity)
                 if main_order and 'orderId' in main_order:
                     if stop_loss_price:
                         sl_side = 'SELL' if final_decision == 'LONG' else 'BUY'
-                        self.broker.place_sl_tp_order(symbol=symbol, side=sl_side, quantity=quantity, stop_price=stop_loss_price, order_type='STOP_LOSS_MARKET')
+                        self.broker.place_sl_tp_order(symbol=mexc_symbol, side=sl_side, quantity=quantity, stop_price=stop_loss_price, order_type='STOP_LOSS_MARKET')
                     if take_profit_price:
                         tp_side = 'SELL' if final_decision == 'LONG' else 'BUY'
-                        self.broker.place_sl_tp_order(symbol=symbol, side=tp_side, quantity=quantity, stop_price=take_profit_price, order_type='TAKE_PROFIT_MARKET')
+                        self.broker.place_sl_tp_order(symbol=mexc_symbol, side=tp_side, quantity=quantity, stop_price=take_profit_price, order_type='TAKE_PROFIT_MARKET')
             else:
-                logger.info(f"PAPER TRADING MODE: Would place {side} order for {quantity} of {symbol}.")
+                logger.info(f"PAPER TRADING MODE: Would place {side} order for {quantity} of {mexc_symbol}.")
 
             record_trade(final_decision, 'PENDING', entry_price, quantity, list(signals.values()), market_regime=current_regime)
         else:

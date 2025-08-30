@@ -107,6 +107,30 @@ class ConfigManager:
         """Returns the asset symbol mapping."""
         return self.config.get('asset_mapping', {})
 
+    def get_bybit_symbol(self, slug: str) -> str:
+        """
+        Gets the Bybit symbol for a given asset slug.
+        Handles both new (dict) and old (str) config formats.
+        """
+        asset_map = self.get_symbol_mapping()
+        slug_map = asset_map.get(slug)
+        if isinstance(slug_map, dict):
+            return slug_map.get('bybit', 'BTCUSDT')
+        # Fallback for old format or if slug is missing
+        return slug_map if isinstance(slug_map, str) else 'BTCUSDT'
+
+    def get_mexc_symbol(self, slug: str) -> str:
+        """
+        Gets the MEXC symbol for a given asset slug.
+        Handles both new (dict) and old (str) config formats.
+        """
+        asset_map = self.get_symbol_mapping()
+        slug_map = asset_map.get(slug)
+        if isinstance(slug_map, dict):
+            return slug_map.get('mexc', 'BTCUSDT')
+        # Fallback for old format or if slug is missing
+        return slug_map if isinstance(slug_map, str) else 'BTCUSDT'
+
     def get_strategy_config(self) -> dict:
         """Returns the strategy configuration."""
         return self.config.get('strategy', {})
@@ -182,12 +206,6 @@ class ConfigManager:
             'confluence_n_signals': 2
         }
         return all_params.get(regime, default_params)
-
-    def get_coinglass_api_key(self) -> Optional[str]:
-        """
-        Retrieves the Coinglass API key from environment variables.
-        """
-        return os.getenv("COINGLASS_API_KEY")
 
     def _save_config(self):
         """Saves the current in-memory config to the JSON file."""
