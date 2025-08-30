@@ -89,7 +89,7 @@ class TestDataFetcherResilience(unittest.TestCase):
         with self.assertLogs('src.data_fetcher', level='CRITICAL') as cm:
             data = get_all_metrics(slug="bitcoin")
             # Assert that the critical error was logged
-            self.assertIn("Could not fetch CRITICAL metric OHLCV", cm.output[0])
+            self.assertIn("Could not fetch OHLCV for bitcoin", cm.output[0])
 
         # Assert
         self.assertEqual(mock_execute_gql.call_count, 1) # Should not attempt other queries
