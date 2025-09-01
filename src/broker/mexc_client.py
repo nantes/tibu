@@ -28,15 +28,16 @@ class MexcBroker(BaseBroker):
 
     def _generate_signature(self, params: Dict) -> Dict:
         """
-        Generates a signature for a request, sorts parameters, and adds the signature to the params dict.
+        Generates a signature for a request and adds it to the params dict.
+        MEXC requires the query string to be built from parameters in the order
+        they were added, not alphabetically sorted.
         """
-        # Add timestamp and recvWindow, then sort all parameters alphabetically
+        # Add timestamp and recvWindow.
         params['timestamp'] = int(time.time() * 1000)
         params['recvWindow'] = 5000
 
-        sorted_params = sorted(params.items())
-
-        query_string = '&'.join([f"{key}={value}" for key, value in sorted_params])
+        # Build the query string without sorting.
+        query_string = '&'.join([f"{key}={value}" for key, value in params.items()])
 
         signature = hmac.new(self.api_secret.encode('utf-8'), query_string.encode('utf-8'), hashlib.sha256).hexdigest()
 

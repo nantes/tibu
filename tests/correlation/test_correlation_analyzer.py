@@ -3,12 +3,7 @@ from unittest.mock import patch, MagicMock
 import pandas as pd
 import numpy as np
 
-# Make sure the main source directory is in the path
-import sys
-import os
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../../src')))
-
-from correlation.analyzer import EcosystemAnalyzer
+from src.correlation.analyzer import EcosystemAnalyzer
 
 class TestEcosystemAnalyzer(unittest.TestCase):
 
@@ -23,7 +18,7 @@ class TestEcosystemAnalyzer(unittest.TestCase):
             'history_interval': '1h'
         }
         config_manager_mock.get_target_slug.return_value = 'bitcoin'
-        config_manager_mock.get_asset_mapping.return_value = {
+        config_manager_mock.get_symbol_mapping.return_value = {
             'bitcoin': {'mexc': 'BTCUSDT'}
         }
         return config_manager_mock
@@ -118,7 +113,3 @@ class TestEcosystemAnalyzer(unittest.TestCase):
         mock_get_price_history.side_effect = [main_asset_history, pd.Series([]), pd.Series([])]
         signal = analyzer.generate_signal()
         self.assertEqual(signal, 0, "Should return 0 if all context assets fail")
-
-
-if __name__ == '__main__':
-    unittest.main()
