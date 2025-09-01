@@ -23,6 +23,7 @@ from src.signals.derivatives import get_derivatives_signal
 from src.sentiment.news_analyzer import fetch_asset_news
 from src.signals.sentiment import SentimentAnalyzer
 from src.signals.echo import EchoAnalyzer
+from src.correlation.analyzer import EcosystemAnalyzer
 from src.signals.onchain import get_onchain_signal
 from src.signals.microstructure import get_microstructure_signal
 from src.onchain.analyzer import analyze_onchain_data
@@ -81,6 +82,10 @@ class TiburonBot:
             similarity_threshold=self.config_manager.get_echo_similarity_threshold()
         )
         logger.info("EchoAnalyzer listo.")
+
+        logger.info("Iniciando EcosystemAnalyzer...")
+        self.ecosystem_analyzer = EcosystemAnalyzer()
+        logger.info("EcosystemAnalyzer listo.")
 
         # Heartbeat state
         self.state_lock = threading.Lock()
@@ -210,6 +215,7 @@ class TiburonBot:
         # Inject dependencies that are not in the config file
         strategy_params['weights'] = regime_weights
         strategy_params['echo_analyzer'] = self.echo_analyzer
+        strategy_params['ecosystem_analyzer'] = self.ecosystem_analyzer
 
         strategy_instance = strategy_class(**strategy_params)
         engine = AnalysisEngine(strategy=strategy_instance)

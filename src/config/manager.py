@@ -135,6 +135,10 @@ class ConfigManager:
         """Returns the strategy configuration."""
         return self.config.get('strategy', {})
 
+    def get_ecosystem_params(self) -> dict:
+        """Returns the ecosystem analysis parameters dictionary."""
+        return self.config.get('ecosystem', {})
+
     def get_database_path(self) -> str:
         """Returns the path to the main application database."""
         if 'database_path' not in self.config:
