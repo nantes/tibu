@@ -8,6 +8,7 @@ from src.signals.echo import EchoAnalyzer
 from src.data.context import MarketDataContext
 from src.strategies.base import BaseStrategy
 from src.strategies.confluence import ConfluenceStrategy
+from src.correlation.analyzer import EcosystemAnalyzer
 
 class TestAnalysisEngineTechnicalSignal(unittest.TestCase):
 
@@ -90,12 +91,19 @@ class TestConfluenceStrategy(unittest.TestCase):
     """
     def setUp(self):
         self.test_weights = {
-            "technical": 1.5, "sentiment": 1.2, "derivatives": 1.3, "echo": 1.0, "onchain": 1.0, "volatility": 1.0
+            "technical": 1.5, "sentiment": 1.2, "derivatives": 1.3, "echo": 1.0, "onchain": 1.0, "volatility": 1.0, "ecosystem": 1.0
         }
         mock_echo_analyzer = MagicMock(spec=EchoAnalyzer)
         mock_echo_analyzer.generate_signal.return_value = 0 # Neutral echo
+
+        mock_ecosystem_analyzer = MagicMock(spec=EcosystemAnalyzer)
+        mock_ecosystem_analyzer.generate_signal.return_value = 0 # Neutral ecosystem
         # We now test the strategy directly
-        self.strategy = ConfluenceStrategy(weights=self.test_weights, echo_analyzer=mock_echo_analyzer)
+        self.strategy = ConfluenceStrategy(
+            weights=self.test_weights,
+            echo_analyzer=mock_echo_analyzer,
+            ecosystem_analyzer=mock_ecosystem_analyzer
+        )
 
     def test_analyze_long_signal(self):
         market_data = {'technical': 1, 'sentiment': {'signal': 1, 'frenzy_mode_active': False}, 'derivatives': 1, 'onchain': 1}

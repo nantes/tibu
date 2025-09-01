@@ -9,17 +9,19 @@ class ConfluenceStrategy(BaseStrategy):
     A strategy that combines multiple signals (confluence) to make a decision.
     This was the original logic of the AnalysisEngine.
     """
-    def __init__(self, weights: dict, echo_analyzer, confluence_threshold: float = 0.7):
+    def __init__(self, weights: dict, echo_analyzer, ecosystem_analyzer, confluence_threshold: float = 0.7):
         """
         Initializes the ConfluenceStrategy.
 
         :param weights: A dictionary of weights for each analysis layer.
         :param echo_analyzer: An instance of the EchoAnalyzer.
+        :param ecosystem_analyzer: An instance of the EcosystemAnalyzer.
         :param confluence_threshold: The score threshold to trigger a trade.
         """
         logger.debug(f"Executing {__name__}.ConfluenceStrategy.__init__...")
         self.weights = weights
         self.echo_analyzer = echo_analyzer
+        self.ecosystem_analyzer = ecosystem_analyzer
         self.confluence_threshold = confluence_threshold
         logger.debug(f"{__name__}.ConfluenceStrategy.__init__ completed.")
 
@@ -53,6 +55,11 @@ class ConfluenceStrategy(BaseStrategy):
         logger.debug("Generating echo signal...")
         market_data['echo'] = self.echo_analyzer.generate_signal(market_data)
         logger.info(f"Echo signal generated: {market_data['echo']}")
+
+        # --- Generate Ecosystem Signal ---
+        logger.debug("Generating ecosystem signal...")
+        market_data['ecosystem'] = self.ecosystem_analyzer.generate_signal()
+        logger.info(f"Ecosystem signal generated: {market_data['ecosystem']}")
 
         # --- Dynamic Weight Adjustment for Sentiment Frenzy ---
         local_weights = self.weights.copy() # Work with a copy to avoid side effects
@@ -92,6 +99,14 @@ class ConfluenceStrategy(BaseStrategy):
             logger.warning("Total weight for directional layers is zero. Returning NEUTRAL.")
             logger.debug(f"{__name__}.analyze completed. Result: NEUTRAL")
             return 'NEUTRAL'
+
+        # --- Ecosystem Veto ---
+        # If the ecosystem signal is divergent (-1), penalize the score severely.
+        # This acts as a veto on low-conviction trades.
+        if market_data.get('ecosystem') == -1:
+            penalty = total_weight # A strong penalty
+            score -= penalty
+            logger.info(f"ECOSYSTEM VETO: Divergence detected. Penalizing score by {penalty}. New score: {score}")
 
         normalized_score = score / total_weight
         logger.info(f"Final score: {score}, Total weight: {total_weight}, Normalized score: {normalized_score:.4f}")
