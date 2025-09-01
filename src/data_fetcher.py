@@ -125,10 +125,14 @@ def get_all_metrics(slug: str) -> Dict[str, List[Dict[str, Any]]]:
         logger.critical(f"Halting data collection for {slug} due to failure in fetching critical OHLCV data.")
         return {}
 
+    # Define a valid date range for free Santiment metrics (30-day lag)
+    from_date_32d_str = (to_date - timedelta(days=32)).isoformat().replace('+00:00', 'Z')
+    from_date_31d_str = (to_date - timedelta(days=31)).isoformat().replace('+00:00', 'Z')
+
     # 2. Fetch secondary metrics with graceful degradation.
     parsed_data = {
         "ohlcv": ohlcv_data,
-        "sentiment_balance": fetch_sentiment_balance(slug, from_date_2d_str, to_date_str),
+        "sentiment_balance": fetch_sentiment_balance(slug, from_date_32d_str, from_date_31d_str),
         "exchange_inflow": fetch_exchange_inflow(slug, from_date_30d_str, to_date_str),
         "exchange_outflow": fetch_exchange_outflow(slug, from_date_30d_str, to_date_str),
     }

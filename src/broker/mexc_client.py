@@ -26,27 +26,13 @@ class MexcBroker(BaseBroker):
             raise ValueError("Las credenciales de la API de MEXC deben estar configuradas en las variables de entorno.")
         logger.debug("MexcBroker initialized successfully.")
 
-    def _generate_signature(self, params: Dict) -> Dict:
-        """
-        Generates a signature for a request and adds it to the params dict.
-        MEXC requires the query string to be built from parameters in the order
-        they were added, not alphabetically sorted.
-        """
-        # Add timestamp and recvWindow.
-        params['timestamp'] = int(time.time() * 1000)
-        params['recvWindow'] = 5000
-
-        # Build the query string without sorting.
-        query_string = '&'.join([f"{key}={value}" for key, value in params.items()])
-
-        signature = hmac.new(self.api_secret.encode('utf-8'), query_string.encode('utf-8'), hashlib.sha256).hexdigest()
-
-        # Add signature to the original params dict to be sent with the request
-        params['signature'] = signature
-
-        logger.debug(f"Generated signature for MEXC request. QueryString: '{query_string}', Signature: '{signature}'")
-
-        return params
+    def _sign(self, string_to_sign: str) -> str:
+        """Signs a string using HMAC SHA256."""
+        return hmac.new(
+            self.api_secret.encode('utf-8'),
+            string_to_sign.encode('utf-8'),
+            hashlib.sha256
+        ).hexdigest()
 
     def _get_account_info(self) -> Dict:
         """
@@ -57,7 +43,16 @@ class MexcBroker(BaseBroker):
         endpoint = "/api/v3/account"
         url = BASE_URL + endpoint
 
-        params = self._generate_signature({})
+        timestamp = int(time.time() * 1000)
+        string_to_sign = f"recvWindow=5000&timestamp={timestamp}"
+        signature = self._sign(string_to_sign)
+
+        params = {
+            "recvWindow": 5000,
+            "timestamp": timestamp,
+            "signature": signature,
+        }
+
         headers = {'X-MEXC-APIKEY': self.api_key}
 
         try:
@@ -116,9 +111,12 @@ class MexcBroker(BaseBroker):
             'side': side,
             'type': order_type,
             'quantity': quantity,
+            'recvWindow': 5000,
+            'timestamp': int(time.time() * 1000)
         }
 
-        signed_params = self._generate_signature(params)
+        query_string = '&'.join([f"{key}={value}" for key, value in params.items()])
+        params['signature'] = self._sign(query_string)
 
         headers = {
             'X-MEXC-APIKEY': self.api_key,
@@ -128,7 +126,7 @@ class MexcBroker(BaseBroker):
         try:
             logger.info(f"Colocando orden {side} {order_type} para {quantity} {symbol}...")
             # Per MEXC documentation, for POST /api/v3/order, parameters are sent in the query string.
-            response = requests.post(url, headers=headers, params=signed_params, timeout=15)
+            response = requests.post(url, headers=headers, params=params, timeout=15)
             response.raise_for_status()
             response_data = response.json()
             logger.info(f"Orden colocada con éxito: {response_data}")
@@ -161,9 +159,12 @@ class MexcBroker(BaseBroker):
             'type': order_type,
             'quantity': quantity,
             'stopPrice': stop_price,
+            'recvWindow': 5000,
+            'timestamp': int(time.time() * 1000)
         }
 
-        signed_params = self._generate_signature(params)
+        query_string = '&'.join([f"{key}={value}" for key, value in params.items()])
+        params['signature'] = self._sign(query_string)
 
         headers = {
             'X-MEXC-APIKEY': self.api_key,
@@ -172,7 +173,7 @@ class MexcBroker(BaseBroker):
 
         try:
             logger.info(f"Colocando orden {order_type} para {quantity} {symbol} en {stop_price}...")
-            response = requests.post(url, headers=headers, params=signed_params, timeout=15)
+            response = requests.post(url, headers=headers, params=params, timeout=15)
             response.raise_for_status()
             response_data = response.json()
             logger.info(f"Orden colocada con éxito: {response_data}")
