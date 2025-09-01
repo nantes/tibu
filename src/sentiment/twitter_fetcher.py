@@ -63,43 +63,50 @@ class TwitterFetcher:
                 return cached_tweets
             return []
 
-        try:
-            logger.info(f"Cache for {asset_slug} is stale or empty. Fetching new tweets from Twitter API.")
-            # Use the asset slug for a broader and more robust search, as per the directive.
-            query = f'"{asset_slug}" crypto lang:en -is:retweet'
-            logger.debug(f"Constructed Twitter search query: {query}")
+        retries = 4
+        backoff_in_seconds = 60
 
-            response = self.client.search_recent_tweets(query=query, max_results=max_results)
-            tweets = response.data
+        for i in range(retries):
+            try:
+                logger.info(f"Cache for {asset_slug} is stale or empty. Fetching new tweets from Twitter API (Attempt {i+1}/{retries}).")
+                query = f'"{asset_slug}" crypto lang:en -is:retweet'
+                logger.debug(f"Constructed Twitter search query: {query}")
 
-            if not tweets:
-                logger.info(f"No recent tweets found for query: {query}")
-                # Still update cache time to avoid rapid re-queries for non-existent tweets
-                self.last_fetch_time[cashtag] = time.time()
-                self.cache[cashtag] = []
-                return []
+                response = self.client.search_recent_tweets(query=query, max_results=max_results)
+                tweets = response.data
 
-            tweet_texts = [tweet.text for tweet in tweets]
-            logger.info(f"Successfully fetched {len(tweet_texts)} new tweets for {asset_slug}.")
+                if not tweets:
+                    logger.info(f"No recent tweets found for query: {query}")
+                    self.last_fetch_time[asset_slug] = time.time()
+                    self.cache[asset_slug] = []
+                    return []
 
-            # Update cache and timestamp
-            self.cache[asset_slug] = tweet_texts
-            self.last_fetch_time[asset_slug] = time.time()
+                tweet_texts = [tweet.text for tweet in tweets]
+                logger.info(f"Successfully fetched {len(tweet_texts)} new tweets for {asset_slug}.")
 
-            return tweet_texts
+                self.cache[asset_slug] = tweet_texts
+                self.last_fetch_time[asset_slug] = time.time()
+                return tweet_texts
 
-        except tweepy.errors.TweepyException as e:
-            logger.error(f"A Tweepy error occurred while fetching tweets for {asset_slug}: {e}", exc_info=True)
-            if cached_tweets:
-                logger.warning(f"Using stale cache for {asset_slug} due to Tweepy API error.")
-                return cached_tweets
-            return []
-        except Exception as e:
-            logger.error(f"An unexpected error occurred in fetch_tweets_for_asset for {asset_slug}: {e}", exc_info=True)
-            if cached_tweets:
-                logger.warning(f"Using stale cache for {asset_slug} due to an unexpected error.")
-                return cached_tweets
-            return []
+            except tweepy.errors.TooManyRequests:
+                wait_time = backoff_in_seconds * (2 ** i)
+                logger.warning(f"Twitter API rate limit exceeded for {asset_slug}. Waiting for {wait_time} seconds before retrying.")
+                time.sleep(wait_time)
+                continue
+
+            except tweepy.errors.TweepyException as e:
+                logger.error(f"A non-rate-limit Tweepy error occurred while fetching tweets for {asset_slug}: {e}", exc_info=True)
+                break # Break on other Tweepy errors
+
+            except Exception as e:
+                logger.error(f"An unexpected error occurred in fetch_tweets_for_asset for {asset_slug}: {e}", exc_info=True)
+                break # Break on unexpected errors
+
+        logger.error(f"Failed to fetch tweets for {asset_slug} after {retries} attempts.")
+        if cached_tweets:
+            logger.warning(f"Returning stale cache for {asset_slug} after all fetch attempts failed.")
+            return cached_tweets
+        return []
 
 if __name__ == '__main__':
     # Example usage for testing.
