@@ -64,20 +64,6 @@ def fetch_ohlcv(slug: str, from_date_str: str, to_date_str: str) -> List[Dict[st
         logger.critical(f"CRITICAL: An unexpected error occurred while fetching OHLCV for {slug}: {e}", exc_info=True)
         return []
 
-def fetch_social_volume(slug: str, from_date_str: str, to_date_str: str) -> List[Dict[str, Any]]:
-    """Fetches social_volume_total. A failure will be logged as a WARNING."""
-    if not _get_api_key(): return []
-    query = f"""{{ getMetric(metric: "social_volume_total") {{ timeseriesData(slug: "{slug}", from: "{from_date_str}", to: "{to_date_str}", interval: "1d") {{ datetime value }} }} }}"""
-    try:
-        logger.info(f"Fetching metric: social_volume_total for {slug}...")
-        response = san.graphql.execute_gql(query)
-        data = response.get('getMetric', {}).get('timeseriesData', [])
-        logger.info("Successfully fetched social_volume_total.")
-        return data
-    except Exception as e:
-        logger.warning(f"WARNING: Could not fetch 'social_volume_total' for {slug}. Reason: {e}. Proceeding without it.")
-        return []
-
 def fetch_sentiment_balance(slug: str, from_date_str: str, to_date_str: str) -> List[Dict[str, Any]]:
     """Fetches sentiment_balance_total. A failure will be logged as a WARNING."""
     if not _get_api_key(): return []
@@ -142,7 +128,6 @@ def get_all_metrics(slug: str) -> Dict[str, List[Dict[str, Any]]]:
     # 2. Fetch secondary metrics with graceful degradation.
     parsed_data = {
         "ohlcv": ohlcv_data,
-        "social_volume": fetch_social_volume(slug, from_date_2d_str, to_date_str),
         "sentiment_balance": fetch_sentiment_balance(slug, from_date_2d_str, to_date_str),
         "exchange_inflow": fetch_exchange_inflow(slug, from_date_30d_str, to_date_str),
         "exchange_outflow": fetch_exchange_outflow(slug, from_date_30d_str, to_date_str),

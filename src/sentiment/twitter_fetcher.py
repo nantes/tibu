@@ -11,13 +11,13 @@ class TwitterFetcher:
     """
     A class to fetch tweets for a given asset's cashtag, with caching.
     """
-    def __init__(self, cache_duration_seconds: int = 600):
+    def __init__(self, cache_duration_seconds: int = 1800):
         """
         Initializes the TwitterFetcher.
 
         Args:
             cache_duration_seconds (int): The duration in seconds to cache results.
-                                          Defaults to 600 (10 minutes).
+                                          Defaults to 1800 (30 minutes).
         """
         self.bearer_token: Optional[str] = os.getenv('TWITTER_BEARER_TOKEN')
         self.client: Optional[tweepy.Client] = None

@@ -55,9 +55,8 @@ class TestMexcClient(unittest.TestCase):
         # Re-create the signature to verify it's correct
         signature = sent_params.pop('signature')
 
-        # The signing logic sorts the parameters, so we must too
-        sorted_params = sorted(sent_params.items())
-        query_string = '&'.join([f"{key}={value}" for key, value in sorted_params])
+        # The signing logic does NOT sort the parameters, so we must not either.
+        query_string = '&'.join([f"{key}={value}" for key, value in sent_params.items()])
 
         expected_signature = hmac.new('test_secret'.encode('utf-8'), query_string.encode('utf-8'), hashlib.sha256).hexdigest()
         self.assertEqual(signature, expected_signature)
