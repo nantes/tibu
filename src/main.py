@@ -31,8 +31,6 @@ from src.data.context import MarketDataContext
 from src.analysis import AnalysisEngine
 from src.strategies import STRATEGY_MAP
 from src.derivatives.analyzer import analyze_derivatives_data
-from src.sentiment.news_analyzer import fetch_asset_news, get_vader_sentiment_score
-from src.sentiment.social_fetcher import SocialFetcher
 from src.signals.derivatives import get_derivatives_signal
 from src.signals.sentiment import SentimentAnalyzer
 from src.signals.echo import EchoAnalyzer
@@ -83,10 +81,6 @@ class TiburonBot:
         logger.info("Iniciando y cargando estado de SentimentAnalyzer...")
         self.sentiment_analyzer = SentimentAnalyzer()
         logger.info("SentimentAnalyzer listo.")
-
-        logger.info("Iniciando SocialFetcher...")
-        self.social_fetcher = SocialFetcher()
-        logger.info("SocialFetcher listo.")
 
         logger.info("Iniciando y cacheando firmas de EchoAnalyzer...")
         self.echo_analyzer = EchoAnalyzer(
@@ -231,18 +225,10 @@ class TiburonBot:
         derivatives_metrics = analyze_derivatives_data(all_data)
         signals['derivatives'] = get_derivatives_signal(derivatives_metrics)
         
-        news = fetch_asset_news(target_slug)
-        news_score = get_vader_sentiment_score(news)
-        logger.info(f"News sentiment score: {news_score:.4f}")
-        
-        stocktwits_symbol = self.config_manager.get_stocktwits_symbol(target_slug)
-        messages = self.social_fetcher.fetch_social_messages_for_asset(stocktwits_symbol)
-        social_score = get_vader_sentiment_score(messages)
-        logger.info(f"Social media score (Stocktwits): {social_score:.4f}")
-        
-        signals['sentiment'] = self.sentiment_analyzer.analyze_sentiment(
-            news_score=news_score,
-            social_score=social_score
+        signals['sentiment'] = self.sentiment_analyzer.get_fused_sentiment(
+            asset_slug=target_slug,
+            asset_cashtag=self.config_manager.get_target_cashtag(),
+            stocktwits_symbol=self.config_manager.get_stocktwits_symbol(target_slug)
         )
         
         if mexc_symbol and all_data:

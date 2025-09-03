@@ -82,14 +82,26 @@
     },
     "volatility_min_threshold_pct": 0.5,
     "volatility_max_threshold_pct": 5.0,
-    "sentiment_fusion_weights": {
-        "social": 0.6,
-        "news": 0.4
+    "sentiment": {
+        "sources": [
+            "newsapi",
+            "stocktwits"
+        ],
+        "weights": {
+            "newsapi": 0.4,
+            "stocktwits": 0.6
+        },
+        "frenzy_threshold": 2.98,
+        "frenzy_multiplier": 2.51,
+        "baseline_window": 200,
+        "extreme_threshold": 0.5,
+        "newsapi": {
+            "query": "{asset_name} OR {asset_cashtag}"
+        },
+        "stocktwits": {
+            "limit": 30
+        }
     },
-    "sentiment_frenzy_threshold": 2.98,
-    "sentiment_frenzy_multiplier": 2.51,
-    "sentiment_baseline_window": 200,
-    "EXTREME_SENTIMENT_THRESHOLD": 0.5,
     "stop_loss_pct": 0.02,
     "take_profit_pct": 0.04,
     "long_term_sma_period": 200,

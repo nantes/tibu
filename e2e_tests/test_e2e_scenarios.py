@@ -36,11 +36,9 @@ class TestE2EScenarios(unittest.TestCase):
         self.patchers = {
             'ConfigManager': patch('src.main.ConfigManager'),
             'MexcBroker': patch('src.main.MexcBroker'),
-            'SocialFetcher': patch('src.main.SocialFetcher'),
             'get_all_metrics': patch('src.main.get_all_metrics'),
             'get_funding_rate_history': patch('src.main.get_funding_rate_history'),
             'get_open_interest_history': patch('src.main.get_open_interest_history'),
-            'fetch_asset_news': patch('src.main.fetch_asset_news'),
             'get_technical_signal': patch('src.main.AnalysisEngine.get_technical_signal'),
             'get_microstructure_signal': patch('src.main.get_microstructure_signal'),
             'record_trade': patch('src.main.record_trade'),
@@ -84,14 +82,10 @@ class TestE2EScenarios(unittest.TestCase):
         mock_broker_instance.get_usdt_balance.return_value = 10000.0
         mock_broker_instance.place_order.return_value = {'orderId': '12345'}
 
-        mock_social_fetcher_instance = self.mocks['SocialFetcher'].return_value
-        mock_social_fetcher_instance.fetch_social_messages_for_asset.return_value = ["$BTC is dead, selling everything!", "Total panic in the market for #Bitcoin"]
-
         self.mocks['get_all_metrics'].return_value = self.mock_santiment_data
         # Price down, OI up, funding negative -> Bullish
         self.mocks['get_funding_rate_history'].return_value = [{'datetime': '2025-08-24T01:00:00Z', 'value': -0.1}]
         self.mocks['get_open_interest_history'].return_value = [{'datetime': '2025-08-24T00:00:00Z', 'value': 900}, {'datetime': '2025-08-24T01:00:00Z', 'value': 1000}]
-        self.mocks['fetch_asset_news'].return_value = ["Bitcoin is crashing, horrible outlook!"]
         self.mocks['get_technical_signal'].return_value = 1
         self.mocks['get_microstructure_signal'].return_value = 1
         self.mocks['detect_market_regime'].return_value = "Uptrend"

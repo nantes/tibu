@@ -1,44 +1,45 @@
 import unittest
 from unittest.mock import patch, MagicMock
 import requests
+import os
 
-from src.sentiment.social_fetcher import SocialFetcher, STOCKTWITS_API_URL
+# The new location of the function to test
+from src.sentiment.fetchers.stocktwits_fetcher import get_sentiment_score, STOCKTWITS_API_URL
 
-class TestSocialFetcher(unittest.TestCase):
+class TestStocktwitsFetcher(unittest.TestCase):
 
+    @patch.dict('os.environ', {'STOCKTWITS_ACCESS_TOKEN': 'fake_token'})
     @patch('requests.get')
-    def test_fetch_social_messages_success(self, mock_requests_get):
-        """Test a successful fetch of messages from the Stocktwits API."""
+    def test_get_sentiment_score_success(self, mock_requests_get):
+        """Test a successful fetch and VADER analysis of messages."""
         # Arrange
         mock_response = MagicMock()
         mock_json = {
             "messages": [
-                {"body": "This is a bullish message for $BTC.X"},
-                {"body": "I am selling all my $BTC.X, very bearish."},
-                # Message without a body key
-                {"user": "some_user"}
+                {"body": "This is a great bullish message for $BTC.X"}, # Positive
+                {"body": "I am selling all my $BTC.X, very very bearish."} # Negative
             ]
         }
         mock_response.json.return_value = mock_json
         mock_response.raise_for_status = MagicMock()
         mock_requests_get.return_value = mock_response
 
-        fetcher = SocialFetcher()
         asset_symbol = "BTC.X"
-        expected_url = STOCKTWITS_API_URL.format(symbol=asset_symbol)
 
         # Act
-        messages = fetcher.fetch_social_messages_for_asset(asset_symbol)
+        score = get_sentiment_score(asset_symbol=asset_symbol)
 
         # Assert
-        mock_requests_get.assert_called_once_with(url=expected_url, params={'limit': 30}, timeout=15)
-        self.assertEqual(len(messages), 2)
-        self.assertIn("This is a bullish message for $BTC.X", messages)
-        self.assertIn("I am selling all my $BTC.X, very bearish.", messages)
+        self.assertIsNotNone(score)
+        self.assertIsInstance(score, float)
+        # VADER score for "great bullish" is positive, "very very bearish" is negative.
+        # The average should be close to zero, but not exactly zero.
+        self.assertNotEqual(score, 0.0)
 
+    @patch.dict('os.environ', {'STOCKTWITS_ACCESS_TOKEN': 'fake_token'})
     @patch('requests.get')
-    def test_fetch_no_messages_found(self, mock_requests_get):
-        """Test the case where the API returns an empty list of messages."""
+    def test_get_sentiment_score_no_messages(self, mock_requests_get):
+        """Test that a neutral score of 0.0 is returned for no messages."""
         # Arrange
         mock_response = MagicMock()
         mock_json = {"messages": []}
@@ -46,59 +47,34 @@ class TestSocialFetcher(unittest.TestCase):
         mock_response.raise_for_status = MagicMock()
         mock_requests_get.return_value = mock_response
 
-        fetcher = SocialFetcher()
-        asset_symbol = "DOGE.X"
-
         # Act
-        messages = fetcher.fetch_social_messages_for_asset(asset_symbol)
+        score = get_sentiment_score(asset_symbol="DOGE.X")
 
         # Assert
-        self.assertEqual(len(messages), 0)
+        self.assertEqual(score, 0.0)
 
+    @patch.dict('os.environ', {'STOCKTWITS_ACCESS_TOKEN': 'fake_token'})
     @patch('requests.get')
-    def test_fetch_api_request_exception(self, mock_requests_get):
-        """Test that an empty list is returned on a request exception."""
+    def test_get_sentiment_score_api_error(self, mock_requests_get):
+        """Test that None is returned on API request exception."""
         # Arrange
         mock_requests_get.side_effect = requests.exceptions.RequestException("API is down")
-        fetcher = SocialFetcher()
-        asset_symbol = "ETH.X"
 
         # Act
-        messages = fetcher.fetch_social_messages_for_asset(asset_symbol)
+        score = get_sentiment_score(asset_symbol="ETH.X")
 
         # Assert
-        self.assertEqual(len(messages), 0)
+        self.assertIsNone(score)
 
-    @patch('requests.get')
-    def test_fetch_malformed_response(self, mock_requests_get):
-        """Test that an empty list is returned on a malformed JSON response."""
-        # Arrange
-        mock_response = MagicMock()
-        # Response missing the 'messages' key
-        mock_json = {"data": []}
-        mock_response.json.return_value = mock_json
-        mock_response.raise_for_status = MagicMock()
-        mock_requests_get.return_value = mock_response
-
-        fetcher = SocialFetcher()
-        asset_symbol = "ADA.X"
+    def test_get_sentiment_score_no_token(self):
+        """Test that None is returned if the access token is not configured."""
+        # Arrange - no os.environ patch
 
         # Act
-        messages = fetcher.fetch_social_messages_for_asset(asset_symbol)
+        score = get_sentiment_score(asset_symbol="BTC.X")
 
         # Assert
-        self.assertEqual(len(messages), 0)
-
-    def test_fetch_with_no_symbol(self):
-        """Test that calling fetch with no symbol returns an empty list."""
-        # Arrange
-        fetcher = SocialFetcher()
-
-        # Act
-        messages = fetcher.fetch_social_messages_for_asset("")
-
-        # Assert
-        self.assertEqual(len(messages), 0)
+        self.assertIsNone(score)
 
 if __name__ == '__main__':
     unittest.main()

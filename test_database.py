@@ -3,7 +3,6 @@ import time
 from datetime import datetime, timezone
 from src.database.manager import initialize_database, save_timeseries_data, update_latest_price
 from src.data_fetcher import get_all_metrics
-from src.sentiment.news_analyzer import get_vader_sentiment_score, fetch_asset_news
 from src.config.manager import ConfigManager
 
 def test_database():
