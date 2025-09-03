@@ -11,7 +11,7 @@ class TestMexcClient(unittest.TestCase):
         """Set up a new broker instance for each test, with patched environment variables."""
         self.patcher = patch.dict('os.environ', {
             'MEXC_API_KEY': 'test_key',
-            'MEXC_SECRET_KEY': 'test_secret' # Updated to match the client
+            'MEXC_API_SECRET': 'test_secret'
         })
         self.mock_environ = self.patcher.start()
         self.broker = MexcBroker()

@@ -2,11 +2,13 @@ import os
 import time
 import hmac
 import hashlib
+import json
 import requests
 import logging
 from typing import Dict
 from urllib.parse import urlencode
 from src.broker.base import BaseBroker
+from src.config.manager import ConfigManager
 
 # Módulo de logging para este archivo
 logger = logging.getLogger(__name__)
@@ -32,6 +34,7 @@ class MexcBroker(BaseBroker):
             logger.error("MEXC_API_KEY o MEXC_SECRET_KEY no está configurada ni fue proporcionada directamente.")
             raise ValueError("Las credenciales de la API de MEXC deben estar configuradas o ser inyectadas.")
         
+        self.config_manager = ConfigManager()
         logger.debug("MexcBroker initialized successfully.")
 
     def _sign(self, string_to_sign: str) -> str:
@@ -58,7 +61,7 @@ class MexcBroker(BaseBroker):
 
         # La cadena de consulta final incluye todos los parámetros necesarios.
         # recvWindow es requerido por la API pero no forma parte de la firma aquí.
-        final_query_string = f"{params_to_sign}&recvWindow=5000&signature={signature}"
+        final_query_string = f"{params_to_sign}&recvWindow={self.config_manager.get_mexc_recv_window()}&signature={signature}"
 
         final_url = f"{url}?{final_query_string}"
         headers = {'X-MEXC-APIKEY': self.api_key}
@@ -66,8 +69,13 @@ class MexcBroker(BaseBroker):
         try:
             response = requests.get(final_url, headers=headers, timeout=15)
             response.raise_for_status()
-            logger.debug("_get_account_info completed successfully.")
-            return response.json()
+            try:
+                result = response.json()
+                logger.debug("_get_account_info completed successfully.")
+                return result
+            except json.JSONDecodeError:
+                logger.warning(f"Respuesta corrupta del broker en _get_account_info: No se pudo decodificar el JSON. Respuesta: {response.text}")
+                return {"error": "JSONDecodeError", "data": response.text}
         except requests.exceptions.RequestException as e:
             logger.error(f"Fallo al obtener datos de la cuenta: {e}")
             if hasattr(e, 'response') and e.response:
@@ -99,7 +107,7 @@ class MexcBroker(BaseBroker):
         """Función auxiliar para ejecutar órdenes POST (crear, SL/TP)."""
         uri = "/api/v3/order"
         params['timestamp'] = int(time.time() * 1000)
-        params['recvWindow'] = 5000
+        params['recvWindow'] = self.config_manager.get_mexc_recv_window()
 
         # Para órdenes POST, todos los parámetros se codifican y se firman.
         query_string = urlencode(params)
@@ -111,9 +119,13 @@ class MexcBroker(BaseBroker):
         try:
             response = requests.post(final_url, headers=headers, timeout=15)
             response.raise_for_status()
-            response_data = response.json()
-            logger.info(f"Orden colocada con éxito: {response_data}")
-            return response_data
+            try:
+                response_data = response.json()
+                logger.info(f"Orden colocada con éxito: {response_data}")
+                return response_data
+            except json.JSONDecodeError:
+                logger.warning(f"Respuesta corrupta del broker en _execute_order: No se pudo decodificar el JSON. Respuesta: {response.text}")
+                return {"error": "JSONDecodeError", "data": response.text}
         except requests.exceptions.RequestException as e:
             logger.error(f"Fallo al colocar la orden para {params.get('symbol')}: {e}")
             if hasattr(e, 'response') and e.response:
