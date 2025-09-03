@@ -39,10 +39,14 @@ class SocialFetcher:
 
         logger.info(f"Fetching new messages for {asset_symbol} from Stocktwits API...")
         url = STOCKTWITS_API_URL.format(symbol=asset_symbol)
-        params = {'limit': limit, 'access_token': self.access_token}
+
+        headers = {
+            'Authorization': f'Bearer {self.access_token}'
+        }
+        params = {'limit': limit}
 
         try:
-            response = requests.get(url=url, params=params, timeout=15)
+            response = requests.get(url=url, headers=headers, params=params, timeout=15)
             response.raise_for_status()
             data = response.json()
 
