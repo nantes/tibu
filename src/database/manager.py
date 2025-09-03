@@ -124,7 +124,7 @@ def save_timeseries_data(symbol: str, data: dict, vader_score: float, db_file: s
             merged_df = merged_df.join(df, how='left')
 
     # Fill NaNs that may result from different time intervals
-    merged_df.fillna(method='ffill', inplace=True)
+    merged_df.ffill(inplace=True)
 
     # Calculate onchain_netflow
     if 'exchange_inflow' in merged_df.columns and 'exchange_outflow' in merged_df.columns:

@@ -3,6 +3,7 @@
     "target_slug": "bitcoin",
     "target_cashtag": "$BTC",
     "paper_trading_mode": true,
+    "mexc_recv_window": 5000,
     "full_cycle_interval_seconds": 1800,
     "light_cycle_enabled": true,
     "light_cycles_per_full_cycle": 10,
