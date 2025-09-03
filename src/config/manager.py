@@ -135,6 +135,17 @@ class ConfigManager:
         # Fallback for old format or if slug is missing
         return slug_map if isinstance(slug_map, str) else 'BTCUSDT'
 
+    def get_stocktwits_symbol(self, slug: str) -> str:
+        """
+        Gets the Stocktwits symbol for a given asset slug.
+        Stocktwits uses a ".X" suffix for crypto (e.g., "BTC.X").
+        """
+        asset_map = self.get_symbol_mapping()
+        slug_map = asset_map.get(slug)
+        if isinstance(slug_map, dict):
+            return slug_map.get('stocktwits', 'BTC.X')
+        return 'BTC.X' # Default fallback
+
     def get_strategy_config(self) -> dict:
         """Returns the strategy configuration."""
         return self.config.get('strategy', {})
@@ -170,6 +181,11 @@ class ConfigManager:
         if 'sentiment_frenzy_multiplier' not in self.config:
             logger.warning("'sentiment_frenzy_multiplier' not in config. Returning default value 1.0.")
         return self.config.get('sentiment_frenzy_multiplier', 1.0)
+
+    def get_fng_aggression_factor(self) -> float:
+        """Returns the Fear & Greed aggression factor."""
+        # Defaults to 0.1 (a 10% adjustment on the threshold)
+        return self.config.get('fng_aggression_factor', 0.1)
 
     def get_sentiment_baseline_window(self) -> int:
         """Returns the historical window size for the sentiment baseline calculation."""

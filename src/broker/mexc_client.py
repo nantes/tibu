@@ -50,18 +50,17 @@ class MexcBroker(BaseBroker):
         Recupera la información de la cuenta.
         Utiliza la lógica del "Diente de Judas": firma únicamente el timestamp.
         """
-        logger.debug("Executing _get_account_info...")
+        logger.debug("Executing _get_account_info with corrected Judas Tooth logic...")
         uri = "/api/v3/account"
         url = f"{BASE_URL}{uri}"
         timestamp = str(int(time.time() * 1000))
 
-        # La cadena a firmar contiene solo el timestamp.
+        # La cadena a firmar contiene solo el timestamp, según el genoma funcional.
         params_to_sign = f"timestamp={timestamp}"
         signature = self._sign(params_to_sign)
 
-        # La cadena de consulta final incluye todos los parámetros necesarios.
-        # recvWindow es requerido por la API pero no forma parte de la firma aquí.
-        final_query_string = f"{params_to_sign}&recvWindow={self.config_manager.get_mexc_recv_window()}&signature={signature}"
+        # La cadena de consulta final ya no incluye el recvWindow corruptor.
+        final_query_string = f"{params_to_sign}&signature={signature}"
 
         final_url = f"{url}?{final_query_string}"
         headers = {'X-MEXC-APIKEY': self.api_key}

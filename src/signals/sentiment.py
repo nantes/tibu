@@ -104,25 +104,25 @@ class SentimentAnalyzer:
         logger.debug(f"{__name__}.recalculate_baseline completed.")
 
 
-    def analyze_sentiment(self, news_score: float, twitter_score: float) -> dict:
+    def analyze_sentiment(self, news_score: float, social_score: float) -> dict:
         """
-        Analyzes the current sentiment by fusing news and Twitter scores,
+        Analyzes the current sentiment by fusing news and generic social media scores,
         detects frenzies, and generates a trading signal.
 
         :param news_score: The sentiment score from news headlines.
-        :param twitter_score: The sentiment score from Twitter.
+        :param social_score: The sentiment score from a social media source (e.g., Stocktwits).
         :return: A dictionary containing the signal, fused_score, and frenzy_mode_active status.
         """
         logger.debug(f"Executing {__name__}.analyze_sentiment...")
         news_score = news_score or 0.0
-        twitter_score = twitter_score or 0.0
+        social_score = social_score or 0.0
 
         # Get weights from config, with defaults as per the directive
         news_weight = self.weights.get('news', 0.3)
-        twitter_weight = self.weights.get('twitter', 0.7)
+        social_weight = self.weights.get('social', 0.7)
 
         # Fusion calculation
-        fused_score = (news_score * news_weight) + (twitter_score * twitter_weight)
+        fused_score = (news_score * news_weight) + (social_score * social_weight)
 
         # Frenzy mode detection
         frenzy_mode_active = False
@@ -140,7 +140,7 @@ class SentimentAnalyzer:
 
         logger.debug("--- Sentiment Fusion Analysis ---")
         logger.debug(f"  News Score:      {news_score:.4f} (Weight: {news_weight})")
-        logger.debug(f"  Twitter Score:   {twitter_score:.4f} (Weight: {twitter_weight})")
+        logger.debug(f"  Social Score:    {social_score:.4f} (Weight: {social_weight})")
         logger.debug(f"  Fused Score:     {fused_score:.4f}")
         logger.debug(f"  Baseline Mean:   {self.baseline_mean:.4f}")
         logger.debug(f"  Baseline Std Dev:{self.baseline_std:.4f}")
