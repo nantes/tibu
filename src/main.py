@@ -4,7 +4,21 @@ import pandas as pd
 import threading
 from datetime import datetime, timezone, timedelta
 from dotenv import load_dotenv
+from pathlib import Path
 import logging
+
+# --- SISTEMA RESPIRATORIO AUTÓNOMO ---
+# La cría ahora busca su identidad en su propia guarida, de forma explícita.
+# Esto elimina toda ambigüedad ambiental.
+try:
+    dotenv_path = Path(__file__).resolve().parent.parent / '.env'
+    if dotenv_path.is_file():
+        load_dotenv(dotenv_path=dotenv_path)
+except Exception as e:
+    # Log critical failure if .env loading fails, but don't print autopsy to console
+    logging.critical(f"Error catastrófico al cargar el archivo .env: {e}", exc_info=True)
+    # The bot will fail later on broker init, which is the desired behavior.
+# --- FIN DEL SISTEMA RESPIRATORIO ---
 
 # Local module imports
 from src.config.manager import ConfigManager
@@ -15,12 +29,11 @@ from src.data.price_fetcher import get_live_price
 from src.database.manager import initialize_database, save_timeseries_data, update_latest_price
 from src.data.context import MarketDataContext
 from src.analysis import AnalysisEngine
-from src.strategies import STRATEGY_MAP # Import the new strategy map
+from src.strategies import STRATEGY_MAP
 from src.derivatives.analyzer import analyze_derivatives_data
 from src.sentiment.news_analyzer import fetch_asset_news, get_vader_sentiment_score
 from src.sentiment.twitter_fetcher import TwitterFetcher
 from src.signals.derivatives import get_derivatives_signal
-from src.sentiment.news_analyzer import fetch_asset_news
 from src.signals.sentiment import SentimentAnalyzer
 from src.signals.echo import EchoAnalyzer
 from src.correlation.analyzer import EcosystemAnalyzer
@@ -37,32 +50,28 @@ from src.trade_recorder.performance_analyzer import analyze_performance
 from src.market_regime.detector import detect_market_regime
 
 # Setup logger for this module
+# Logger setup must happen AFTER loading .env in case of log level config
+setup_logger()
 logger = logging.getLogger(__name__)
 
 class TiburonBot:
     def __init__(self):
         """Initializes the bot, loading configuration and setting up components."""
         logger.debug("Executing TiburonBot.__init__...")
-        setup_logger()
-        load_dotenv()
 
         logger.info("Iniciando ConfigManager...")
         self.config_manager = ConfigManager()
         logger.info("ConfigManager listo.")
 
-        # --- Pre-flight checks for critical configurations ---
-        # (Coinglass API key check removed as it's no longer used)
         logger.info("Pre-flight checks complete.")
-        # --- End of pre-flight checks ---
 
-        # Initialize Broker
         try:
             logger.info("Iniciando Broker...")
             self.broker = MexcBroker()
             logger.info("Broker listo.")
         except ValueError as e:
             logger.critical(f"Error al inicializar el broker: {e}")
-            raise  # Re-raise to stop the bot from starting
+            raise
 
         db_path = self.config_manager.get_database_path()
         logger.info("Iniciando DatabaseManager...")
@@ -87,7 +96,6 @@ class TiburonBot:
         self.ecosystem_analyzer = EcosystemAnalyzer()
         logger.info("EcosystemAnalyzer listo.")
 
-        # Heartbeat state
         self.state_lock = threading.Lock()
         self.status = "INICIALIZANDO"
         self.next_full_cycle_timestamp = time.time()
@@ -110,10 +118,10 @@ class TiburonBot:
                     status_line = f"Próximo ciclo completo en: {full_cycle_min} minutos. Próximo ciclo ligero en: {light_cycle_min} minutos."
                     logger.info(f"(heartbeat) - STATE: {self.status}. {status_line}")
 
-                time.sleep(10) # Heartbeat every 10 seconds
+                time.sleep(10)
             except Exception as e:
                 logger.error(f"Error in heartbeat thread: {e}", exc_info=True)
-                time.sleep(10) # Avoid rapid-fire error loops
+                time.sleep(10)
 
     def run_light_cycle(self):
         """
@@ -135,13 +143,11 @@ class TiburonBot:
             return
 
         logger.debug("Updating market context with latest data...")
-        # Get symbol for context instantiation
         mexc_symbol = self.config_manager.get_mexc_symbol(target_slug)
         if not mexc_symbol:
             logger.error(f"No MEXC symbol mapping found for slug {target_slug} in light cycle. Skipping.")
             return
 
-        # Instantiate to fulfill directive, even if temporary
         _ = MarketDataContext(price_df, pair_symbol=mexc_symbol)
         logger.info("--- Ciclo ligero completado. El depredador sigue acechando. ---")
         logger.debug("TiburonBot.run_light_cycle completed successfully.")
@@ -174,7 +180,6 @@ class TiburonBot:
         if not funding_rate_history or not open_interest_history:
             logger.warning("Derivatives metrics are incomplete. Continuing without them.")
 
-        # Merge data from all sources
         all_data = {**santiment_data, **derivatives_data}
 
         logger.debug("Creating market context...")
@@ -183,7 +188,6 @@ class TiburonBot:
             logger.critical("Price data is empty. Skipping cycle.")
             return
 
-        # Get symbol for context and later use
         mexc_symbol = self.config_manager.get_mexc_symbol(target_slug)
         if not mexc_symbol:
             logger.error(f"No MEXC symbol mapping found for slug {target_slug}. Skipping trade.")
@@ -201,82 +205,62 @@ class TiburonBot:
         logger.debug("Analyzing all layers...")
         regime_weights = self.config_manager.get_weights_for_regime(regime=current_regime)
 
-        # --- Dynamic Strategy Loading ---
         strategy_config = self.config_manager.get_strategy_config()
         strategy_name = strategy_config.get("name")
         strategy_params = strategy_config.get("params", {})
-
         strategy_class = STRATEGY_MAP.get(strategy_name)
 
         if not strategy_class:
             logger.critical(f"Strategy '{strategy_name}' not found in STRATEGY_MAP. Aborting.")
             return
 
-        # Inject dependencies that are not in the config file
         strategy_params['weights'] = regime_weights
         strategy_params['echo_analyzer'] = self.echo_analyzer
         strategy_params['ecosystem_analyzer'] = self.ecosystem_analyzer
 
         strategy_instance = strategy_class(**strategy_params)
         engine = AnalysisEngine(strategy=strategy_instance)
-        # --- End of Dynamic Strategy Loading ---
 
         signals = {}
-
-        logger.debug("Getting technical signal...")
         signals['technical'] = engine.get_technical_signal(market_context)
-        logger.debug("Getting derivatives signal...")
         derivatives_metrics = analyze_derivatives_data(all_data)
         signals['derivatives'] = get_derivatives_signal(derivatives_metrics)
-
-        logger.debug("Getting sentiment signal...")
-        # 1. Get News Sentiment
+        
         news = fetch_asset_news(target_slug)
         news_score = get_vader_sentiment_score(news)
         logger.info(f"News sentiment score: {news_score:.4f}")
-
-        # 2. Get Twitter Sentiment
-        # The directive requires using the slug (e.g., "bitcoin") instead of the cashtag ($BTC).
+        
         tweets = self.twitter_fetcher.fetch_tweets_for_asset(target_slug)
         twitter_score = get_vader_sentiment_score(tweets)
         logger.info(f"Twitter sentiment score: {twitter_score:.4f}")
-
-        # 3. Get Fused Sentiment Signal
+        
         signals['sentiment'] = self.sentiment_analyzer.analyze_sentiment(
             news_score=news_score,
             twitter_score=twitter_score
         )
-
-        logger.debug("Persisting time-series data...")
-        # We save the news score as the representative VADER score for historical continuity.
+        
         if mexc_symbol and all_data:
             save_timeseries_data(mexc_symbol, all_data, news_score)
-
-        logger.debug("Getting on-chain signal...")
+        
         onchain_metrics = analyze_onchain_data(all_data)
         signals['onchain'] = get_onchain_signal(onchain_metrics)
-
-        logger.debug("Getting volatility signal...")
+        
         min_volatility = self.config_manager.get_volatility_min_threshold()
         max_volatility = self.config_manager.get_volatility_max_threshold()
         normalized_atr = get_normalized_atr(market_context)
         signals['volatility'] = get_volatility_signal(normalized_atr, min_volatility, max_volatility)
-
-        logger.debug("Getting microstructure signal...")
+        
         signals['microstructure'] = get_microstructure_signal(market_context, self.config_manager.config)
-
-        logger.debug("Analyzing signals for final decision...")
+        
         final_decision = engine.analyze(signals)
         logger.info(f"--- TIBURON-01 FINAL DECISION: {final_decision} ---")
 
         if final_decision in ['LONG', 'SHORT']:
             self._execute_trade(final_decision, price_df, signals, current_regime)
 
-        logger.debug("Managing open positions and learning...")
         current_price = price_df['close'].iloc[-1] if not price_df.empty else None
         if current_price:
             check_and_update_trades(current_price, self.config_manager)
-            logger.debug("Refreshing EchoAnalyzer cache...")
             self.echo_analyzer.refresh_cache()
 
         analyze_performance()
@@ -347,7 +331,6 @@ class TiburonBot:
         """The main execution loop for the trading bot."""
         logger.debug("Executing TiburonBot.run...")
 
-        # Start the heartbeat thread
         heartbeat_thread = threading.Thread(target=self._heartbeat, daemon=True)
         heartbeat_thread.start()
         logger.info("Heartbeat thread started.")
@@ -359,7 +342,6 @@ class TiburonBot:
             light_interval = self.config_manager.get_light_cycle_interval()
             light_enabled = self.config_manager.is_light_cycle_enabled()
 
-            # Initialize timestamps to run the first cycle immediately.
             now = time.time()
             with self.state_lock:
                 self.next_full_cycle_timestamp = now
@@ -368,7 +350,6 @@ class TiburonBot:
             while True:
                 try:
                     now = time.time()
-
                     time_to_full = max(0, self.next_full_cycle_timestamp - now)
                     time_to_light = float('inf')
                     if light_enabled:
@@ -381,8 +362,7 @@ class TiburonBot:
                             self.status = "ACECHANDO"
                         time.sleep(sleep_duration)
 
-                    # After sleeping, check which cycle is due. Full cycle has priority.
-                    now = time.time() # Refresh current time after sleep
+                    now = time.time()
                     if now >= self.next_full_cycle_timestamp:
                         with self.state_lock:
                             self.status = "CAZANDO (CICLO COMPLETO)"
@@ -395,7 +375,7 @@ class TiburonBot:
                     elif light_enabled and now >= self.next_light_cycle_timestamp:
                         with self.state_lock:
                             self.status = "ACECHANDO (CICLO LIGERO)"
-                        self.run_light_cycle() # This method logs its own completion
+                        self.run_light_cycle()
                         with self.state_lock:
                             self.next_light_cycle_timestamp = time.time() + light_interval
 
@@ -403,7 +383,7 @@ class TiburonBot:
                     with self.state_lock:
                         self.status = "ERROR CRÍTICO"
                     logger.critical(f"FATAL ERROR occurred during analysis cycle: {e}", exc_info=True)
-                    time.sleep(60) # Cooldown period after a fatal error
+                    time.sleep(60)
         finally:
             with self.state_lock:
                 self.status = "APAGANDO"
