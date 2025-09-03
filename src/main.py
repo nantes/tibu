@@ -112,10 +112,12 @@ class TiburonBot:
                     time_to_full = max(0, self.next_full_cycle_timestamp - now)
                     time_to_light = max(0, self.next_light_cycle_timestamp - now)
 
-                    full_cycle_min = round(time_to_full / 60)
-                    light_cycle_min = round(time_to_light / 60)
-
-                    status_line = f"Próximo ciclo completo en: {full_cycle_min} minutos. Próximo ciclo ligero en: {light_cycle_min} minutos."
+                    if self.status == "CAZANDO (CICLO COMPLETO)":
+                        status_line = "Cacería en curso."
+                    else:
+                        full_cycle_min = round(time_to_full / 60)
+                        light_cycle_min = round(time_to_light / 60)
+                        status_line = f"Próximo ciclo completo en: {full_cycle_min} minutos. Próximo ciclo ligero en: {light_cycle_min} minutos."
                     logger.info(f"(heartbeat) - STATE: {self.status}. {status_line}")
 
                 time.sleep(10)

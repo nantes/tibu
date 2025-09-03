@@ -77,6 +77,10 @@ class ConfigManager:
         """Checks if paper trading mode is active. Defaults to True (safe mode)."""
         return self.config.get('paper_trading_mode', True)
 
+    def get_mexc_recv_window(self) -> int:
+        """Returns the MEXC API recvWindow value."""
+        return self.config.get('mexc_recv_window', 5000)
+
     def get_weights_for_regime(self, regime: str) -> dict:
         """
         Returns the weights for the analysis layers for a specific regime.
