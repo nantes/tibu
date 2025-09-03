@@ -82,8 +82,19 @@ class MexcBroker(BaseBroker):
             return {"error": str(e)}
 
     def get_usdt_balance(self) -> float:
-        """Recupera el saldo de USDT libre de la cuenta."""
+        """
+        Recupera el saldo de USDT libre de la cuenta.
+        Si está en modo de paper trading, devuelve un valor fijo para simular fondos.
+        """
         logger.debug("Executing get_usdt_balance...")
+
+        # FASE 27: LA PRIMERA TRANSFUSIÓN
+        # Si estamos en paper trading, inyectamos un saldo falso para permitir la caza.
+        if self.config_manager.is_paper_trading_mode():
+            paper_balance = 10000.0
+            logger.info(f"PAPER TRADING MODE: Returning simulated USDT balance of {paper_balance}")
+            return paper_balance
+
         account_info = self._get_account_info()
         if "error" in account_info or 'balances' not in account_info:
             logger.warning("No se pudo recuperar la información de la cuenta o los saldos para obtener el balance de USDT.")

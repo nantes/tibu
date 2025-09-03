@@ -1,20 +1,21 @@
+import os
 import logging
 import requests
 from typing import List, Optional
 
 logger = logging.getLogger(__name__)
 
-# The public, unauthenticated Stocktwits API endpoint for symbol streams.
 STOCKTWITS_API_URL = "https://api.stocktwits.com/api/2/streams/symbol/{symbol}.json"
 
 class SocialFetcher:
     """
     A class to fetch messages for a given asset symbol from Stocktwits.
-    Note: This implementation does not use caching like the old TwitterFetcher,
-    as the user directive implies a need for a constant, real-time pulse.
     """
     def __init__(self):
-        """Initializes the SocialFetcher."""
+        """Initializes the SocialFetcher, getting the access token from env."""
+        self.access_token = os.getenv('STOCKTWITS_ACCESS_TOKEN')
+        if not self.access_token:
+            logger.warning("STOCKTWITS_ACCESS_TOKEN is not set. API calls will likely fail with 403 Forbidden.")
         logger.debug("SocialFetcher initialized.")
 
     def fetch_social_messages_for_asset(self, asset_symbol: str, limit: int = 30) -> List[str]:
@@ -32,12 +33,16 @@ class SocialFetcher:
             logger.warning("Asset symbol is missing. Cannot fetch social messages.")
             return []
 
+        if not self.access_token:
+            logger.error("Cannot fetch from Stocktwits: access token is not configured.")
+            return []
+
         logger.info(f"Fetching new messages for {asset_symbol} from Stocktwits API...")
         url = STOCKTWITS_API_URL.format(symbol=asset_symbol)
-        params = {'limit': limit}
+        params = {'limit': limit, 'access_token': self.access_token}
 
         try:
-            response = requests.get(url, params=params, timeout=15)
+            response = requests.get(url=url, params=params, timeout=15)
             response.raise_for_status()
             data = response.json()
 
