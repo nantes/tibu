@@ -1,0 +1,40 @@
+import requests
+import logging
+from typing import Optional
+
+logger = logging.getLogger(__name__)
+
+FNG_API_URL = "https://api.alternative.me/fng/"
+
+def get_fear_and_greed_index() -> Optional[int]:
+    """
+    Fetches the latest Fear and Greed Index from alternative.me.
+
+    Returns:
+        Optional[int]: The Fear and Greed Index value (0-100), or None if an error occurs.
+    """
+    logger.debug("Fetching Fear and Greed Index...")
+    try:
+        response = requests.get(FNG_API_URL, timeout=10)
+        response.raise_for_status()
+        data = response.json()
+
+        if "data" in data and len(data["data"]) > 0:
+            fng_value_str = data["data"][0].get("value")
+            if fng_value_str:
+                fng_value = int(fng_value_str)
+                logger.info(f"Successfully fetched Fear and Greed Index: {fng_value}")
+                return fng_value
+            else:
+                logger.warning("'value' key not found in Fear and Greed API response data.")
+                return None
+        else:
+            logger.warning("'data' array not found or empty in Fear and Greed API response.")
+            return None
+
+    except requests.exceptions.RequestException as e:
+        logger.error(f"Error fetching Fear and Greed Index: {e}", exc_info=True)
+        return None
+    except (ValueError, KeyError, IndexError) as e:
+        logger.error(f"Error parsing Fear and Greed Index response: {e}", exc_info=True)
+        return None

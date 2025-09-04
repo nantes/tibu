@@ -13,4 +13,3 @@ optuna
 pytest
 pytest-mock
 requests
-tweepy==4.16.0

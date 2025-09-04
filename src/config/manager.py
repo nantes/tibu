@@ -135,6 +135,17 @@ class ConfigManager:
         # Fallback for old format or if slug is missing
         return slug_map if isinstance(slug_map, str) else 'BTCUSDT'
 
+    def get_stocktwits_symbol(self, slug: str) -> str:
+        """
+        Gets the Stocktwits symbol for a given asset slug.
+        Stocktwits uses a ".X" suffix for crypto (e.g., "BTC.X").
+        """
+        asset_map = self.get_symbol_mapping()
+        slug_map = asset_map.get(slug)
+        if isinstance(slug_map, dict):
+            return slug_map.get('stocktwits', 'BTC.X')
+        return 'BTC.X' # Default fallback
+
     def get_strategy_config(self) -> dict:
         """Returns the strategy configuration."""
         return self.config.get('strategy', {})
@@ -153,31 +164,14 @@ class ConfigManager:
         """Returns the risk percentage per trade."""
         return self.config.get('risk_per_trade_pct', 0.01)
 
-    def get_sentiment_fusion_weights(self) -> dict:
-        """Returns the fusion weights for sentiment analysis."""
-        if 'sentiment_fusion_weights' not in self.config:
-            logger.warning("'sentiment_fusion_weights' not found in config. Returning default value.")
-        return self.config.get('sentiment_fusion_weights', {'santiment': 0.5, 'vader': 0.5})
+    def get_fng_aggression_factor(self) -> float:
+        """Returns the Fear & Greed aggression factor."""
+        # Defaults to 0.1 (a 10% adjustment on the threshold)
+        return self.config.get('fng_aggression_factor', 0.1)
 
-    def get_sentiment_frenzy_threshold(self) -> float:
-        """Returns the threshold for sentiment frenzy mode."""
-        if 'sentiment_frenzy_threshold' not in self.config:
-            logger.warning("'sentiment_frenzy_threshold' not in config. Returning default value 3.0.")
-        return self.config.get('sentiment_frenzy_threshold', 3.0)
-
-    def get_sentiment_frenzy_multiplier(self) -> float:
-        """Returns the multiplier for sentiment frenzy mode."""
-        if 'sentiment_frenzy_multiplier' not in self.config:
-            logger.warning("'sentiment_frenzy_multiplier' not in config. Returning default value 1.0.")
-        return self.config.get('sentiment_frenzy_multiplier', 1.0)
-
-    def get_sentiment_baseline_window(self) -> int:
-        """Returns the historical window size for the sentiment baseline calculation."""
-        return self.config.get('sentiment_baseline_window', 200)
-
-    def get_extreme_sentiment_threshold(self) -> float:
-        """Returns the extreme sentiment threshold."""
-        return self.config.get('EXTREME_SENTIMENT_THRESHOLD', 0.5)
+    def get_sentiment_config(self) -> dict:
+        """Returns the entire sentiment configuration block."""
+        return self.config.get('sentiment', {})
 
     def get_volatility_min_threshold(self) -> float:
         """Returns the minimum volatility threshold in percent."""

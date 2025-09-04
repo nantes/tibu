@@ -76,7 +76,7 @@ class TestMexcClient(unittest.TestCase):
 
         self.assertIn('https://api.mexc.com/api/v3/account', called_url)
         self.assertIn('timestamp', query_params)
-        self.assertIn('recvWindow', query_params)
+        self.assertNotIn('recvWindow', query_params)
         self.assertIn('signature', query_params)
 
         # Re-create the signature to verify it's correct
