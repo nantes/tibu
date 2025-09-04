@@ -48,30 +48,31 @@ class MexcBroker(BaseBroker):
     def _get_account_info(self) -> Dict:
         """
         Recupera la información de la cuenta.
-        Utiliza la lógica del "Diente de Judas": firma únicamente el timestamp.
+        Réplica atómica del genoma "Diente de Judas".
         """
-        logger.debug("Executing _get_account_info...")
+        logger.debug("Executing atomic replica of Judas Tooth genome...")
         uri = "/api/v3/account"
         url = f"{BASE_URL}{uri}"
-        timestamp = str(int(time.time() * 1000))
 
-        # La cadena a firmar contiene solo el timestamp.
+        timestamp = str(int(time.time() * 1000))
         params_to_sign = f"timestamp={timestamp}"
         signature = self._sign(params_to_sign)
+        query_string = f"{params_to_sign}&signature={signature}"
 
-        # La cadena de consulta final incluye todos los parámetros necesarios.
-        # recvWindow es requerido por la API pero no forma parte de la firma aquí.
-        final_query_string = f"{params_to_sign}&recvWindow={self.config_manager.get_mexc_recv_window()}&signature={signature}"
+        final_url = f"{url}?{query_string}"
 
-        final_url = f"{url}?{final_query_string}"
-        headers = {'X-MEXC-APIKEY': self.api_key}
+        # La réplica atómica del genoma funcional incluye Content-Type.
+        headers = {
+            'X-MEXC-APIKEY': self.api_key,
+            'Content-Type': 'application/json'
+        }
 
         try:
             response = requests.get(final_url, headers=headers, timeout=15)
             response.raise_for_status()
             try:
                 result = response.json()
-                logger.debug("_get_account_info completed successfully.")
+                logger.debug("_get_account_info (atomic) completed successfully.")
                 return result
             except json.JSONDecodeError:
                 logger.warning(f"Respuesta corrupta del broker en _get_account_info: No se pudo decodificar el JSON. Respuesta: {response.text}")

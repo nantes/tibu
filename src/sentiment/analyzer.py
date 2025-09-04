@@ -1,152 +1,170 @@
-import pandas as pd
-from collections import deque
-import pickle
-import os
+import importlib
 import logging
-from typing import List, Dict
+import os
+import pickle
+from collections import deque
+
+import pandas as pd
 
 from src.config.manager import ConfigManager
 from src.database.manager import get_historical_fused_sentiment
-from src.sentiment.news_analyzer import get_vader_sentiment_score
 
-STATE_FILE = "data/sentiment_analyzer_state.pkl"
+STATE_FILE = "data/sentiment_analyzer.pkl"
 logger = logging.getLogger(__name__)
 
 class SentimentAnalyzer:
     """
-    Analyzes market sentiment by fusing multiple sources (news and Twitter)
-    and comparing the result to a dynamic baseline, activating a "frenzy mode"
+    Analyzes market sentiment by dynamically fusing multiple configurable sources,
+    comparing the result to a dynamic baseline, and activating a "frenzy mode"
     during extreme deviations.
     """
-    def __init__(self):
-        logger.debug(f"Executing {__name__}.SentimentAnalyzer.__init__...")
-        config = ConfigManager()
-        self.baseline_window = config.get_sentiment_baseline_window()
-        self.frenzy_threshold = config.config.get('sentiment_frenzy_threshold', 2.5)
-        # Weights for the new hypersonic sentiment fusion
-        self.twitter_weight = 0.7
-        self.news_weight = 0.3
 
-        # The state to be persisted
-        self.historical_sentiment = deque(maxlen=self.baseline_window)
-        self.mean = 0
-        self.std_dev = 1
+    def __init__(self, db_file: str = None):
+        logger.debug("Initializing new modular SentimentAnalyzer...")
+        self.config_manager = ConfigManager()
+        self.db_file = db_file or self.config_manager.get_database_path()
 
-        # Attempt to load saved state, otherwise build baseline from scratch
+        # Load the entire sentiment configuration block
+        sentiment_config = self.config_manager.get_sentiment_config()
+        self.sources = sentiment_config.get('sources', [])
+        self.weights = sentiment_config.get('weights', {})
+        self.frenzy_threshold = sentiment_config.get('frenzy_threshold', 2.5)
+        self.extreme_threshold = sentiment_config.get('extreme_threshold', 0.5)
+        self.baseline_window = sentiment_config.get('baseline_window', 200)
+        self.source_configs = {source: sentiment_config.get(source, {}) for source in self.sources}
+
+        # State to be persisted
+        self.historical_fused_scores = deque(maxlen=self.baseline_window)
+        self.baseline_mean = 0.0
+        self.baseline_std = 1.0  # Default to 1 to avoid division by zero
+
         if not self.load_state():
             self.recalculate_baseline()
-        logger.debug(f"{__name__}.SentimentAnalyzer.__init__ completed.")
+        logger.debug("Modular SentimentAnalyzer initialized.")
 
     def save_state(self):
         """Saves the analyzer's state to a file."""
-        logger.debug(f"Executing {__name__}.save_state...")
-        state = {
-            'historical_sentiment': list(self.historical_sentiment),
-            'mean': self.mean,
-            'std_dev': self.std_dev
-        }
+        logger.debug("Saving SentimentAnalyzer state...")
         try:
             with open(STATE_FILE, 'wb') as f:
+                state = {
+                    'historical_fused_scores': list(self.historical_fused_scores),
+                    'baseline_mean': self.baseline_mean,
+                    'baseline_std': self.baseline_std
+                }
                 pickle.dump(state, f)
-            logger.info("SentimentAnalyzer state saved.")
-        except IOError as e:
-            logger.error(f"Fallo en {__name__} al guardar el estado: {e}")
-        logger.debug(f"{__name__}.save_state completed.")
+            logger.info(f"SentimentAnalyzer state saved to {STATE_FILE}")
+        except Exception as e:
+            logger.error(f"Failed to save SentimentAnalyzer state: {e}", exc_info=True)
 
     def load_state(self) -> bool:
         """Loads the analyzer's state from a file."""
-        logger.debug(f"Executing {__name__}.load_state...")
-        if os.path.exists(STATE_FILE):
-            try:
-                with open(STATE_FILE, 'rb') as f:
-                    state = pickle.load(f)
-                self.historical_sentiment = deque(state['historical_sentiment'], maxlen=self.baseline_window)
-                self.mean = state['mean']
-                self.std_dev = state['std_dev']
-                logger.info("SentimentAnalyzer state loaded from file.")
-                logger.debug(f"{__name__}.load_state completed successfully.")
-                return True
-            except (IOError, pickle.UnpicklingError, KeyError) as e:
-                logger.error(f"Fallo en {__name__} al cargar el estado, se recalculará la línea de base. Error: {e}")
-                os.remove(STATE_FILE) # Remove corrupted file
-                logger.debug(f"{__name__}.load_state completed with failure.")
-                return False
-        logger.debug(f"{__name__}.load_state completed, file not found.")
-        return False
+        logger.debug("Loading SentimentAnalyzer state...")
+        if not os.path.exists(STATE_FILE):
+            logger.info(f"State file not found at {STATE_FILE}. Will build baseline from scratch.")
+            return False
+        try:
+            with open(STATE_FILE, 'rb') as f:
+                state = pickle.load(f)
+            self.historical_fused_scores = deque(state['historical_fused_scores'], maxlen=self.baseline_window)
+            self.baseline_mean = state['baseline_mean']
+            self.baseline_std = state.get('baseline_std', 1.0) # aget for backwards compatibility
+            if self.baseline_std == 0: self.baseline_std = 1.0 # Ensure not zero
+            logger.info("SentimentAnalyzer state loaded successfully.")
+            return True
+        except Exception as e:
+            logger.critical(f"Failed to load state from {STATE_FILE}, deleting corrupt file. Error: {e}", exc_info=True)
+            os.remove(STATE_FILE)
+            return False
 
     def recalculate_baseline(self):
-        """
-        (Re)calculates the historical baseline for sentiment from the database.
-        """
-        logger.debug(f"Executing {__name__}.recalculate_baseline...")
+        """(Re)calculates the historical baseline for sentiment from the database."""
         logger.info("Recalculating sentiment baseline from database...")
-        historical_data = get_historical_fused_sentiment()
-        if historical_data.empty:
-            logger.warning("No historical sentiment data found to build baseline.")
-            logger.debug(f"{__name__}.recalculate_baseline completed early, no data.")
+        historical_data = get_historical_fused_sentiment(db_file=self.db_file)
+        if historical_data.empty or len(historical_data) < 2:
+            logger.warning("Not enough historical sentiment data to build baseline.")
             return
 
-        if len(historical_data) > self.baseline_window:
-            recent_data = historical_data.tail(self.baseline_window)
-        else:
-            recent_data = historical_data
+        self.historical_fused_scores.extend(historical_data.tail(self.baseline_window))
+        if len(self.historical_fused_scores) > 1:
+            series = pd.Series(list(self.historical_fused_scores))
+            self.baseline_mean = series.mean()
+            self.baseline_std = series.std()
+            if pd.isna(self.baseline_std) or self.baseline_std == 0:
+                self.baseline_std = 1.0
+        logger.info(f"Sentiment baseline recalculated. Mean: {self.baseline_mean:.4f}, Std Dev: {self.baseline_std:.4f}")
 
-        self.historical_sentiment.extend(recent_data)
-
-        if self.historical_sentiment:
-            self.mean = pd.Series(self.historical_sentiment).mean()
-            self.std_dev = pd.Series(self.historical_sentiment).std()
-            if self.std_dev == 0 or pd.isna(self.std_dev):
-                self.std_dev = 1
-        logger.info(f"Sentiment baseline recalculated. Mean: {self.mean:.4f}, Std Dev: {self.std_dev:.4f}")
-        logger.debug(f"{__name__}.recalculate_baseline completed.")
-
-    def analyze_sentiment(self, news_headlines: List[str], tweet_texts: List[str]) -> Dict:
+    def get_fused_sentiment(self, **kwargs) -> dict:
         """
-        Analyzes the latest sentiment data by fusing news and Twitter sentiment,
-        then comparing it against the historical baseline.
+        Dynamically fetches sentiment from all configured sources, fuses them,
+        and generates a trading signal.
 
         Args:
-            news_headlines (List[str]): A list of news headlines.
-            tweet_texts (List[str]): A list of recent tweet texts.
+            **kwargs: Asset-specific identifiers like asset_slug, asset_cashtag, etc.
 
         Returns:
-            A dictionary containing the sentiment signal and frenzy mode status.
+            A dictionary containing the signal, fused_score, and frenzy_mode_active status.
         """
-        logger.debug(f"Executing {__name__}.analyze_sentiment...")
+        logger.debug("Getting fused sentiment from modular sources...")
 
-        # 1. Calculate sentiment scores for each source
-        news_score = get_vader_sentiment_score(news_headlines)
-        twitter_score = get_vader_sentiment_score(tweet_texts)
-        logger.info(f"Raw sentiment scores -> News: {news_score:.4f}, Twitter: {twitter_score:.4f}")
+        # 1. Fetch scores from all active sources
+        scores = {}
+        for source in self.sources:
+            try:
+                module_path = f'src.sentiment.fetchers.{source}_fetcher'
+                fetcher_module = importlib.import_module(module_path)
 
-        # 2. Fuse the scores using the defined weights
-        fused_score = (twitter_score * self.twitter_weight) + (news_score * self.news_weight)
-        logger.info(f"Hypersonic fused sentiment score: {fused_score:.4f}")
+                # Prepare arguments for the specific fetcher
+                fetcher_args = {}
+                source_config = self.source_configs.get(source, {})
+                if source == 'newsapi':
+                    query_template = source_config.get('query', "{asset_slug}")
+                    fetcher_args['query'] = query_template.format(asset_name=kwargs.get('asset_slug'), asset_cashtag=kwargs.get('asset_cashtag'))
+                elif source == 'stocktwits':
+                    fetcher_args['asset_symbol'] = kwargs.get('stocktwits_symbol')
+                    fetcher_args['limit'] = source_config.get('limit', 30)
 
-        # 3. Calculate Z-score against the historical baseline
-        if self.std_dev != 0:
-            z_score = (fused_score - self.mean) / self.std_dev
-        else:
-            z_score = 0
-        logger.debug(f"Z-score: {z_score:.4f}")
+                score = fetcher_module.get_sentiment_score(**fetcher_args)
+                if score is not None:
+                    scores[source] = score
+                    logger.info(f"Received score from '{source}': {score:.4f}")
+            except ImportError:
+                logger.error(f"Could not import fetcher module for source: '{source}'")
+            except Exception as e:
+                logger.error(f"Error occurred while fetching sentiment from source '{source}': {e}", exc_info=True)
 
-        # 4. Determine frenzy mode
-        frenzy_mode_active = abs(z_score) > self.frenzy_threshold
+        if not scores:
+            logger.warning("No sentiment scores could be fetched from any source.")
+            return {"signal": 0, "fused_score": 0.0, "frenzy_mode_active": False}
+
+        # 2. Fuse the scores using configured weights
+        total_score, total_weight = 0.0, 0.0
+        for source, score in scores.items():
+            weight = self.weights.get(source, 0)
+            total_score += score * weight
+            total_weight += weight
+
+        fused_score = total_score / total_weight if total_weight > 0 else 0.0
+        logger.info(f"Fused sentiment score: {fused_score:.4f}")
+
+        # 3. Frenzy mode detection
+        deviation = abs(fused_score - self.baseline_mean)
+        frenzy_mode_active = deviation > (self.frenzy_threshold * self.baseline_std)
         if frenzy_mode_active:
-            logger.info(f"Sentiment frenzy mode activated. Z-score {z_score:.4f} exceeds threshold {self.frenzy_threshold}")
+            logger.info(f"Sentiment frenzy mode ACTIVE. Deviation {deviation:.4f} > Threshold {self.frenzy_threshold * self.baseline_std:.4f}")
 
-        # 5. Normalize the z_score to a -1 to 1 signal
-        signal = max(-1, min(1, z_score))
+        # 4. Contrarian signal generation
+        signal = 0
+        if fused_score >= self.extreme_threshold:
+            signal = -1  # Extreme Greed -> SELL
+        elif fused_score <= -self.extreme_threshold:
+            signal = 1  # Extreme Fear -> BUY
 
-        # 6. Update historical data with the new fused score for the next cycle's baseline
-        self.historical_sentiment.append(fused_score)
+        # 5. Update historical data for next cycle's baseline
+        self.historical_fused_scores.append(fused_score)
 
-        result = {
+        return {
             "signal": signal,
-            "frenzy_mode_active": frenzy_mode_active,
-            "z_score": z_score,
-            "fused_score": fused_score
+            "fused_score": fused_score,
+            "frenzy_mode_active": frenzy_mode_active
         }
-        logger.debug(f"{__name__}.analyze_sentiment completed. Result: {result}")
-        return result

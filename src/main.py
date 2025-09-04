@@ -31,14 +31,14 @@ from src.data.context import MarketDataContext
 from src.analysis import AnalysisEngine
 from src.strategies import STRATEGY_MAP
 from src.derivatives.analyzer import analyze_derivatives_data
-from src.sentiment.news_analyzer import fetch_asset_news, get_vader_sentiment_score
-from src.sentiment.twitter_fetcher import TwitterFetcher
 from src.signals.derivatives import get_derivatives_signal
 from src.signals.sentiment import SentimentAnalyzer
 from src.signals.echo import EchoAnalyzer
 from src.correlation.analyzer import EcosystemAnalyzer
 from src.signals.onchain import get_onchain_signal
 from src.signals.microstructure import get_microstructure_signal
+from src.fear_greed.fetcher import get_fear_and_greed_index
+from src.signals.fear_greed import get_fear_greed_signal
 from src.onchain.analyzer import analyze_onchain_data
 from src.volatility.analyzer import get_normalized_atr, get_volatility_signal
 from src.broker.mexc_client import MexcBroker
@@ -81,10 +81,6 @@ class TiburonBot:
         logger.info("Iniciando y cargando estado de SentimentAnalyzer...")
         self.sentiment_analyzer = SentimentAnalyzer()
         logger.info("SentimentAnalyzer listo.")
-
-        logger.info("Iniciando TwitterFetcher...")
-        self.twitter_fetcher = TwitterFetcher()
-        logger.info("TwitterFetcher listo.")
 
         logger.info("Iniciando y cacheando firmas de EchoAnalyzer...")
         self.echo_analyzer = EchoAnalyzer(
@@ -219,6 +215,7 @@ class TiburonBot:
         strategy_params['weights'] = regime_weights
         strategy_params['echo_analyzer'] = self.echo_analyzer
         strategy_params['ecosystem_analyzer'] = self.ecosystem_analyzer
+        strategy_params['fng_aggression_factor'] = self.config_manager.get_fng_aggression_factor()
 
         strategy_instance = strategy_class(**strategy_params)
         engine = AnalysisEngine(strategy=strategy_instance)
@@ -228,21 +225,14 @@ class TiburonBot:
         derivatives_metrics = analyze_derivatives_data(all_data)
         signals['derivatives'] = get_derivatives_signal(derivatives_metrics)
         
-        news = fetch_asset_news(target_slug)
-        news_score = get_vader_sentiment_score(news)
-        logger.info(f"News sentiment score: {news_score:.4f}")
-        
-        tweets = self.twitter_fetcher.fetch_tweets_for_asset(target_slug)
-        twitter_score = get_vader_sentiment_score(tweets)
-        logger.info(f"Twitter sentiment score: {twitter_score:.4f}")
-        
-        signals['sentiment'] = self.sentiment_analyzer.analyze_sentiment(
-            news_score=news_score,
-            twitter_score=twitter_score
+        signals['sentiment'] = self.sentiment_analyzer.get_fused_sentiment(
+            asset_slug=target_slug,
+            asset_cashtag=self.config_manager.get_target_cashtag(),
+            stocktwits_symbol=self.config_manager.get_stocktwits_symbol(target_slug)
         )
         
         if mexc_symbol and all_data:
-            save_timeseries_data(mexc_symbol, all_data, news_score)
+            save_timeseries_data(mexc_symbol, all_data, signals['sentiment']['fused_score'])
         
         onchain_metrics = analyze_onchain_data(all_data)
         signals['onchain'] = get_onchain_signal(onchain_metrics)
@@ -253,6 +243,10 @@ class TiburonBot:
         signals['volatility'] = get_volatility_signal(normalized_atr, min_volatility, max_volatility)
         
         signals['microstructure'] = get_microstructure_signal(market_context, self.config_manager.config)
+
+        logger.debug("Fetching and processing Fear & Greed signal...")
+        fng_value = get_fear_and_greed_index()
+        signals['fear_greed'] = get_fear_greed_signal(fng_value)
         
         final_decision = engine.analyze(signals)
         logger.info(f"--- TIBURON-01 FINAL DECISION: {final_decision} ---")
