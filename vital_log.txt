@@ -1,0 +1,21 @@
+/home/jules/.pyenv/versions/3.12.11/lib/python3.12/site-packages/pandas_ta/__init__.py:7: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  from pkg_resources import get_distribution, DistributionNotFound
+2025-09-03 16:07:37,049 - INFO - Logger configured. Activity will be logged to console and data/tiburon_activity.log
+2025-09-03 16:07:37,050 - INFO - Iniciando ConfigManager...
+2025-09-03 16:07:37,050 - INFO - ConfigManager listo.
+2025-09-03 16:07:37,050 - INFO - Pre-flight checks complete.
+2025-09-03 16:07:37,050 - INFO - Iniciando Broker...
+2025-09-03 16:07:37,050 - ERROR - MEXC_API_KEY o MEXC_SECRET_KEY no está configurada ni fue proporcionada directamente.
+2025-09-03 16:07:37,050 - CRITICAL - Error al inicializar el broker: Las credenciales de la API de MEXC deben estar configuradas o ser inyectadas.
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/app/src/main.py", line 405, in <module>
+    bot = TiburonBot()
+          ^^^^^^^^^^^^
+  File "/app/src/main.py", line 72, in __init__
+    self.broker = MexcBroker()
+                  ^^^^^^^^^^^^
+  File "/app/src/broker/mexc_client.py", line 35, in __init__
+    raise ValueError("Las credenciales de la API de MEXC deben estar configuradas o ser inyectadas.")
+ValueError: Las credenciales de la API de MEXC deben estar configuradas o ser inyectadas.

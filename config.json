@@ -11,6 +11,7 @@
     "risk_per_trade_pct": 0.01,
     "learning_rate": 0.05,
     "echo_similarity_threshold": 0.8,
+    "fng_aggression_factor": 0.1,
     "strategy": {
         "name": "ConfluenceStrategy",
         "params": {
@@ -21,17 +22,20 @@
         "bitcoin": {
             "mexc": "BTCUSDT",
             "bybit": "BTCUSDT",
-            "kraken": "XBT/USD"
+            "kraken": "XBT/USD",
+            "stocktwits": "BTC.X"
         },
         "ethereum": {
             "mexc": "ETHUSDT",
             "bybit": "ETHUSDT",
-            "kraken": "ETH/USD"
+            "kraken": "ETH/USD",
+            "stocktwits": "ETH.X"
         },
         "solana": {
             "mexc": "SOLUSDT",
             "bybit": "SOLUSDT",
-            "kraken": "SOL/USD"
+            "kraken": "SOL/USD",
+            "stocktwits": "SOL.X"
         }
     },
     "weights": {
@@ -78,14 +82,26 @@
     },
     "volatility_min_threshold_pct": 0.5,
     "volatility_max_threshold_pct": 5.0,
-    "sentiment_fusion_weights": {
-        "santiment": 0.6,
-        "vader": 0.4
+    "sentiment": {
+        "sources": [
+            "newsapi",
+            "stocktwits"
+        ],
+        "weights": {
+            "newsapi": 0.4,
+            "stocktwits": 0.6
+        },
+        "frenzy_threshold": 2.98,
+        "frenzy_multiplier": 2.51,
+        "baseline_window": 200,
+        "extreme_threshold": 0.5,
+        "newsapi": {
+            "query": "{asset_name} OR {asset_cashtag}"
+        },
+        "stocktwits": {
+            "limit": 30
+        }
     },
-    "sentiment_frenzy_threshold": 2.98,
-    "sentiment_frenzy_multiplier": 2.51,
-    "sentiment_baseline_window": 200,
-    "EXTREME_SENTIMENT_THRESHOLD": 0.5,
     "stop_loss_pct": 0.02,
     "take_profit_pct": 0.04,
     "long_term_sma_period": 200,

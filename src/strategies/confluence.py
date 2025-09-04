@@ -9,20 +9,22 @@ class ConfluenceStrategy(BaseStrategy):
     A strategy that combines multiple signals (confluence) to make a decision.
     This was the original logic of the AnalysisEngine.
     """
-    def __init__(self, weights: dict, echo_analyzer, ecosystem_analyzer, confluence_threshold: float = 0.7):
+    def __init__(self, weights: dict, echo_analyzer, ecosystem_analyzer, confluence_threshold: float = 0.7, fng_aggression_factor: float = 0.1):
         """
         Initializes the ConfluenceStrategy.
 
         :param weights: A dictionary of weights for each analysis layer.
         :param echo_analyzer: An instance of the EchoAnalyzer.
         :param ecosystem_analyzer: An instance of the EcosystemAnalyzer.
-        :param confluence_threshold: The score threshold to trigger a trade.
+        :param confluence_threshold: The base score threshold to trigger a trade.
+        :param fng_aggression_factor: The factor by which to adjust the threshold based on F&G signal.
         """
         logger.debug(f"Executing {__name__}.ConfluenceStrategy.__init__...")
         self.weights = weights
         self.echo_analyzer = echo_analyzer
         self.ecosystem_analyzer = ecosystem_analyzer
-        self.confluence_threshold = confluence_threshold
+        self.base_confluence_threshold = confluence_threshold
+        self.fng_aggression_factor = fng_aggression_factor
         logger.debug(f"{__name__}.ConfluenceStrategy.__init__ completed.")
 
 
@@ -111,14 +113,24 @@ class ConfluenceStrategy(BaseStrategy):
         normalized_score = score / total_weight
         logger.info(f"Final score: {score}, Total weight: {total_weight}, Normalized score: {normalized_score:.4f}")
 
-        if normalized_score >= self.confluence_threshold:
-            logger.info(f"Normalized score {normalized_score:.4f} >= threshold {self.confluence_threshold}. Signal: LONG")
+        # --- Fear & Greed Threshold Adjustment ---
+        fear_greed_signal = market_data.get('fear_greed', 0)
+        adjusted_threshold = self.base_confluence_threshold
+        if fear_greed_signal == 1: # Fear -> More Aggressive
+            adjusted_threshold = self.base_confluence_threshold * (1 - self.fng_aggression_factor)
+            logger.info(f"F&G MODULATOR: Extreme Fear detected. Threshold relaxed to {adjusted_threshold:.4f}")
+        elif fear_greed_signal == -1: # Greed -> More Cautious
+            adjusted_threshold = self.base_confluence_threshold * (1 + self.fng_aggression_factor)
+            logger.info(f"F&G MODULATOR: Extreme Greed detected. Threshold tightened to {adjusted_threshold:.4f}")
+
+        if normalized_score >= adjusted_threshold:
+            logger.info(f"Normalized score {normalized_score:.4f} >= adjusted threshold {adjusted_threshold:.4f}. Signal: LONG")
             result = 'LONG'
-        elif normalized_score <= -self.confluence_threshold:
-            logger.info(f"Normalized score {normalized_score:.4f} <= threshold {-self.confluence_threshold}. Signal: SHORT")
+        elif normalized_score <= -adjusted_threshold:
+            logger.info(f"Normalized score {normalized_score:.4f} <= adjusted threshold {-adjusted_threshold:.4f}. Signal: SHORT")
             result = 'SHORT'
         else:
-            logger.info(f"Normalized score {normalized_score:.4f} is within thresholds. Signal: NEUTRAL")
+            logger.info(f"Normalized score {normalized_score:.4f} is within adjusted thresholds. Signal: NEUTRAL")
             result = 'NEUTRAL'
 
         logger.debug(f"{__name__}.analyze completed. Result: {result}")
