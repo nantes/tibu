@@ -2,9 +2,9 @@ import unittest
 from unittest.mock import patch, MagicMock
 import os
 
-from src.sentiment.fetchers.news_fetcher import get_sentiment_score
+from src.sentiment.fetchers.newsapi_fetcher import get_sentiment_score
 
-class TestNewsFetcher(unittest.TestCase):
+class TestNewsApiFetcher(unittest.TestCase):
 
     @patch.dict('os.environ', {'NEWS_API_KEY': 'fake_key'})
     @patch('newsapi.newsapi_client.NewsApiClient.get_everything')
