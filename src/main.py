@@ -32,7 +32,7 @@ from src.analysis import AnalysisEngine
 from src.strategies import STRATEGY_MAP
 from src.derivatives.analyzer import analyze_derivatives_data
 from src.signals.derivatives import get_derivatives_signal
-from src.signals.sentiment import SentimentAnalyzer
+from src.sentiment.analyzer import SentimentAnalyzer
 from src.signals.echo import EchoAnalyzer
 from src.correlation.analyzer import EcosystemAnalyzer
 from src.signals.onchain import get_onchain_signal
