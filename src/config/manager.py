@@ -77,6 +77,10 @@ class ConfigManager:
         """Checks if paper trading mode is active. Defaults to True (safe mode)."""
         return self.config.get('paper_trading_mode', True)
 
+    def get_simulation_mode_config(self) -> dict:
+        """Returns the simulation mode configuration."""
+        return self.config.get('simulation_mode', {"enabled": False})
+
     def get_mexc_recv_window(self) -> int:
         """Returns the MEXC API recvWindow value."""
         return self.config.get('mexc_recv_window', 5000)
