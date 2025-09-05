@@ -87,6 +87,7 @@ class MexcBroker(BaseBroker):
         """Recupera el saldo de USDT libre de la cuenta."""
         logger.debug("Executing get_usdt_balance...")
         account_info = self._get_account_info()
+        logger.info(f"VERDAD DEL OCÉANO - Respuesta completa de la cuenta: {account_info}")
         if "error" in account_info:
             logger.critical("FALLO CATASTRÓFICO AL OBTENER INFO DE LA CUENTA. LA MANDÍBULA ESTÁ ROTA.")
             return 0.0
