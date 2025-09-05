@@ -94,6 +94,36 @@ class SentimentAnalyzer:
                 self.baseline_std = 1.0
         logger.info(f"Sentiment baseline recalculated. Mean: {self.baseline_mean:.4f}, Std Dev: {self.baseline_std:.4f}")
 
+    def _fuse_scores(self, scores: dict) -> float:
+        """
+        Fusiona las puntuaciones de múltiples fuentes utilizando una media ponderada.
+        """
+        if not scores:
+            logger.warning("No se recibieron puntuaciones de sentimiento para fusionar.")
+            return 0.0
+
+        weighted_scores = 0
+        total_weight = 0
+
+        # Recupera los pesos de la configuración.
+        fusion_weights = self.config_manager.get_sentiment_fusion_weights()
+
+        for source, score in scores.items():
+            weight = fusion_weights.get(source, 0)
+            if weight > 0:
+                weighted_scores += score * weight
+                total_weight += weight
+            else:
+                logger.debug(f"La fuente de sentimiento '{source}' no tiene un peso definido o es cero, será ignorada.")
+
+        if total_weight == 0:
+            logger.warning("Ninguna de las fuentes de sentimiento recibidas tenía un peso de fusión válido. Resultando en una puntuación neutral.")
+            return 0.0
+
+        fused_score = weighted_scores / total_weight
+        logger.info(f"Puntuación de sentimiento fusionada (ponderada): {fused_score:.4f}")
+        return fused_score
+
     def get_fused_sentiment(self, **kwargs) -> dict:
         """
         Dynamically fetches sentiment from all configured sources, fuses them,
@@ -139,15 +169,8 @@ class SentimentAnalyzer:
             logger.warning("No sentiment scores could be fetched from any source.")
             return {"signal": 0, "fused_score": 0.0, "frenzy_mode_active": False}
 
-        # 2. Fuse the scores using configured weights
-        total_score, total_weight = 0.0, 0.0
-        for source, score in scores.items():
-            weight = self.weights.get(source, 0)
-            total_score += score * weight
-            total_weight += weight
-
-        fused_score = total_score / total_weight if total_weight > 0 else 0.0
-        logger.info(f"Fused sentiment score: {fused_score:.4f}")
+        # 2. Fuse the scores using the new weighted method
+        fused_score = self._fuse_scores(scores)
 
         # 3. Frenzy mode detection
         deviation = abs(fused_score - self.baseline_mean)
