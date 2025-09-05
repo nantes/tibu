@@ -302,6 +302,20 @@ class TiburonBot:
                 symbol=mexc_symbol
             )
             logger.info(f"Calculated position size: {quantity} {mexc_symbol.replace('USDT', '')}")
+
+            # --- INSTINTO DE LA MORDIDA MÍNIMA ---
+            # La presa debe tener un tamaño mínimo para justificar el ataque.
+            # No gastaremos energía en presas que no valen la pena.
+            order_value_usdt = quantity * entry_price
+            min_order_value = 1.0  # MEXC minimum order value is ~1 USDT
+            if order_value_usdt < min_order_value:
+                logger.warning(
+                    f"Apetito insuficiente. El valor total de la orden ({order_value_usdt:.4f} USDT) "
+                    f"está por debajo del mínimo de {min_order_value} USDT. La presa no será atacada."
+                )
+                quantity = 0
+            # --- FIN DEL INSTINTO ---
+
         else:
             logger.warning("Could not retrieve USDT balance or balance is zero. Cannot calculate position size.")
 
