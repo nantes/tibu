@@ -124,3 +124,11 @@ class TestMexcClient(unittest.TestCase):
 
         mock_get_account_info.return_value = {"error": "API key is invalid."}
         self.assertEqual(self.broker.get_usdt_balance(), 0.0)
+
+    @patch('src.broker.mexc_client.MexcBroker._get_account_info')
+    @patch('logging.Logger.critical')
+    def test_get_usdt_balance_logs_critical_error(self, mock_log_critical, mock_get_account_info):
+        """Test that a critical error is logged when the account info contains an error."""
+        mock_get_account_info.return_value = {"error": "API key is invalid."}
+        self.broker.get_usdt_balance()
+        mock_log_critical.assert_called_once_with("FALLO CATASTRÓFICO AL OBTENER INFO DE LA CUENTA. LA MANDÍBULA ESTÁ ROTA.")
