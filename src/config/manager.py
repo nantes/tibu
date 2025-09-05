@@ -173,6 +173,14 @@ class ConfigManager:
         """Returns the entire sentiment configuration block."""
         return self.config.get('sentiment', {})
 
+    def get_sentiment_fusion_weights(self) -> dict:
+        """Recupera los pesos de fusión para el cerebro de sentimiento modular."""
+        return self.config.get("sentiment", {}).get("fusion_weights", {})
+
+    def get_extreme_sentiment_threshold(self) -> float:
+        """Recupera el umbral de sentimiento extremo para el modo de frenesí."""
+        return self.config.get("sentiment", {}).get("extreme_threshold", 0.85)
+
     def get_volatility_min_threshold(self) -> float:
         """Returns the minimum volatility threshold in percent."""
         if 'volatility_min_threshold_pct' not in self.config:

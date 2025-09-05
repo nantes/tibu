@@ -37,29 +37,54 @@ The engine retains its closed-loop learning system, allowing it to improve its o
     MEXC_API_SECRET="your_mexc_api_secret_here"
     ```
 
-5.  **Review `config.json`:** This file controls the bot's core behavior.
+## Anatomía de la Configuración (`config.json`)
 
-    ```json
-    {
-        "target_slug": "bitcoin",
-        "paper_trading_mode": true,
-        "cycle_interval_seconds": 3600,
-        "confluence_threshold": 0.7,
-        "learning_rate": 0.05,
-        "weights": {
-            "technical": 1.0,
-            "sentiment": 1.0,
-            "derivatives": 1.0,
-            "onchain": 1.0
-        }
-    }
-    ```
-    - **`target_slug`**: The Santiment asset slug to trade (e.g., `bitcoin`, `ethereum`).
-    - **`paper_trading_mode`**: If `true`, the bot runs but does not execute real trades.
-    - **`cycle_interval_seconds`**: Seconds the bot sleeps between each analysis cycle.
-    - **`confluence_threshold`**: The normalized score required to trigger a trade.
-    - **`learning_rate`**: Controls how quickly the bot adjusts weights.
-    - **`weights`**: The importance of each sense. Adjusted automatically by the learning loop.
+Este archivo es el cerebro externo de TIBURÓN-01, permitiendo al Guardián controlar cada faceta de su comportamiento sin necesidad de cirugía de código.
+
+### Configuración General
+-   `"database_path"`: `string` - Ruta al archivo de la base de datos SQLite donde la cría almacena su memoria de operaciones.
+-   `"target_slug"`: `string` - El identificador del activo a cazar, usado por varias APIs (ej. "bitcoin").
+-   `"target_cashtag"`: `string` - El "cashtag" del activo para APIs sociales (ej. "$BTC").
+-   `"paper_trading_mode"`: `boolean` - Si es `true`, el bot ejecutará toda su lógica pero no enviará órdenes reales al broker.
+-   `"mexc_recv_window"`: `integer` - Ventana de tiempo (en milisegundos) para la validez de las peticiones a la API de MEXC.
+
+### Ciclo de Caza
+-   `"full_cycle_interval_seconds"`: `integer` - Segundos que la cría duerme entre ciclos de caza completos.
+-   `"light_cycle_enabled"`: `boolean` - Si es `true`, la cría ejecutará ciclos de percepción ligeros (solo precio) entre los ciclos completos.
+-   `"light_cycles_per_full_cycle"`: `integer` - El número de ciclos ligeros a ejecutar por cada ciclo completo.
+-   `"light_cycle_interval_seconds"`: `integer` - Segundos que la cría duerme entre ciclos ligeros.
+
+### Gestión de Riesgo y Estrategia
+-   `"risk_per_trade_pct"`: `float` - El porcentaje del balance total a arriesgar en cada operación. Usado para calcular el tamaño de la posición.
+-   `"stop_loss_pct"`: `float` - Porcentaje por debajo (para LONGs) or por encima (para SHORTs) del precio de entrada donde se debe colocar el Stop Loss.
+-   `"take_profit_pct"`: `float` - Porcentaje por encima (para LONGs) or por debajo (para SHORTs) del precio de entrada donde se debe colocar el Take Profit.
+-   `"fng_aggression_factor"`: `float` - Factor que modula el umbral de confluencia basado en el Índice de Miedo y Codicia. Un valor de `0.1` significa un ajuste del 10%.
+-   `"strategy"`: `object` - Define la estrategia de caza a utilizar.
+    -   `"name"`: `string` - El nombre de la clase de la estrategia (ej. "ConfluenceStrategy").
+    -   `"params"`: `object` - Parámetros específicos para la estrategia, como `"confluence_threshold"`.
+-   `"weights"`: `object` - Define los pesos de cada sentido para el cálculo de la señal de la estrategia, separados por régimen de mercado (`Uptrend`, `Downtrend`, `Sideways`).
+
+### Mapeo de Símbolos
+-   `"asset_mapping"`: `object` - Un diccionario para traducir el `target_slug` a los diferentes formatos de símbolo requeridos por cada API.
+
+### Sistema Sensorial: Sentimiento
+-   `"sentiment"`: `object` - El panel de control para el cerebro de fusión de sentimiento.
+    -   `"sources"`: `list[string]` - Lista de los sentidos a activar (ej. `["newsapi", "stocktwits"]`).
+    -   `"fusion_weights"`: `object` - Diccionario que asigna un peso a cada fuente para el cálculo del `fused_score`.
+    -   `"frenzy_threshold"`: `float` - Número de desviaciones estándar que el `fused_score` debe superar para activar el "modo frenesí".
+    -   `"frenzy_multiplier"`: `float` - Factor por el cual se multiplica el peso del sentimiento durante el modo frenesí.
+    -   `"baseline_window"`: `integer` - El número de puntos de datos históricos a usar para calcular la media y desviación estándar de la línea de base del sentimiento.
+    -   `"extreme_threshold"`: `float` - El umbral (de -1 a 1) que el `fused_score` debe cruzar para generar una señal contraria de COMPRA/VENTA.
+    -   `"newsapi"`: `object` - Configuración para el fetcher de NewsAPI.
+    -   `"stocktwits"`: `object` - Configuración para el fetcher de Stocktwits.
+
+### Otros Parámetros
+-   `"learning_rate"`: `float` - Tasa de aprendizaje para el optimizador de pesos.
+-   `"echo_similarity_threshold"`: `float` - Umbral de similitud de coseno para el sentido del "Eco del Depredador".
+-   `"ecosystem"`: `object` - Parámetros para el análisis de correlación del ecosistema.
+-   `"volatility_min_threshold_pct"` / `"volatility_max_threshold_pct"`: `float` - Umbrales de volatilidad (ATR normalizado) para el filtro de caza.
+-   `"long_term_sma_period"` / `"threshold_pct"`: `integer`, `float` - Parámetros para el detector de régimen de mercado.
+-   `"optimized_parameters"`: `object` - Parámetros de indicadores técnicos optimizados por régimen.
 
 ## Usage
 

@@ -32,7 +32,7 @@ from src.analysis import AnalysisEngine
 from src.strategies import STRATEGY_MAP
 from src.derivatives.analyzer import analyze_derivatives_data
 from src.signals.derivatives import get_derivatives_signal
-from src.signals.sentiment import SentimentAnalyzer
+from src.sentiment.analyzer import SentimentAnalyzer
 from src.signals.echo import EchoAnalyzer
 from src.correlation.analyzer import EcosystemAnalyzer
 from src.signals.onchain import get_onchain_signal
@@ -232,7 +232,7 @@ class TiburonBot:
         )
         
         if mexc_symbol and all_data:
-            save_timeseries_data(mexc_symbol, all_data, news_score)
+            save_timeseries_data(mexc_symbol, all_data, signals['sentiment']['fused_score'])
         
         onchain_metrics = analyze_onchain_data(all_data)
         signals['onchain'] = get_onchain_signal(onchain_metrics)
