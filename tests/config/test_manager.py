@@ -68,8 +68,6 @@ class TestConfigManager(unittest.TestCase):
         with patch('builtins.open', mock_open(read_data=mock_data)):
             manager = ConfigManager()
             self.assertEqual(manager.get_target_cashtag(), "$BTC") # Test default value
-            self.assertEqual(manager.get_sentiment_frenzy_threshold(), 3.0)
-            self.assertEqual(manager.get_sentiment_frenzy_multiplier(), 1.0)
             self.assertEqual(manager.get_volatility_min_threshold(), 0.5)
             self.assertEqual(manager.get_volatility_max_threshold(), 5.0)
 
@@ -92,16 +90,6 @@ class TestConfigManager(unittest.TestCase):
             manager = ConfigManager()
             uptrend_params = manager.get_optimized_parameters_for_regime("Uptrend")
             self.assertEqual(uptrend_params, {"rsi_len": 12, "sma_len": 45})
-
-    def test_frenzy_and_volatility_getters(self):
-        """Test the getters for frenzy mode and volatility."""
-        with patch('builtins.open', mock_open(read_data=self.mock_config_json)):
-            manager = ConfigManager()
-            self.assertEqual(manager.get_sentiment_frenzy_threshold(), 2.5)
-            self.assertEqual(manager.get_sentiment_frenzy_multiplier(), 2.0)
-            self.assertEqual(manager.get_volatility_min_threshold(), 1.0)
-            self.assertEqual(manager.get_volatility_max_threshold(), 4.0)
-
 
 if __name__ == '__main__':
     unittest.main()

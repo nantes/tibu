@@ -36,6 +36,7 @@ class TestE2EScenarios(unittest.TestCase):
         self.patchers = {
             'ConfigManager': patch('src.main.ConfigManager'),
             'MexcBroker': patch('src.main.MexcBroker'),
+            'SentimentAnalyzer': patch('src.main.SentimentAnalyzer'),
             'get_all_metrics': patch('src.main.get_all_metrics'),
             'get_funding_rate_history': patch('src.main.get_funding_rate_history'),
             'get_open_interest_history': patch('src.main.get_open_interest_history'),
@@ -73,6 +74,13 @@ class TestE2EScenarios(unittest.TestCase):
         mock_cm_instance.get_target_cashtag.return_value = "$BTC"
         mock_cm_instance.get_mexc_symbol.return_value = "BTCUSDT"
         mock_cm_instance.get_bybit_symbol.return_value = "BTCUSDT"
+        mock_cm_instance.get_stocktwits_symbol.return_value = "BTC.X"
+        mock_cm_instance.get_sentiment_config.return_value = {
+            "sources": ["newsapi", "stocktwits"],
+            "weights": {"newsapi": 0.5, "stocktwits": 0.5},
+            "frenzy_threshold": 3.0, "extreme_threshold": 0.5, "baseline_window": 200,
+            "newsapi": {"query": "bitcoin"}, "stocktwits": {"limit": 30}
+        }
         mock_cm_instance.config = {
             'liquidity_std_dev_multiplier': 2.5,
             'liquidity_proximity_percent': 0.05
@@ -81,6 +89,10 @@ class TestE2EScenarios(unittest.TestCase):
         mock_broker_instance = self.mocks['MexcBroker'].return_value
         mock_broker_instance.get_usdt_balance.return_value = 10000.0
         mock_broker_instance.place_order.return_value = {'orderId': '12345'}
+
+        # Mock the sentiment analyzer to return a bullish signal
+        mock_sa_instance = self.mocks['SentimentAnalyzer'].return_value
+        mock_sa_instance.get_fused_sentiment.return_value = {"signal": 1, "fused_score": 0.8, "frenzy_mode_active": False}
 
         self.mocks['get_all_metrics'].return_value = self.mock_santiment_data
         # Price down, OI up, funding negative -> Bullish

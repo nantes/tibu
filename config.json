@@ -87,7 +87,7 @@
             "newsapi",
             "stocktwits"
         ],
-        "weights": {
+        "fusion_weights": {
             "newsapi": 0.4,
             "stocktwits": 0.6
         },

@@ -109,7 +109,9 @@ class SentimentAnalyzer:
 
         # 1. Fetch scores from all active sources
         scores = {}
+        logger.info(f"Sentiment sources to be activated: {self.sources}")
         for source in self.sources:
+            logger.debug(f"Activating sentiment source: '{source}'")
             try:
                 module_path = f'src.sentiment.fetchers.{source}_fetcher'
                 fetcher_module = importlib.import_module(module_path)
