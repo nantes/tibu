@@ -108,6 +108,32 @@ class MexcBroker(BaseBroker):
         logger.warning("Saldo de USDT no encontrado en la información de la cuenta.")
         return 0.0
 
+    def get_exchange_info(self, symbol: str) -> Dict:
+        """
+        Recupera la información de trading del exchange para un símbolo específico.
+        """
+        logger.debug(f"Fetching exchange info for {symbol}...")
+        uri = "/api/v3/exchangeInfo"
+        url = f"{BASE_URL}{uri}"
+
+        params = {'symbol': symbol}
+
+        try:
+            response = requests.get(url, params=params, timeout=15)
+            response.raise_for_status()
+            try:
+                result = response.json()
+                logger.debug(f"Successfully fetched exchange info for {symbol}.")
+                return result
+            except json.JSONDecodeError:
+                logger.warning(f"Respuesta corrupta del broker en get_exchange_info: No se pudo decodificar el JSON. Respuesta: {response.text}")
+                return {"error": "JSONDecodeError", "data": response.text}
+        except requests.exceptions.RequestException as e:
+            logger.error(f"Fallo al obtener datos del exchange para {symbol}: {e}")
+            if hasattr(e, 'response') and e.response:
+                logger.error(f"Respuesta de error del servidor: {e.response.text}")
+            return {"error": str(e)}
+
     def _execute_order(self, params: Dict) -> Dict:
         """Función auxiliar para ejecutar órdenes POST (crear, SL/TP)."""
         uri = "/api/v3/order"
