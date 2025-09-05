@@ -29,10 +29,10 @@ class TestModularSentimentAnalyzer(unittest.TestCase):
         mock_config_instance = self.MockConfigManager.return_value
         mock_config_instance.get_sentiment_config.return_value = {
             "sources": ["newsapi", "stocktwits"],
-            "weights": {"newsapi": 0.4, "stocktwits": 0.6},
             "frenzy_threshold": 2.5, "extreme_threshold": 0.5, "baseline_window": 200,
             "newsapi": {"query": "test"}, "stocktwits": {"limit": 10}
         }
+        mock_config_instance.get_sentiment_fusion_weights.return_value = {"newsapi": 0.4, "stocktwits": 0.6}
 
         mock_news_fetcher = MagicMock()
         mock_news_fetcher.get_sentiment_score.return_value = 0.8
@@ -67,10 +67,10 @@ class TestModularSentimentAnalyzer(unittest.TestCase):
         mock_config_instance = self.MockConfigManager.return_value
         mock_config_instance.get_sentiment_config.return_value = {
             "sources": ["newsapi", "stocktwits"],
-            "weights": {"newsapi": 0.4, "stocktwits": 0.6},
             "frenzy_threshold": 2.5, "extreme_threshold": 0.5, "baseline_window": 200,
             "newsapi": {"query": "test"}, "stocktwits": {"limit": 10}
         }
+        mock_config_instance.get_sentiment_fusion_weights.return_value = {"newsapi": 0.4, "stocktwits": 0.6}
 
         mock_news_fetcher = MagicMock()
         mock_news_fetcher.get_sentiment_score.return_value = None
