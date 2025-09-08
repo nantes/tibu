@@ -65,13 +65,17 @@ class TiburonBot:
 
         logger.info("Pre-flight checks complete.")
 
-        try:
-            logger.info("Iniciando Broker...")
-            self.broker = MexcBroker()
-            logger.info("Broker listo.")
-        except ValueError as e:
-            logger.critical(f"Error al inicializar el broker: {e}")
-            raise
+        self.broker = None  # Default to no broker
+        if not self.config_manager.is_paper_trading_mode():
+            try:
+                logger.info("MODO REAL: Iniciando Broker...")
+                self.broker = MexcBroker()
+                logger.info("Broker listo.")
+            except ValueError as e:
+                logger.critical(f"Error al inicializar el broker en modo real: {e}")
+                raise  # Still raise if real mode fails
+        else:
+            logger.info("MODO DE PAPER TRADING: El broker real no será inicializado.")
 
         db_path = self.config_manager.get_database_path()
         logger.info("Iniciando DatabaseManager...")
@@ -289,9 +293,18 @@ class TiburonBot:
 
         side = 'BUY' if final_decision == 'LONG' else 'SELL'
         logger.debug("Calculating position size...")
-        usdt_balance = self.broker.get_usdt_balance()
-        risk_pct = self.config_manager.get_risk_pct()
         quantity = 0
+        risk_pct = self.config_manager.get_risk_pct()
+        usdt_balance = 0.0
+
+        if self.config_manager.is_paper_trading_mode():
+            usdt_balance = 10000.0  # Simulate a $10,000 balance for paper trading
+            logger.info(f"MODO DE PAPER TRADING: Usando balance simulado de ${usdt_balance} USDT.")
+        else:
+            if self.broker:
+                usdt_balance = self.broker.get_usdt_balance()
+            else:
+                logger.error("Broker no inicializado en modo real. No se puede obtener balance.")
 
         if usdt_balance > 0 and stop_loss_price:
             quantity = calculate_position_size(
