@@ -121,4 +121,14 @@ class ConfigManager:
         logger.warning(f"No se encontró mapeo de símbolo de MEXC para el slug: {target_slug}")
         return None
 
+    def get_sma_periods(self) -> tuple[int, int]:
+        """Devuelve los períodos para las medias móviles simple."""
+        short_term = self._get_config_value("short_term_sma_period", 50)
+        long_term = self._get_config_value("long_term_sma_period", 200)
+        return short_term, long_term
+
+    def get_threshold_pct(self) -> float:
+        """Devuelve el umbral porcentual para la detección de régimen."""
+        return self._get_config_value("threshold_pct", 0.05)
+
     # Añade aquí cualquier otro getter que necesites, siguiendo el mismo patrón.
