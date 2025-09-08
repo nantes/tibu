@@ -36,12 +36,14 @@ def calculate_position_size(account_balance_usdt: float, risk_per_trade_pct: flo
 
     # Adjust rounding precision based on the symbol
     if "BTC" in symbol:
-        precision = 3
+        precision = 5
     elif "ETH" in symbol:
-        precision = 2
+        precision = 4
     else:
-        precision = 1  # Default for other altcoins
+        precision = 2  # Default for other altcoins
 
-    rounded_quantity = round(quantity, precision)
+    # Use math.floor to always round down to the specified precision
+    factor = 10 ** precision
+    rounded_quantity = math.floor(quantity * factor) / factor
     logger.debug(f"{__name__}.calculate_position_size completed. Quantity: {rounded_quantity}")
     return rounded_quantity
