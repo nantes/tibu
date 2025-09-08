@@ -62,4 +62,41 @@ class ConfigManager:
     def get_assets_to_analyze(self) -> list:
         return self._get_config_value("assets_to_analyze", ["bitcoin"])
 
+    def get_echo_similarity_threshold(self) -> float:
+        """Recupera el umbral de similitud para el EchoAnalyzer."""
+        return self._get_config_value("echo_similarity_threshold", 0.8)
+
+    def get_sentiment_config(self) -> dict:
+        """Recupera la configuración específica del módulo de sentimiento."""
+        return self._get_config_value("sentiment", {})
+
+    def get_sentiment_fusion_weights(self) -> dict:
+        """Recupera los pesos de fusión de sentimiento."""
+        sentiment_config = self.get_sentiment_config()
+        return sentiment_config.get("fusion_weights", {})
+
+    def get_ecosystem_params(self) -> dict:
+        """Recupera los parámetros para el EcosystemAnalyzer."""
+        return self._get_config_value("ecosystem", {})
+
+    def get_target_slug(self) -> str:
+        """Recupera el slug del activo objetivo principal."""
+        return self._get_config_value("target_slug", "")
+
+    def get_symbol_mapping(self) -> dict:
+        """Recupera el mapeo de símbolos de activos entre exchanges."""
+        return self._get_config_value("asset_mapping", {})
+
+    def get_full_cycle_interval(self) -> int:
+        """Recupera el intervalo en segundos para el ciclo completo."""
+        return self._get_config_value("full_cycle_interval_seconds", 1800)
+
+    def get_light_cycle_interval(self) -> int:
+        """Recupera el intervalo en segundos para el ciclo ligero."""
+        return self._get_config_value("light_cycle_interval_seconds", 360)
+
+    def is_light_cycle_enabled(self) -> bool:
+        """Verifica si los ciclos ligeros están habilitados."""
+        return self._get_config_value("light_cycle_enabled", False)
+
     # Añade aquí cualquier otro getter que necesites, siguiendo el mismo patrón.
