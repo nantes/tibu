@@ -105,11 +105,20 @@ class ConfigManager:
         Recupera el símbolo de Bybit para un slug de activo específico del mapeo de símbolos.
         Este es el dialecto de la caza para el sensor de Derivados.
         """
-        symbol_map = self._get_config_value("symbol_mapping", {})
+        symbol_map = self.get_symbol_mapping()
         asset_map = symbol_map.get(target_slug)
         if asset_map:
             return asset_map.get("bybit")
         logger.warning(f"No se encontró mapeo de símbolo de Bybit para el slug: {target_slug}")
+        return None
+
+    def get_mexc_symbol(self, target_slug: str) -> Optional[str]:
+        """Recupera el símbolo de MEXC para un slug de activo específico."""
+        symbol_map = self.get_symbol_mapping()
+        asset_map = symbol_map.get(target_slug)
+        if asset_map:
+            return asset_map.get("mexc")
+        logger.warning(f"No se encontró mapeo de símbolo de MEXC para el slug: {target_slug}")
         return None
 
     # Añade aquí cualquier otro getter que necesites, siguiendo el mismo patrón.
