@@ -29,6 +29,17 @@ def record_trade(decision: str, outcome: str, entry_price: float, quantity: floa
     columns_to_insert = ['timestamp', 'decision', 'outcome', 'entry_price', 'quantity', 'market_regime']
     values_to_insert = [timestamp, decision, outcome, entry_price, quantity, market_regime]
 
+    # Purifica los valores de las señales para asegurar la compatibilidad con la base de datos.
+    # Convierte cualquier tipo numérico (ej. numpy.float64) a un float estándar de Python.
+    for key in ['technical', 'sentiment', 'derivatives', 'onchain', 'volatility', 'microstructure', 'fear_greed']:
+        if key in signals_dict and signals_dict[key] is not None:
+            try:
+                signals_dict[key] = float(signals_dict[key])
+            except (ValueError, TypeError):
+                # Si la conversión falla, registra el problema y establece un valor nulo.
+                logging.error(f"No se pudo convertir signals_dict['{key}'] a float. Valor: {signals_dict[key]}. Se usará None.")
+                signals_dict[key] = None
+
     for col in signal_columns:
         columns_to_insert.append(col)
         # Use .get() to safely access the value, providing None if the key is missing

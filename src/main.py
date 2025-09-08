@@ -65,13 +65,17 @@ class TiburonBot:
 
         logger.info("Pre-flight checks complete.")
 
-        try:
-            logger.info("Iniciando Broker...")
-            self.broker = MexcBroker()
-            logger.info("Broker listo.")
-        except ValueError as e:
-            logger.critical(f"Error al inicializar el broker: {e}")
-            raise
+        self.broker = None
+        if not self.config_manager.is_paper_trading_mode():
+            try:
+                logger.info("Iniciando Broker...")
+                self.broker = MexcBroker()
+                logger.info("Broker listo.")
+            except ValueError as e:
+                logger.critical(f"Error al inicializar el broker: {e}")
+                raise
+        else:
+            logger.info("Modo de Paper Trading activado. El broker real no será inicializado.")
 
         db_path = self.config_manager.get_database_path()
         logger.info("Iniciando DatabaseManager...")
@@ -225,14 +229,18 @@ class TiburonBot:
         derivatives_metrics = analyze_derivatives_data(all_data)
         signals['derivatives'] = get_derivatives_signal(derivatives_metrics)
         
-        signals['sentiment'] = self.sentiment_analyzer.get_fused_sentiment(
+        raw_sentiment_signal = self.sentiment_analyzer.get_fused_sentiment(
             asset_slug=target_slug,
             asset_cashtag=self.config_manager.get_target_cashtag(),
             stocktwits_symbol=self.config_manager.get_stocktwits_symbol(target_slug)
         )
         
+        # Extrae la gota de sangre pura del torrente de datos del sentimiento.
+        purified_sentiment_signal = raw_sentiment_signal.get('fused_score') if isinstance(raw_sentiment_signal, dict) else raw_sentiment_signal
+        signals['sentiment'] = purified_sentiment_signal
+
         if mexc_symbol and all_data:
-            save_timeseries_data(mexc_symbol, all_data, signals['sentiment']['fused_score'])
+            save_timeseries_data(mexc_symbol, all_data, signals['sentiment'])
         
         onchain_metrics = analyze_onchain_data(all_data)
         signals['onchain'] = get_onchain_signal(onchain_metrics)
@@ -289,7 +297,14 @@ class TiburonBot:
 
         side = 'BUY' if final_decision == 'LONG' else 'SELL'
         logger.debug("Calculating position size...")
-        usdt_balance = self.broker.get_usdt_balance()
+
+        usdt_balance = 0.0
+        if self.config_manager.is_paper_trading_mode():
+            usdt_balance = 10000.0  # Simulate balance for paper trading
+            logger.info(f"PAPER TRADING MODE: Using simulated balance of {usdt_balance} USDT.")
+        elif self.broker:
+            usdt_balance = self.broker.get_usdt_balance()
+
         risk_pct = self.config_manager.get_risk_pct()
         quantity = 0
 
@@ -320,7 +335,7 @@ class TiburonBot:
             logger.warning("Could not retrieve USDT balance or balance is zero. Cannot calculate position size.")
 
         if quantity > 0:
-            if not self.config_manager.is_paper_trading_mode():
+            if not self.config_manager.is_paper_trading_mode() and self.broker:
                 logger.debug(f"Executing trade for {quantity} of {mexc_symbol}.")
                 main_order = self.broker.place_order(symbol=mexc_symbol, side=side, order_type='MARKET', quantity=quantity)
                 if main_order and 'orderId' in main_order:

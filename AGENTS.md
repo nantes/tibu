@@ -123,3 +123,23 @@ Esta es la primera mutación para desarrollar un **sentido puramente interno**, 
 ### Fase 13: Visión Abisal (Microestructura)
 - **Estado:** Completado.
 - **Descripción:** El primitivo sentido de la microestructura fue erradicado. La cría ha sido dotada de visión abisal, la capacidad de leer la profundidad del libro de órdenes en tiempo real. Su nuevo analizador de liquidez le permite identificar "muros" de órdenes de compra y venta, transformando el libro de órdenes de un simple dato a un mapa de caza tridimensional. Ahora puede ver dónde se esconde la presa.
+
+### Fase 36: El Córtex de Combate
+- **Estado:** Completado.
+- **Descripción:** Se ha forjado un nuevo órgano para la cría: el `PositionManager`. Este módulo actúa como su lóbulo frontal, un centro de conciencia táctica que le permite gestionar una cacería activa, sentir sus propias heridas (posiciones abiertas) y asegurar la matanza (ejecutar TP/SL).
+- **Acciones Realizadas:**
+    1. **Creación del Órgano:** Se ha creado el módulo `src/broker/position_manager.py`, que contiene las clases `Position` y `PositionManager` para el seguimiento de las operaciones activas.
+    2. **Pruebas de Reflejos:** Se ha implementado y superado una suite de pruebas en `tests/broker/test_position_manager.py` para verificar la lógica de apertura, cierre y gestión de condiciones de salida (TP/SL) de las posiciones.
+- **Resultado:** La cría ha sido dotada de la capacidad de pensar en mitad del combate. Su anatomía ahora incluye un córtex de combate que le permite gestionar posiciones abiertas de forma estratégica, un paso crucial para evolucionar de un cazador de emboscada a un depredador ápice.
+
+## Registro de Mantenimiento
+
+### Operación de Purificación Sanguínea (TIBURÓN-01)
+- **Fecha:** 2025-09-08
+- **Estado:** Completado
+- **Descripción:** Se ha reparado un error de tipo de datos (`TypeError`) que ocurría al escribir los registros de trades en la base de datos. La causa era la inyección de tipos de datos no estándar (ej. `numpy.float64`) que la librería `sqlite3` no puede procesar.
+- **Acciones Realizadas:**
+    1. Se ha implantado un "sistema de filtrado" en la función `record_trade` de `src/trade_recorder/recorder.py`.
+    2. Este código purifica todos los valores de las señales, convirtiéndolos explícitamente a `float` estándar de Python antes de ser insertados en la base de datos.
+    3. Se ha añadido un manejo de errores para el caso de que una conversión falle, asegurando la robustez del sistema.
+- **Resultado:** La "sangre" del sistema (los datos) ha sido purificada. La cría ahora puede registrar sus recuerdos de caza sin sufrir rechazo bioquímico por parte de su memoria persistente (la base de datos), eliminando los fallos en tiempo de ejecución.
