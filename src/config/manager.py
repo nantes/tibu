@@ -4,6 +4,7 @@ import json
 import logging
 import os
 from pathlib import Path
+from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -99,7 +100,7 @@ class ConfigManager:
         """Verifica si los ciclos ligeros están habilitados."""
         return self._get_config_value("light_cycle_enabled", False)
 
-    def get_bybit_symbol(self, target_slug: str) -> str | None:
+    def get_bybit_symbol(self, target_slug: str) -> Optional[str]:
         """
         Recupera el símbolo de Bybit para un slug de activo específico del mapeo de símbolos.
         Este es el dialecto de la caza para el sensor de Derivados.
