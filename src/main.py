@@ -42,7 +42,6 @@ from src.signals.fear_greed import get_fear_greed_signal
 from src.onchain.analyzer import analyze_onchain_data
 from src.volatility.analyzer import get_normalized_atr, get_volatility_signal
 from src.broker.mexc_client import MexcBroker
-from src.broker.simulation_broker import SimulationBroker
 from src.risk.position_sizer import calculate_position_size
 from src.broker.position_manager import check_and_update_trades
 from src.learning.optimizer import adjust_weights
@@ -67,15 +66,9 @@ class TiburonBot:
         logger.info("Pre-flight checks complete.")
 
         try:
-            sim_config = self.config_manager.get_simulation_mode_config()
-            if sim_config.get("enabled", False):
-                logger.info("MODO SIMULACIÓN ACTIVADO. Iniciando SimulationBroker...")
-                self.broker = SimulationBroker()
-                logger.info("SimulationBroker listo. Cazando en el océano fantasma.")
-            else:
-                logger.info("Iniciando Broker para operaciones en vivo (MexcBroker)...")
-                self.broker = MexcBroker()
-                logger.info("MexcBroker listo. Conectado al océano real.")
+            logger.info("Iniciando Broker...")
+            self.broker = MexcBroker()
+            logger.info("Broker listo.")
         except ValueError as e:
             logger.critical(f"Error al inicializar el broker: {e}")
             raise
@@ -329,7 +322,7 @@ class TiburonBot:
         if quantity > 0:
             if not self.config_manager.is_paper_trading_mode():
                 logger.debug(f"Executing trade for {quantity} of {mexc_symbol}.")
-                main_order = self.broker.place_order(symbol=mexc_symbol, side=side, order_type='MARKET', quantity=quantity, price=entry_price)
+                main_order = self.broker.place_order(symbol=mexc_symbol, side=side, order_type='MARKET', quantity=quantity)
                 if main_order and 'orderId' in main_order:
                     if stop_loss_price:
                         sl_side = 'SELL' if final_decision == 'LONG' else 'BUY'
@@ -340,7 +333,7 @@ class TiburonBot:
             else:
                 logger.info(f"PAPER TRADING MODE: Would place {side} order for {quantity} of {mexc_symbol}.")
 
-            record_trade(final_decision, 'PENDING', entry_price, quantity, list(signals.values()), market_regime=current_regime)
+            record_trade(final_decision, 'PENDING', entry_price, quantity, signals, market_regime=current_regime)
         else:
             logger.info("Skipping trade due to zero quantity.")
 

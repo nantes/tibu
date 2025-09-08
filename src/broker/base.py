@@ -16,7 +16,7 @@ class BaseBroker(ABC):
         pass
 
     @abstractmethod
-    def place_order(self, symbol: str, side: str, order_type: str, quantity: float, price: float = None) -> Dict:
+    def place_order(self, symbol: str, side: str, order_type: str, quantity: float) -> Dict:
         """
         Coloca una orden estándar en el exchange.
 
@@ -24,7 +24,6 @@ class BaseBroker(ABC):
         :param side: 'BUY' o 'SELL'.
         :param order_type: 'MARKET' o 'LIMIT'.
         :param quantity: La cantidad a operar.
-        :param price: El precio de la orden. Requerido para órdenes LIMIT y para la simulación.
         :return: Un diccionario con la respuesta de la API.
         """
         pass
