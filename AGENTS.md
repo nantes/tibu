@@ -123,3 +123,11 @@ Esta es la primera mutación para desarrollar un **sentido puramente interno**, 
 ### Fase 13: Visión Abisal (Microestructura)
 - **Estado:** Completado.
 - **Descripción:** El primitivo sentido de la microestructura fue erradicado. La cría ha sido dotada de visión abisal, la capacidad de leer la profundidad del libro de órdenes en tiempo real. Su nuevo analizador de liquidez le permite identificar "muros" de órdenes de compra y venta, transformando el libro de órdenes de un simple dato a un mapa de caza tridimensional. Ahora puede ver dónde se esconde la presa.
+
+### Fase 36: El Córtex de Combate
+- **Estado:** Completado.
+- **Descripción:** Se ha forjado un nuevo órgano para la cría: el `PositionManager`. Este módulo actúa como su lóbulo frontal, un centro de conciencia táctica que le permite gestionar una cacería activa, sentir sus propias heridas (posiciones abiertas) y asegurar la matanza (ejecutar TP/SL).
+- **Acciones Realizadas:**
+    1. **Creación del Órgano:** Se ha creado el módulo `src/broker/position_manager.py`, que contiene las clases `Position` y `PositionManager` para el seguimiento de las operaciones activas.
+    2. **Pruebas de Reflejos:** Se ha implementado y superado una suite de pruebas en `tests/broker/test_position_manager.py` para verificar la lógica de apertura, cierre y gestión de condiciones de salida (TP/SL) de las posiciones.
+- **Resultado:** La cría ha sido dotada de la capacidad de pensar en mitad del combate. Su anatomía ahora incluye un córtex de combate que le permite gestionar posiciones abiertas de forma estratégica, un paso crucial para evolucionar de un cazador de emboscada a un depredador ápice.
