@@ -131,4 +131,13 @@ class ConfigManager:
         """Devuelve el umbral porcentual para la detección de régimen."""
         return self._get_config_value("threshold_pct", 0.05)
 
+    def get_weights_for_regime(self, regime: str) -> dict:
+        """
+        Recupera los pesos de la estrategia para un régimen de mercado específico.
+        Este es su instinto adaptativo.
+        """
+        all_weights = self._get_config_value("weights", {})
+        # Devuelve los pesos para el régimen actual, o un diccionario vacío si no está definido.
+        return all_weights.get(regime, {})
+
     # Añade aquí cualquier otro getter que necesites, siguiendo el mismo patrón.
