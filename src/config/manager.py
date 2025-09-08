@@ -1,242 +1,102 @@
+# src/config/manager.py - GENOMA SUPERIOR (FASE 40)
+
 import json
 import logging
 import os
-from typing import Optional
+from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-CONFIG_FILE_PATH = 'config.json'
-
 class ConfigManager:
-    """
-    Manages loading, accessing, and saving the application's configuration.
-    """
-    def __init__(self, config_path=CONFIG_FILE_PATH):
-        logger.debug(f"Executing {__name__}.ConfigManager.__init__...")
-        self.config_path = config_path
-        self.config = self._load_config()
-        logger.debug(f"{__name__}.ConfigManager.__init__ completed.")
+    _instance = None
+    _config = None
 
-    def _load_config(self) -> dict:
-        """Loads the entire configuration file."""
-        logger.debug(f"Executing {__name__}._load_config...")
-        try:
-            with open(self.config_path, 'r') as f:
-                config = json.load(f)
-                logger.debug(f"{__name__}._load_config completed successfully.")
-                return config
-        except (FileNotFoundError, json.JSONDecodeError):
-            logger.warning("Config file not found or invalid. Using default values.")
-            return self._get_default_config()
+    def __new__(cls, *args, **kwargs):
+        if not cls._instance:
+            # Evento de nacimiento atómico: creación e inicialización ocurren aquí, una sola vez.
+            cls._instance = super(ConfigManager, cls).__new__(cls)
 
-    def _get_default_config(self) -> dict:
-        """Returns the default configuration dictionary."""
-        logger.debug(f"Executing {__name__}._get_default_config...")
-        config = {
-            "target_pair": "XBTUSD",
-            "paper_trading_mode": True,
-            "cycle_interval_seconds": 3600,
-            "confluence_threshold": 0.7,
-            "learning_rate": 0.05,
-            "weights": {
-                "narrative": 1.0,
-                "technical": 1.0,
-                "sentiment": 1.0,
-                "derivatives": 1.0,
-                "microstructure": 1.0
-            }
-        }
-        logger.debug(f"{__name__}._get_default_config completed.")
-        return config
+            logger.info("Iniciando ConfigManager (Genoma Fase 40)...")
 
-    def get_target_slug(self) -> str:
-        """Returns the target asset slug for Santiment."""
-        return self.config.get('target_slug', 'bitcoin')
+            try:
+                # 1. Anclaje a la realidad con ruta absoluta.
+                script_dir = Path(__file__).parent
+                project_root = script_dir.parent.parent
+                config_path = project_root / "config.json"
+                logger.info(f"Anclaje a la realidad establecido. Leyendo configuración desde: {config_path}")
 
-    def get_target_cashtag(self) -> str:
-        """Returns the target asset cashtag for Twitter (e.g., '$BTC')."""
-        return self.config.get('target_cashtag', '$BTC')
+                # 2. Carga de la configuración.
+                with open(config_path, 'r') as f:
+                    cls._config = json.load(f)
 
-    def get_full_cycle_interval(self) -> int:
-        """Returns the interval in seconds between full analysis cycles."""
-        return self.config.get('full_cycle_interval_seconds', 7200)
+                logger.info("Configuración cargada en la memoria inmutable.")
+                logger.info("ConfigManager listo.")
 
-    def is_light_cycle_enabled(self) -> bool:
-        """Checks if the light cycle is enabled."""
-        return self.config.get('light_cycle_enabled', False)
+            except Exception as e:
+                logger.error(f"FALLO CATASTRÓFICO DURANTE EL NACIMIENTO DEL CONFIGMANAGER: {e}")
+                raise
 
-    def get_light_cycles_per_full_cycle(self) -> int:
-        """Returns the number of light cycles to run per full cycle."""
-        return self.config.get('light_cycles_per_full_cycle', 10)
+        return cls._instance
 
-    def get_light_cycle_interval(self) -> int:
-        """Returns the interval in seconds between light analysis cycles."""
-        return self.config.get('light_cycle_interval_seconds', 360)
+    def _get_config_value(self, key, default=None):
+        if self._config is None:
+            raise ValueError("La configuración no ha sido cargada. Fallo sistémico.")
+        return self._config.get(key, default)
+
+    # --- MÉTODOS GETTER ROBUSTOS ---
 
     def is_paper_trading_mode(self) -> bool:
-        """Checks if paper trading mode is active. Defaults to True (safe mode)."""
-        return self.config.get('paper_trading_mode', True)
+        """Verifica si el modo de paper trading está activado."""
+        return self._get_config_value("paper_trading_mode", False)
 
-    def get_mexc_recv_window(self) -> int:
-        """Returns the MEXC API recvWindow value."""
-        return self.config.get('mexc_recv_window', 5000)
-
-    def get_weights_for_regime(self, regime: str) -> dict:
-        """
-        Returns the weights for the analysis layers for a specific regime.
-        """
-        logger.debug(f"Executing {__name__}.get_weights_for_regime for regime '{regime}'...")
-        all_weights = self.config.get('weights', {})
-        if regime not in all_weights:
-            logger.warning(f"Weights for regime '{regime}' not found in config. Returning default weights.")
-
-        default_weights = { "technical": 1.0, "sentiment": 1.0, "derivatives": 1.0, "onchain": 1.0, "volatility": 1.0, "echo": 0.0 }
-        weights = all_weights.get(regime, default_weights)
-        logger.debug(f"{__name__}.get_weights_for_regime completed.")
-        return weights
-
-    def get_learning_rate(self) -> float:
-        """Returns the learning rate for the optimizer."""
-        return self.config.get('learning_rate', 0.05)
-
-    def get_confluence_threshold(self) -> float:
-        """Returns the confluence score threshold for making a trade."""
-        return self.config.get('confluence_threshold', 0.7)
-
-    def get_echo_similarity_threshold(self) -> float:
-        """Returns the similarity threshold for the Echo sense."""
-        return self.config.get('echo_similarity_threshold', 0.8)
-
-    def get_symbol_mapping(self) -> dict:
-        """Returns the asset symbol mapping."""
-        return self.config.get('asset_mapping', {})
-
-    def get_bybit_symbol(self, slug: str) -> str:
-        """
-        Gets the Bybit symbol for a given asset slug.
-        Handles both new (dict) and old (str) config formats.
-        """
-        asset_map = self.get_symbol_mapping()
-        slug_map = asset_map.get(slug)
-        if isinstance(slug_map, dict):
-            return slug_map.get('bybit', 'BTCUSDT')
-        # Fallback for old format or if slug is missing
-        return slug_map if isinstance(slug_map, str) else 'BTCUSDT'
-
-    def get_mexc_symbol(self, slug: str) -> str:
-        """
-        Gets the MEXC symbol for a given asset slug.
-        Handles both new (dict) and old (str) config formats.
-        """
-        asset_map = self.get_symbol_mapping()
-        slug_map = asset_map.get(slug)
-        if isinstance(slug_map, dict):
-            return slug_map.get('mexc', 'BTCUSDT')
-        # Fallback for old format or if slug is missing
-        return slug_map if isinstance(slug_map, str) else 'BTCUSDT'
-
-    def get_stocktwits_symbol(self, slug: str) -> str:
-        """
-        Gets the Stocktwits symbol for a given asset slug.
-        Stocktwits uses a ".X" suffix for crypto (e.g., "BTC.X").
-        """
-        asset_map = self.get_symbol_mapping()
-        slug_map = asset_map.get(slug)
-        if isinstance(slug_map, dict):
-            return slug_map.get('stocktwits', 'BTC.X')
-        return 'BTC.X' # Default fallback
-
-    def get_strategy_config(self) -> dict:
-        """Returns the strategy configuration."""
-        return self.config.get('strategy', {})
-
-    def get_ecosystem_params(self) -> dict:
-        """Returns the ecosystem analysis parameters dictionary."""
-        return self.config.get('ecosystem', {})
+    def is_simulation_mode(self) -> bool:
+        """Verifica si el modo de simulación está activado."""
+        return self._get_config_value("simulation_mode", False)
 
     def get_database_path(self) -> str:
-        """Returns the path to the main application database."""
-        if 'database_path' not in self.config:
-            logger.warning("'database_path' not found in config. Returning default value 'tiburon_lair.db'.")
-        return self.config.get('database_path', 'tiburon_lair.db')
+        return self._get_config_value("database_path", "data/tiburon_lair.db")
 
-    def get_risk_pct(self) -> float:
-        """Returns the risk percentage per trade."""
-        return self.config.get('risk_per_trade_pct', 0.01)
+    def get_simulation_wallet_path(self) -> str:
+        return self._get_config_value("simulation_wallet_path", "data/simulated_wallet.json")
 
-    def get_fng_aggression_factor(self) -> float:
-        """Returns the Fear & Greed aggression factor."""
-        # Defaults to 0.1 (a 10% adjustment on the threshold)
-        return self.config.get('fng_aggression_factor', 0.1)
+    def get_assets_to_analyze(self) -> list:
+        return self._get_config_value("assets_to_analyze", ["bitcoin"])
+
+    def get_echo_similarity_threshold(self) -> float:
+        """Recupera el umbral de similitud para el EchoAnalyzer."""
+        return self._get_config_value("echo_similarity_threshold", 0.8)
 
     def get_sentiment_config(self) -> dict:
-        """Returns the entire sentiment configuration block."""
-        return self.config.get('sentiment', {})
+        """Recupera la configuración específica del módulo de sentimiento."""
+        return self._get_config_value("sentiment", {})
 
     def get_sentiment_fusion_weights(self) -> dict:
-        """Recupera los pesos de fusión para el cerebro de sentimiento modular."""
-        return self.config.get("sentiment", {}).get("fusion_weights", {})
+        """Recupera los pesos de fusión de sentimiento."""
+        sentiment_config = self.get_sentiment_config()
+        return sentiment_config.get("fusion_weights", {})
 
-    def get_extreme_sentiment_threshold(self) -> float:
-        """Recupera el umbral de sentimiento extremo para el modo de frenesí."""
-        return self.config.get("sentiment", {}).get("extreme_threshold", 0.85)
+    def get_ecosystem_params(self) -> dict:
+        """Recupera los parámetros para el EcosystemAnalyzer."""
+        return self._get_config_value("ecosystem", {})
 
-    def get_volatility_min_threshold(self) -> float:
-        """Returns the minimum volatility threshold in percent."""
-        if 'volatility_min_threshold_pct' not in self.config:
-            logger.warning("'volatility_min_threshold_pct' not found in config. Returning default value 0.5.")
-        return self.config.get('volatility_min_threshold_pct', 0.5)
+    def get_target_slug(self) -> str:
+        """Recupera el slug del activo objetivo principal."""
+        return self._get_config_value("target_slug", "")
 
-    def get_volatility_max_threshold(self) -> float:
-        """Returns the maximum volatility threshold in percent."""
-        if 'volatility_max_threshold_pct' not in self.config:
-            logger.warning("'volatility_max_threshold_pct' not found in config. Returning default value 5.0.")
-        return self.config.get('volatility_max_threshold_pct', 5.0)
+    def get_symbol_mapping(self) -> dict:
+        """Recupera el mapeo de símbolos de activos entre exchanges."""
+        return self._get_config_value("asset_mapping", {})
 
-    def get_stop_loss_pct(self) -> float:
-        """Returns the stop loss percentage."""
-        return self.config.get('stop_loss_pct', 0.02)
+    def get_full_cycle_interval(self) -> int:
+        """Recupera el intervalo en segundos para el ciclo completo."""
+        return self._get_config_value("full_cycle_interval_seconds", 1800)
 
-    def get_take_profit_pct(self) -> float:
-        """Returns the take profit percentage."""
-        return self.config.get('take_profit_pct', 0.04)
+    def get_light_cycle_interval(self) -> int:
+        """Recupera el intervalo en segundos para el ciclo ligero."""
+        return self._get_config_value("light_cycle_interval_seconds", 360)
 
-    def get_optimized_parameters_for_regime(self, regime: str) -> dict:
-        """
-        Returns the optimized strategy parameters for a given market regime.
-        """
-        all_params = self.config.get('optimized_parameters', {})
-        if regime not in all_params:
-            logger.warning(f"Optimized parameters for regime '{regime}' not found in config. Returning default parameters.")
+    def is_light_cycle_enabled(self) -> bool:
+        """Verifica si los ciclos ligeros están habilitados."""
+        return self._get_config_value("light_cycle_enabled", False)
 
-        default_params = {
-            'rsi_len': 14,
-            'sma_len': 50,
-            'bband_len': 20,
-            'confluence_n_signals': 2
-        }
-        return all_params.get(regime, default_params)
-
-    def _save_config(self):
-        """Saves the current in-memory config to the JSON file."""
-        logger.debug(f"Executing {__name__}._save_config...")
-        try:
-            with open(self.config_path, 'w') as f:
-                json.dump(self.config, f, indent=4)
-            logger.debug(f"{__name__}._save_config completed successfully.")
-        except IOError as e:
-            logger.error(f"Error saving config file: {e}", exc_info=True)
-
-    def save_weights(self, regime: str, new_weights: dict):
-        """
-        Updates the weights for a specific regime and saves the config file.
-        """
-        logger.debug(f"Executing {__name__}.save_weights for regime '{regime}'...")
-        if 'weights' not in self.config:
-            self.config['weights'] = {}
-        if regime not in self.config['weights']:
-            self.config['weights'][regime] = {}
-
-        self.config['weights'][regime] = new_weights
-        self._save_config()
-        logger.debug(f"{__name__}.save_weights completed.")
+    # Añade aquí cualquier otro getter que necesites, siguiendo el mismo patrón.
