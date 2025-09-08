@@ -333,7 +333,7 @@ class TiburonBot:
             else:
                 logger.info(f"PAPER TRADING MODE: Would place {side} order for {quantity} of {mexc_symbol}.")
 
-            record_trade(final_decision, 'PENDING', entry_price, quantity, list(signals.values()), market_regime=current_regime)
+            record_trade(final_decision, 'PENDING', entry_price, quantity, signals, market_regime=current_regime)
         else:
             logger.info("Skipping trade due to zero quantity.")
 

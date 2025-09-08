@@ -52,7 +52,9 @@ def _create_tables(conn):
             sentiment REAL,
             derivatives REAL,
             onchain REAL,
-            volatility REAL
+            volatility REAL,
+            microstructure REAL,
+            fear_greed REAL
         )
     """)
 
@@ -67,6 +69,8 @@ def _create_tables(conn):
             derivatives_signal REAL,
             onchain_signal REAL,
             volatility_value REAL,
+            microstructure_signal REAL,
+            fear_greed_signal REAL,
             FOREIGN KEY (trade_id) REFERENCES trade_log (trade_id)
         )
     """)
