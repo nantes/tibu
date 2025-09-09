@@ -194,4 +194,8 @@ class ConfigManager:
         """
         return self._get_config_value("learning_rate", 0.01)
 
+    def get_simulation_mode_config(self) -> dict:
+        """Recupera la configuración específica del modo de simulación."""
+        return self._get_config_value("simulation_mode_config", {})
+
     # Añade aquí cualquier otro getter que necesites, siguiendo el mismo patrón.
