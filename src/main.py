@@ -343,7 +343,7 @@ class TiburonBot:
         if quantity > 0:
             if self.broker:
                 logger.debug(f"Executing trade for {quantity} of {mexc_symbol}.")
-                main_order = self.broker.place_order(symbol=mexc_symbol, side=side, order_type='MARKET', quantity=quantity)
+                main_order = self.broker.place_order(symbol=mexc_symbol, side=side, order_type='MARKET', quantity=quantity, price=entry_price)
                 if main_order and 'orderId' in main_order:
                     if stop_loss_price:
                         sl_side = 'SELL' if final_decision == 'LONG' else 'BUY'

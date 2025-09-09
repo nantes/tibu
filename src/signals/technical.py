@@ -38,14 +38,22 @@ def get_technical_signal(context: MarketDataContext, params: dict) -> int:
     rsi_val = ta.rsi(df['close'], length=rsi_len).iloc[-1]
 
     # Calcular Bollinger Bands
-    bbands = ta.bbands(df['close'], length=bband_len)
+    bbands = ta.bbands(df['close'], length=bband_len, std=2)
     if bbands is None or bbands.empty:
         logger.warning("Could not calculate Bollinger Bands. Returning NEUTRAL.")
         logger.debug(f"{__name__}.get_technical_signal completed. Result: 0")
         return 0 # No se pudieron calcular las bandas
 
-    bbl_val = bbands[f'BBL_{bband_len}_2.0'].iloc[-1]
-    bbu_val = bbands[f'BBU_{bband_len}_2.0'].iloc[-1]
+    # Column names can be inconsistent in pandas-ta, so we find them dynamically
+    lower_band_col = next((col for col in bbands.columns if col.startswith('BBL')), None)
+    upper_band_col = next((col for col in bbands.columns if col.startswith('BBU')), None)
+
+    if not lower_band_col or not upper_band_col:
+        logger.warning(f"Could not find Bollinger Band columns in {bbands.columns}. Returning NEUTRAL.")
+        return 0
+
+    bbl_val = bbands[lower_band_col].iloc[-1]
+    bbu_val = bbands[upper_band_col].iloc[-1]
 
     # Último precio de cierre
     latest_close = df['close'].iloc[-1]
