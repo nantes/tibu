@@ -140,4 +140,8 @@ class ConfigManager:
         # Devuelve los pesos para el régimen actual, o un diccionario vacío si no está definido.
         return all_weights.get(regime, {})
 
+    def get_strategy_config(self) -> dict:
+        """Devuelve la configuración específica de la estrategia desde el genoma."""
+        return self._get_config_value('strategy', {})
+
     # Añade aquí cualquier otro getter que necesites, siguiendo el mismo patrón.

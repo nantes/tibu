@@ -143,3 +143,6 @@ Esta es la primera mutación para desarrollar un **sentido puramente interno**, 
     2. Este código purifica todos los valores de las señales, convirtiéndolos explícitamente a `float` estándar de Python antes de ser insertados en la base de datos.
     3. Se ha añadido un manejo de errores para el caso de que una conversión falle, asegurando la robustez del sistema.
 - **Resultado:** La "sangre" del sistema (los datos) ha sido purificada. La cría ahora puede registrar sus recuerdos de caza sin sufrir rechazo bioquímico por parte de su memoria persistente (la base de datos), eliminando los fallos en tiempo de ejecución.
+
+**WOUNDS:**
+- Desconexión Neuronal (FATAL ERROR: `AttributeError: get_strategy_config`): Undergoing synaptic reconnection.
