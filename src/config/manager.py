@@ -187,4 +187,11 @@ class ConfigManager:
         """Recupera la configuración para el análisis de microestructura."""
         return self._get_config_value("microstructure", {})
 
+    def get_learning_rate(self) -> float:
+        """
+        Recupera la tasa de aprendizaje para el optimizador de estrategias.
+        Esta es la velocidad a la que evoluciona.
+        """
+        return self._get_config_value("learning_rate", 0.01)
+
     # Añade aquí cualquier otro getter que necesites, siguiendo el mismo patrón.
