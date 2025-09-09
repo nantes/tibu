@@ -144,4 +144,11 @@ class ConfigManager:
         """Devuelve la configuración específica de la estrategia desde el genoma."""
         return self._get_config_value('strategy', {})
 
+    def get_fng_aggression_factor(self) -> float:
+        """
+        Recupera el factor que modula la agresividad basado en el índice Fear & Greed.
+        Este es el control de su furia.
+        """
+        return self._get_config_value("fng_aggression_factor", 0.5)
+
     # Añade aquí cualquier otro getter que necesites, siguiendo el mismo patrón.
