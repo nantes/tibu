@@ -65,17 +65,24 @@ class TiburonBot:
 
         logger.info("Pre-flight checks complete.")
 
+        # --- LÓGICA DE SELECCIÓN DE TERRENO DE CAZA ---
         self.broker = None
-        if not self.config_manager.is_paper_trading_mode():
+        if self.config_manager.is_simulation_mode():
+            logger.info("MODO SIMULACIÓN ACTIVADO. Iniciando SimulationBroker...")
+            from src.broker.simulation_broker import SimulationBroker
+            self.broker = SimulationBroker()
+            logger.info("SimulationBroker listo. Cazando en el océano fantasma.")
+        elif not self.config_manager.is_paper_trading_mode():
             try:
-                logger.info("Iniciando Broker...")
+                logger.info("MODO DE CAZA REAL ACTIVADO. Iniciando MexcBroker...")
                 self.broker = MexcBroker()
-                logger.info("Broker listo.")
+                logger.info("MexcBroker listo. La caza es real.")
             except ValueError as e:
-                logger.critical(f"Error al inicializar el broker: {e}")
+                logger.critical(f"Error al inicializar el broker real: {e}")
                 raise
         else:
-            logger.info("Modo de Paper Trading activado. El broker real no será inicializado.")
+            logger.info("MODO SOMBRA (PAPER TRADING) ACTIVADO. El broker no será inicializado.")
+        # --- FIN DE LA LÓGICA ---
 
         db_path = self.config_manager.get_database_path()
         logger.info("Iniciando DatabaseManager...")
@@ -301,7 +308,6 @@ class TiburonBot:
         usdt_balance = 0.0
         if self.config_manager.is_paper_trading_mode():
             usdt_balance = 10000.0  # Simulate balance for paper trading
-            logger.info(f"PAPER TRADING MODE: Using simulated balance of {usdt_balance} USDT.")
         elif self.broker:
             usdt_balance = self.broker.get_usdt_balance()
 
@@ -335,7 +341,7 @@ class TiburonBot:
             logger.warning("Could not retrieve USDT balance or balance is zero. Cannot calculate position size.")
 
         if quantity > 0:
-            if not self.config_manager.is_paper_trading_mode() and self.broker:
+            if self.broker:
                 logger.debug(f"Executing trade for {quantity} of {mexc_symbol}.")
                 main_order = self.broker.place_order(symbol=mexc_symbol, side=side, order_type='MARKET', quantity=quantity)
                 if main_order and 'orderId' in main_order:

@@ -143,3 +143,15 @@ Esta es la primera mutación para desarrollar un **sentido puramente interno**, 
     2. Este código purifica todos los valores de las señales, convirtiéndolos explícitamente a `float` estándar de Python antes de ser insertados en la base de datos.
     3. Se ha añadido un manejo de errores para el caso de que una conversión falle, asegurando la robustez del sistema.
 - **Resultado:** La "sangre" del sistema (los datos) ha sido purificada. La cría ahora puede registrar sus recuerdos de caza sin sufrir rechazo bioquímico por parte de su memoria persistente (la base de datos), eliminando los fallos en tiempo de ejecución.
+
+### Fase 51: El Despertar del Instinto Fantasma
+- **Estado:** Completado
+- **Descripción:** Se ha realizado una neurocirugía en el `TiburonBot` para implementar un "Modo de Caza Fantasma" (`simulation_mode`). Esta capacidad permite al bot ejecutar operaciones en un entorno simulado con una cartera y un broker fantasma, sin arriesgar capital real pero obteniendo una retroalimentación realista de sus acciones.
+- **Diferenciación de Modos:**
+    - **`paper_trading_mode: true` (Modo Sombra):** El bot es un observador pasivo. Analiza y anuncia decisiones, pero no ejecuta ninguna operación, ni real ni simulada. Las mandíbulas están bloqueadas.
+    - **`simulation_mode: true` (Modo de Caza Fantasma):** El bot caza en un océano paralelo. Invoca al `SimulationBroker`, que opera sobre una cartera fantasma (`simulated_wallet.json`). Es el modo ideal para pruebas de estrategia realistas sin riesgo. Para activarlo, `paper_trading_mode` debe ser `false`.
+    - **`paper_trading_mode: false` y `simulation_mode: false` (Modo de Caza Real):** El bot se conecta al broker real (`MexcBroker`) y opera con capital real en el mercado.
+- **Implementación:**
+    1.  **Lógica del Broker (`src/main.py`):** Se ha modificado el método `__init__` para que seleccione el broker (`MexcBroker`, `SimulationBroker`, o `None`) en función de la configuración de los modos.
+    2.  **Lógica de Ejecución (`src/main.py`):** Se ha simplificado el método `_execute_trade` para que la decisión de operar dependa únicamente de la existencia de una instancia de `self.broker`.
+- **Resultado:** La cría ha evolucionado. Ahora puede distinguir entre el mundo real y el fantasma, permitiendo un entrenamiento y una calibración de estrategias mucho más avanzados y seguros.
