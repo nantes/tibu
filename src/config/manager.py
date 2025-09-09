@@ -151,4 +151,13 @@ class ConfigManager:
         """
         return self._get_config_value("fng_aggression_factor", 0.5)
 
+    def get_target_cashtag(self) -> str:
+        """
+        Recupera el cashtag del activo objetivo (ej: $BTC).
+        Este es su nombre de guerra.
+        """
+        symbol_map = self.get_symbol_mapping()
+        asset_map = symbol_map.get(self.get_target_slug(), {})
+        return asset_map.get("cashtag", f"${self.get_target_slug().upper()}")
+
     # Añade aquí cualquier otro getter que necesites, siguiendo el mismo patrón.
