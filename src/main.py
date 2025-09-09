@@ -250,7 +250,7 @@ class TiburonBot:
         normalized_atr = get_normalized_atr(market_context)
         signals['volatility'] = get_volatility_signal(normalized_atr, min_volatility, max_volatility)
         
-        signals['microstructure'] = get_microstructure_signal(market_context, self.config_manager.config)
+        signals['microstructure'] = get_microstructure_signal(market_context, self.config_manager.get_microstructure_config())
 
         logger.debug("Fetching and processing Fear & Greed signal...")
         fng_value = get_fear_and_greed_index()
