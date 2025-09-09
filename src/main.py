@@ -199,8 +199,8 @@ class TiburonBot:
         logger.debug("Market context created.")
 
         logger.debug("Detecting market regime...")
-        long_term_sma = self.config_manager.config.get('long_term_sma_period', 200)
-        threshold_pct = self.config_manager.config.get('threshold_pct', 0.05)
+        short_term_sma, long_term_sma = self.config_manager.get_sma_periods()
+        threshold_pct = self.config_manager.get_threshold_pct()
         current_regime = detect_market_regime(market_context, long_term_sma, threshold_pct)
         logger.info(f"--- Detected Market Regime: {current_regime} ---")
 
@@ -250,7 +250,7 @@ class TiburonBot:
         normalized_atr = get_normalized_atr(market_context)
         signals['volatility'] = get_volatility_signal(normalized_atr, min_volatility, max_volatility)
         
-        signals['microstructure'] = get_microstructure_signal(market_context, self.config_manager.config)
+        signals['microstructure'] = get_microstructure_signal(market_context, self.config_manager.get_microstructure_config())
 
         logger.debug("Fetching and processing Fear & Greed signal...")
         fng_value = get_fear_and_greed_index()

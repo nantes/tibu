@@ -4,6 +4,7 @@ import json
 import logging
 import os
 from pathlib import Path
+from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -98,5 +99,99 @@ class ConfigManager:
     def is_light_cycle_enabled(self) -> bool:
         """Verifica si los ciclos ligeros están habilitados."""
         return self._get_config_value("light_cycle_enabled", False)
+
+    def get_bybit_symbol(self, target_slug: str) -> Optional[str]:
+        """
+        Recupera el símbolo de Bybit para un slug de activo específico del mapeo de símbolos.
+        Este es el dialecto de la caza para el sensor de Derivados.
+        """
+        symbol_map = self.get_symbol_mapping()
+        asset_map = symbol_map.get(target_slug)
+        if asset_map:
+            return asset_map.get("bybit")
+        logger.warning(f"No se encontró mapeo de símbolo de Bybit para el slug: {target_slug}")
+        return None
+
+    def get_mexc_symbol(self, target_slug: str) -> str:
+        """Recupera el símbolo de MEXC para el slug del activo."""
+        symbol_map = self.get_symbol_mapping()
+        asset_map = symbol_map.get(target_slug, {})
+        return asset_map.get("mexc", f"{target_slug.upper()}USDT")
+
+    def get_sma_periods(self) -> tuple[int, int]:
+        """Devuelve los períodos para las medias móviles simple."""
+        short_term = self._get_config_value("short_term_sma_period", 50)
+        long_term = self._get_config_value("long_term_sma_period", 200)
+        return short_term, long_term
+
+    def get_threshold_pct(self) -> float:
+        """Devuelve el umbral porcentual para la detección de régimen."""
+        return self._get_config_value("threshold_pct", 0.05)
+
+    def get_weights_for_regime(self, regime: str) -> dict:
+        """
+        Recupera los pesos de la estrategia para un régimen de mercado específico.
+        Este es su instinto adaptativo.
+        """
+        all_weights = self._get_config_value("weights", {})
+        # Devuelve los pesos para el régimen actual, o un diccionario vacío si no está definido.
+        return all_weights.get(regime, {})
+
+    def get_strategy_config(self) -> dict:
+        """Devuelve la configuración específica de la estrategia desde el genoma."""
+        return self._get_config_value('strategy', {})
+
+    def get_fng_aggression_factor(self) -> float:
+        """
+        Recupera el factor que modula la agresividad basado en el índice Fear & Greed.
+        Este es el control de su furia.
+        """
+        return self._get_config_value("fng_aggression_factor", 0.5)
+
+    def get_target_cashtag(self) -> str:
+        """
+        Recupera el cashtag del activo objetivo (ej: $BTC).
+        Este es su nombre de guerra.
+        """
+        symbol_map = self.get_symbol_mapping()
+        asset_map = symbol_map.get(self.get_target_slug(), {})
+        return asset_map.get("cashtag", f"${self.get_target_slug().upper()}")
+
+    def get_stocktwits_symbol(self, target_slug: str) -> str:
+        """Recupera el símbolo de Stocktwits para el slug del activo."""
+        symbol_map = self.get_symbol_mapping()
+        asset_map = symbol_map.get(target_slug, {})
+        return asset_map.get("stocktwits", f"{target_slug.upper()}.X")
+
+    def get_volatility_min_threshold(self) -> float:
+        """Recupera el umbral mínimo de volatilidad."""
+        return self._get_config_value("volatility_min_threshold_pct", 0.005)
+
+    def get_volatility_max_threshold(self) -> float:
+        """Recupera el umbral máximo de volatilidad."""
+        return self._get_config_value("volatility_max_threshold_pct", 0.05)
+
+    def get_stop_loss_pct(self) -> float:
+        """Recupera el porcentaje de stop loss."""
+        return self._get_config_value("stop_loss_pct", 0.02)
+
+    def get_take_profit_pct(self) -> float:
+        """Recupera el porcentaje de take profit."""
+        return self._get_config_value("take_profit_pct", 0.04)
+
+    def get_risk_pct(self) -> float:
+        """Recupera el porcentaje de riesgo por operación."""
+        return self._get_config_value("risk_per_trade_pct", 0.01)
+
+    def get_microstructure_config(self) -> dict:
+        """Recupera la configuración para el análisis de microestructura."""
+        return self._get_config_value("microstructure", {})
+
+    def get_learning_rate(self) -> float:
+        """
+        Recupera la tasa de aprendizaje para el optimizador de estrategias.
+        Esta es la velocidad a la que evoluciona.
+        """
+        return self._get_config_value("learning_rate", 0.01)
 
     # Añade aquí cualquier otro getter que necesites, siguiendo el mismo patrón.
