@@ -9,7 +9,7 @@ class ConfluenceStrategy(BaseStrategy):
     A strategy that combines multiple signals (confluence) to make a decision.
     This was the original logic of the AnalysisEngine.
     """
-    def __init__(self, weights: dict, echo_analyzer, ecosystem_analyzer, confluence_threshold: float = 0.1, fng_aggression_factor: float = 0.1):
+    def __init__(self, weights: dict, echo_analyzer, ecosystem_analyzer, confluence_threshold: float = 0.7, fng_aggression_factor: float = 0.1):
         """
         Initializes the ConfluenceStrategy.
 
