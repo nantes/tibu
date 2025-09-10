@@ -18,13 +18,13 @@ class TestAnalysisEngineTechnicalSignal(unittest.TestCase):
         mock_strategy = MagicMock(spec=BaseStrategy)
         self.engine = AnalysisEngine(strategy=mock_strategy)
 
-        # The dataframe needs uppercase columns now to match the rest of the app
+        # The dataframe needs the specific "*PriceUsd" columns to match the backtest data format
         self.base_df = pd.DataFrame({
-            'Close': np.full(60, 100.0),
-            'High': np.full(60, 105.0),
-            'Low': np.full(60, 95.0),
-            'Open': np.full(60, 100.0),
-            'Volume': np.full(60, 1000.0)
+            'closePriceUsd': np.full(60, 100.0),
+            'highPriceUsd': np.full(60, 105.0),
+            'lowPriceUsd': np.full(60, 95.0),
+            'openPriceUsd': np.full(60, 100.0),
+            'volume': np.full(60, 1000.0)
         })
         self.default_params = {
             'rsi_len': 14, 'sma_len': 50, 'bband_len': 20, 'confluence_n_signals': 2
