@@ -58,10 +58,11 @@ class ConfluenceStrategy(BaseStrategy):
         market_data['echo'] = self.echo_analyzer.generate_signal(market_data)
         logger.info(f"Echo signal generated: {market_data['echo']}")
 
-        # --- Generate Ecosystem Signal ---
+        # --- Generate Ecosystem Signal (DEACTIVATED FOR BACKTEST) ---
         logger.debug("Generating ecosystem signal...")
-        market_data['ecosystem'] = self.ecosystem_analyzer.generate_signal()
-        logger.info(f"Ecosystem signal generated: {market_data['ecosystem']}")
+        # This is deactivated because it makes live API calls which are not suitable for backtesting.
+        market_data['ecosystem'] = 0 # Neutral signal
+        logger.info(f"Ecosystem signal (deactivated for backtest): {market_data['ecosystem']}")
 
         # --- Dynamic Weight Adjustment for Sentiment Frenzy ---
         local_weights = self.weights.copy() # Work with a copy to avoid side effects

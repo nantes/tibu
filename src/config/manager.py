@@ -198,4 +198,8 @@ class ConfigManager:
         """Recupera la configuración específica del modo de simulación."""
         return self._get_config_value("simulation_mode_config", {})
 
+    def get_mexc_recv_window(self) -> int:
+        """Recupera la ventana de recepción para las solicitudes a MEXC."""
+        return self._get_config_value("mexc_recv_window", 5000)
+
     # Añade aquí cualquier otro getter que necesites, siguiendo el mismo patrón.
