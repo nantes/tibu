@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')
 
 from src.analysis import AnalysisEngine
 from src.config.manager import ConfigManager
+from src.strategies.confluence import ConfluenceStrategy
 from src.trade_recorder.recorder import record_trade, update_trade_outcome
 from src.database.manager import initialize_database
 from src.signals.echo import EchoAnalyzer
@@ -25,10 +26,9 @@ def setup_test_database():
         os.remove(BACKTEST_DB)
 
     import src.database.manager
-    original_db = src.database.manager.DB_FILE
-    src.database.manager.DB_FILE = BACKTEST_DB
-    initialize_database()
-    src.database.manager.DB_FILE = original_db
+    # We must pass the path explicitly, as the default argument in the function
+    # signature will not be updated by changing the global variable.
+    initialize_database(db_path=BACKTEST_DB)
 
 # --- Data Loading ---
 def load_data():
@@ -81,12 +81,12 @@ class PrimingStrategy(BaseStrategy):
         if technical_signal == 1 and not self.position:
             self.buy()
             # Mock signals for priming, ensuring volatility is 1 like in the main strategy
-            signals = [technical_signal, 0, 0, 0, 1]
+            signals = {'technical': technical_signal, 'sentiment': 0, 'derivatives': 0, 'onchain': 0, 'volatility': 1, 'microstructure': 0, 'fear_greed': 0}
             record_trade('LONG', 'PENDING', self.data.Close[-1], 1, signals, 'Uptrend', db_file=BACKTEST_DB)
 
         elif technical_signal == -1 and not self.position:
             self.sell()
-            signals = [technical_signal, 0, 0, 0, 1]
+            signals = {'technical': technical_signal, 'sentiment': 0, 'derivatives': 0, 'onchain': 0, 'volatility': 1, 'microstructure': 0, 'fear_greed': 0}
             record_trade('SHORT', 'PENDING', self.data.Close[-1], 1, signals, 'Downtrend', db_file=BACKTEST_DB)
 
         if self.position:
@@ -104,53 +104,70 @@ class PrimingStrategy(BaseStrategy):
                     update_trade_outcome(trade_id, outcome, db_file=BACKTEST_DB)
 
 # --- Main Strategy with Echo Sense ---
-class TiburonEchoStrategy(BaseStrategy):
+# This strategy now acts as a harness for the real AnalysisEngine and ConfluenceStrategy
+class TiburonBacktestStrategy(BaseStrategy):
+    # Parameters that will be passed from the Backtest.run() call
     weights = {}
-    confluence_threshold = 0.7
+    confluence_threshold = 0.1  # Default to the aggressive value for our test
     echo_similarity_threshold = 0.8
-    sentiment_frenzy_threshold = 2.5
-    sentiment_frenzy_multiplier = 2.0
+    fng_aggression_factor = 0.1
 
     def init(self):
         super().init()
-        self.engine = AnalysisEngine(weights=self.weights)
-        self.engine.confluence_threshold = self.confluence_threshold # Override with value from run
-        self.engine.echo_analyzer = EchoAnalyzer(
-            similarity_threshold=self.echo_similarity_threshold, # Use the strategy parameter
+
+        # 1. Create an instance of the real EchoAnalyzer
+        echo_analyzer = EchoAnalyzer(
+            similarity_threshold=self.echo_similarity_threshold,
             db_file=BACKTEST_DB
         )
 
-    def next(self):
-        technical_signal = self.get_technical_signal()
+        # 2. Create an instance of the real ConfluenceStrategy, injecting dependencies
+        confluence_strategy = ConfluenceStrategy(
+            weights=self.weights,
+            confluence_threshold=self.confluence_threshold,
+            echo_analyzer=echo_analyzer,
+            ecosystem_analyzer=None,  # Not used in backtest
+            fng_aggression_factor=self.fng_aggression_factor
+        )
 
+        # 3. Create the AnalysisEngine, injecting the configured strategy
+        self.engine = AnalysisEngine(strategy=confluence_strategy)
+
+    def next(self):
+        # In a real scenario, data would be fetched live. Here, we mock it.
+        technical_signal = self.get_technical_signal()
         market_data = {
             'technical': technical_signal,
-            'sentiment': {'signal': 0, 'frenzy_mode_active': False},
-            'derivatives': 0,
-            'onchain': 0,
-            'volatility': 1
+            'sentiment': {'signal': 0, 'frenzy_mode_active': False}, # Mocked
+            'derivatives': 0, # Mocked
+            'onchain': 0, # Mocked
+            'volatility': 1, # Mocked (1 means "pass filter")
+            'microstructure': 0, # Mocked
+            'fear_greed': 0, # Mocked
+            'echo': 0 # Placeholder, will be calculated by the engine
         }
 
+        # The engine delegates the decision to the injected ConfluenceStrategy
         final_decision = self.engine.analyze(market_data)
 
         if final_decision == 'LONG' and not self.position:
             self.buy()
         elif final_decision == 'SHORT' and not self.position:
             self.sell()
-        elif final_decision == 'NEUTRAL' and self.position:
-            self.position.close()
 
-def run_and_print_stats(strategy, name, data, echo_weight_override=None):
+def run_and_print_stats(strategy, name, data, confluence_threshold, echo_weight_override=None):
     print(f"--- Running Backtest: {name} ---")
 
     config = ConfigManager()
-    weights = config.get_weights('Uptrend')
+    weights = config.get_weights_for_regime('Uptrend')
     if echo_weight_override is not None:
         weights['echo'] = echo_weight_override
 
     bt = Backtest(data, strategy, cash=100000, commission=.002)
-    # Pass aggressive threshold to the backtest run
-    stats = bt.run(weights=weights, confluence_threshold=0.35)
+    stats = bt.run(
+        weights=weights,
+        confluence_threshold=confluence_threshold
+    )
 
     print(f"\n--- Results for {name} ---")
     print(stats)
@@ -166,8 +183,13 @@ if __name__ == "__main__":
     bt_prime.run()
     print("--- Priming Complete. Database has been populated. ---\n")
 
-    stats_alfa = run_and_print_stats(TiburonEchoStrategy, "Alfa (with Echo)", data, echo_weight_override=0.5)
-    stats_control = run_and_print_stats(TiburonEchoStrategy, "Control (no Echo)", data, echo_weight_override=0.0)
+    # Run with the aggressive threshold to see if it trades
+    print("\n\n--- RUNNING AGGRESSIVE STRATEGY (PHASE 57.1 TEST) ---")
+    stats_alfa = run_and_print_stats(TiburonBacktestStrategy, "Alfa (Aggressive)", data, confluence_threshold=0.1, echo_weight_override=0.5)
+
+    # Run with the original, conservative threshold as a control
+    print("\n\n--- RUNNING CONSERVATIVE STRATEGY (CONTROL) ---")
+    stats_control = run_and_print_stats(TiburonBacktestStrategy, "Control (Conservative)", data, confluence_threshold=0.7, echo_weight_override=0.5)
 
     print("--- LETHALITY REPORT: ECO SENSE ---")
     if stats_alfa is not None and stats_control is not None:
