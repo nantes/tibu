@@ -55,6 +55,13 @@ def run_backtest():
     # TODO: Hacer esta ruta configurable
     try:
         historical_data = pd.read_csv('shark_tank/data/bitcoin_2y.csv', index_col='datetime', parse_dates=True)
+        # Renombrar columnas para consistencia con el resto del sistema
+        historical_data.rename(columns={
+            'openPriceUsd': 'Open', 'highPriceUsd': 'High',
+            'lowPriceUsd': 'Low', 'closePriceUsd': 'Close', 'volume': 'Volume'
+        }, inplace=True)
+        logger.info("Columnas de datos históricos renombradas para consistencia.")
+
         # --- PARCHE TEMPORAL PARA ACELERAR EL BACKTEST ---
         # El bucle de backtest actual es ineficiente (recalcula todo en cada paso).
         # Para evitar el timeout, limitamos el historial a los últimos 250 puntos.
@@ -84,7 +91,7 @@ def run_backtest():
         final_decision = engine.analyze(signals)
 
         if final_decision in ['LONG', 'SHORT']:
-            entry_price = current_market_slice['close'].iloc[-1]
+            entry_price = current_market_slice['Close'].iloc[-1]
             logger.info(f"[{current_market_slice.index[-1]}] DECISIÓN: {final_decision} | PRECIO: {entry_price}")
 
             # Simular la ejecución
