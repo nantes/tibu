@@ -29,7 +29,12 @@ def get_technical_signal(context: MarketDataContext, params: dict) -> int:
 
     # --- Calcular indicadores sobre la marcha ---
     # Asegurarse de que las columnas son minúsculas para pandas_ta
-    df.rename(columns={'Open': 'open', 'High': 'high', 'Low': 'low', 'Close': 'close', 'Volume': 'volume'}, inplace=True)
+    df.rename(columns={
+        'openPriceUsd': 'open',
+        'highPriceUsd': 'high',
+        'lowPriceUsd': 'low',
+        'closePriceUsd': 'close'
+    }, inplace=True)
 
     # Calcular SMA
     sma_val = ta.sma(df['close'], length=sma_len).iloc[-1]
