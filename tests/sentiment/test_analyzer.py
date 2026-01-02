@@ -1,109 +1,115 @@
 import unittest
 from unittest.mock import patch, MagicMock
-import pandas as pd
+import time
+from collections import deque
 
 from src.sentiment.analyzer import SentimentAnalyzer
 
-class TestModularSentimentAnalyzer(unittest.TestCase):
+class TestNexusSentimentAnalyzer(unittest.TestCase):
 
     def setUp(self):
-        """Set up mocks for ConfigManager and importlib for each test."""
-        self.config_patcher = patch('src.sentiment.analyzer.ConfigManager')
-        self.importlib_patcher = patch('src.sentiment.analyzer.importlib.import_module')
-        self.db_patcher = patch('src.sentiment.analyzer.get_historical_fused_sentiment')
+        """Set up a fresh analyzer for each test."""
+        # Mock ConfigManager to avoid dependency on the actual config file
+        self.mock_config_patch = patch('src.sentiment.analyzer.ConfigManager')
+        self.MockConfigManager = self.mock_config_patch.start()
 
-        self.MockConfigManager = self.config_patcher.start()
-        self.mock_import_module = self.importlib_patcher.start()
-        self.mock_get_historical = self.db_patcher.start()
+        # Mock the importlib.import_module call
+        self.mock_import_module_patch = patch('importlib.import_module')
+        self.mock_import_module = self.mock_import_module_patch.start()
 
-        self.mock_get_historical.return_value = pd.Series([], dtype=float)
+        self.mock_news_fetcher = MagicMock()
+        self.mock_import_module.return_value = self.mock_news_fetcher
+
+        # Configure the mock to return specific sources
+        mock_config_instance = self.MockConfigManager.return_value
+        mock_config_instance.get_sentiment_config.return_value = {
+            "sources": ["newsapi"],
+            "newsapi": {"query": "test"}
+        }
 
     def tearDown(self):
-        self.config_patcher.stop()
-        self.importlib_patcher.stop()
-        self.db_patcher.stop()
+        """Stop the patchers."""
+        self.mock_config_patch.stop()
+        self.mock_import_module_patch.stop()
 
-    def test_dynamic_fetcher_success(self):
-        """Test that the analyzer dynamically calls configured sources and fuses scores."""
+    def test_no_panic_when_activity_is_low_and_stable(self):
+        """Test that the analyzer returns 'NORMAL' when keyword counts are low."""
         # Arrange
-        mock_config_instance = self.MockConfigManager.return_value
-        mock_config_instance.get_sentiment_config.return_value = {
-            "sources": ["newsapi", "stocktwits"],
-            "frenzy_threshold": 2.5, "extreme_threshold": 0.5, "baseline_window": 200,
-            "newsapi": {"query": "test"}, "stocktwits": {"limit": 10}
-        }
-        mock_config_instance.get_sentiment_fusion_weights.return_value = {"newsapi": 0.4, "stocktwits": 0.6}
-
-        mock_news_fetcher = MagicMock()
-        mock_news_fetcher.get_sentiment_score.return_value = 0.8
-        mock_stocktwits_fetcher = MagicMock()
-        mock_stocktwits_fetcher.get_sentiment_score.return_value = 0.5
-
-        def import_side_effect(module_path):
-            if 'newsapi' in module_path:
-                return mock_news_fetcher
-            if 'stocktwits' in module_path:
-                return mock_stocktwits_fetcher
-            return MagicMock()
-        self.mock_import_module.side_effect = import_side_effect
-
-        analyzer = SentimentAnalyzer()
-        self.mock_import_module.reset_mock() # Reset after instantiation
-
-        # Act
-        result = analyzer.get_fused_sentiment(asset_slug="bitcoin", asset_cashtag="$BTC", stocktwits_symbol='BTC.X')
-
-        # Assert
-        expected_fused_score = (0.8 * 0.4) + (0.5 * 0.6)
-        self.assertAlmostEqual(result['fused_score'], expected_fused_score)
-        self.assertEqual(result['signal'], -1)
-        self.assertEqual(self.mock_import_module.call_count, 2)
-        mock_news_fetcher.get_sentiment_score.assert_called_once()
-        mock_stocktwits_fetcher.get_sentiment_score.assert_called_once()
-
-    def test_robustness_to_fetcher_failure(self):
-        """Test that the analyzer ignores a failing source and uses the successful one."""
-        # Arrange
-        mock_config_instance = self.MockConfigManager.return_value
-        mock_config_instance.get_sentiment_config.return_value = {
-            "sources": ["newsapi", "stocktwits"],
-            "frenzy_threshold": 2.5, "extreme_threshold": 0.5, "baseline_window": 200,
-            "newsapi": {"query": "test"}, "stocktwits": {"limit": 10}
-        }
-        mock_config_instance.get_sentiment_fusion_weights.return_value = {"newsapi": 0.4, "stocktwits": 0.6}
-
-        mock_news_fetcher = MagicMock()
-        mock_news_fetcher.get_sentiment_score.return_value = None
-        mock_stocktwits_fetcher = MagicMock()
-        mock_stocktwits_fetcher.get_sentiment_score.return_value = 0.9
-
-        self.mock_import_module.side_effect = lambda path: mock_news_fetcher if 'newsapi' in path else mock_stocktwits_fetcher
-
-        analyzer = SentimentAnalyzer()
-        self.mock_import_module.reset_mock()
-
-        # Act
-        result = analyzer.get_fused_sentiment(asset_slug="bitcoin", asset_cashtag="$BTC", stocktwits_symbol='BTC.X')
-
-        # Assert
-        expected_fused_score = (0.9 * 0.6) / 0.6
-        self.assertAlmostEqual(result['fused_score'], expected_fused_score)
-        self.assertEqual(result['signal'], -1)
-
-    def test_no_sources_configured(self):
-        """Test that the analyzer returns a neutral signal if no sources are configured."""
-        # Arrange
-        mock_config_instance = self.MockConfigManager.return_value
-        mock_config_instance.get_sentiment_config.return_value = {"sources": []}
+        self.mock_news_fetcher.get_texts.return_value = ["this is a normal news headline"]
         analyzer = SentimentAnalyzer()
 
+        # Act & Assert
+        for _ in range(20):
+            result = analyzer.analyze(asset_slug="test")
+            self.assertEqual(result['status'], 'NORMAL')
+
+    def test_panic_detected_on_sudden_spike_from_baseline(self):
+        """Test that a >200% increase from a baseline triggers a panic signal."""
+        # Arrange
+        analyzer = SentimentAnalyzer()
+        current_time = time.time()
+
+        # Establish a baseline: 1 mention per minute for 10 minutes
+        analyzer.panic_history = deque([
+            (current_time - 60 * i, 1) for i in range(11, 21)
+        ])
+
+        # Mock the fetcher to return a sudden spike of panic words
+        self.mock_news_fetcher.get_texts.return_value = ["hack insolvency ban"] * 2 # 6 keywords
+
         # Act
-        result = analyzer.get_fused_sentiment()
+        with patch('time.time', return_value=current_time):
+            result = analyzer.analyze(asset_slug="test")
 
         # Assert
-        self.assertEqual(result['fused_score'], 0.0)
-        self.assertEqual(result['signal'], 0)
-        self.assertFalse(result['frenzy_mode_active'])
+        self.assertEqual(result['status'], 'NORMAL') # 6 is not a >200% increase from 10
+
+        # Now, mock a much larger spike that should trigger the panic
+        self.mock_news_fetcher.get_texts.return_value = ["hack insolvency ban"] * 11 # 33 keywords
+
+        with patch('time.time', return_value=current_time):
+            result = analyzer.analyze(asset_slug="test")
+
+        # previous_window_count is 10, recent_window_count is 33. Increase is 230%.
+        self.assertEqual(result['status'], 'EXTREME_VOLATILITY_WARNING')
+
+
+    def test_panic_detected_on_sudden_spike_from_zero(self):
+        """Test that a significant number of keywords from a zero baseline triggers a panic."""
+        # Arrange
+        analyzer = SentimentAnalyzer()
+        analyzer.panic_history.clear() # Ensure no history
+
+        # Mock the fetcher to return a significant number of panic words
+        self.mock_news_fetcher.get_texts.return_value = ["hack", "ban", "sec", "insolvency", "depeg", "war"] # 6 keywords
+
+        # Act
+        result = analyzer.analyze(asset_slug="test")
+
+        # Assert
+        self.assertEqual(result['status'], 'EXTREME_VOLATILITY_WARNING')
+
+    def test_no_panic_if_increase_is_below_threshold(self):
+        """Test that an increase below 200% does not trigger a panic signal."""
+        # Arrange
+        analyzer = SentimentAnalyzer()
+        current_time = time.time()
+
+        # Establish a baseline: 10 mentions in the previous 10 minutes
+        analyzer.panic_history = deque([
+            (current_time - 60 * i, 1) for i in range(11, 21)
+        ])
+
+        # Mock a smaller spike: 15 mentions in the recent 10 minutes
+        self.mock_news_fetcher.get_texts.return_value = ["hack ban"] * 7 + ["hack"] # 15 keywords
+
+        # Act
+        with patch('time.time', return_value=current_time):
+            result = analyzer.analyze(asset_slug="test")
+
+        # Assert
+        # previous_window_count = 10, recent_window_count = 15. Increase is 50%.
+        self.assertEqual(result['status'], 'NORMAL')
 
 if __name__ == '__main__':
     unittest.main()

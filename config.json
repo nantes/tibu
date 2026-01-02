@@ -17,9 +17,16 @@
     "echo_similarity_threshold": 0.8,
     "fng_aggression_factor": 0.1,
     "strategy": {
-        "name": "ConfluenceStrategy",
-        "params": {
-            "confluence_threshold": 0.1
+        "name": "PanicReversionStrategy",
+        "params": {}
+    },
+    "nexus_signals": {
+        "liquidation_candle": {
+            "price_change_percentage": 2.5,
+            "volume_factor": 4.0
+        },
+        "volatility_spike": {
+            "bollinger_band_sigma": 3.5
         }
     },
     "asset_mapping": {

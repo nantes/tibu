@@ -267,7 +267,7 @@ class TiburonBot:
         logger.info(f"--- TIBURON-01 FINAL DECISION: {final_decision} ---")
 
         if final_decision in ['LONG', 'SHORT']:
-            self._execute_trade(final_decision, price_df, signals, current_regime)
+            self._execute_trade(final_decision, price_df, signals, current_regime, raw_sentiment_signal)
 
         current_price = price_df['close'].iloc[-1] if not price_df.empty else None
         if current_price:
@@ -278,12 +278,27 @@ class TiburonBot:
         adjust_weights()
         logger.debug("TiburonBot._run_analysis_cycle completed successfully.")
 
-    def _execute_trade(self, final_decision, price_df, signals, current_regime):
+    def _execute_trade(self, final_decision, price_df, signals, current_regime, sentiment_analysis):
         logger.debug(f"Decision is {final_decision}. Preparing to execute trade.")
         entry_price = price_df['close'].iloc[-1] if not price_df.empty else None
         if not entry_price:
             logger.error("Could not determine entry price, skipping trade execution.")
             return
+
+        # Determine Order Type based on Urgency
+        technical_signal_source = signals.get('technical', {}).get('source')
+        is_panic = sentiment_analysis.get('frenzy_mode_active', False)
+
+        order_type = 'LIMIT'
+        post_only = True
+        # URGENCIA MÁXIMA: Market order only if a volatility spike happens during a panic
+        if technical_signal_source == 'volatility_spike' and is_panic:
+            order_type = 'MARKET'
+            post_only = False
+            logger.info("URGENCIA MÁXIMA DETECTADA: Usando orden a mercado (MARKET).")
+        else:
+            logger.info("Ejecución estándar: Usando orden limitada (LIMIT) con post-only.")
+
 
         stop_loss_pct = self.config_manager.get_stop_loss_pct()
         take_profit_pct = self.config_manager.get_take_profit_pct()
@@ -307,7 +322,7 @@ class TiburonBot:
 
         usdt_balance = 0.0
         if self.config_manager.is_paper_trading_mode():
-            usdt_balance = 10000.0  # Simulate balance for paper trading
+            usdt_balance = 10000.0
         elif self.broker:
             usdt_balance = self.broker.get_usdt_balance()
 
@@ -324,26 +339,28 @@ class TiburonBot:
             )
             logger.info(f"Calculated position size: {quantity} {mexc_symbol.replace('USDT', '')}")
 
-            # --- INSTINTO DE LA MORDIDA MÍNIMA ---
-            # La presa debe tener un tamaño mínimo para justificar el ataque.
-            # No gastaremos energía en presas que no valen la pena.
             order_value_usdt = quantity * entry_price
-            min_order_value = 1.0  # MEXC minimum order value is ~1 USDT
+            min_order_value = 1.0
             if order_value_usdt < min_order_value:
                 logger.warning(
                     f"Apetito insuficiente. El valor total de la orden ({order_value_usdt:.4f} USDT) "
                     f"está por debajo del mínimo de {min_order_value} USDT. La presa no será atacada."
                 )
                 quantity = 0
-            # --- FIN DEL INSTINTO ---
-
         else:
             logger.warning("Could not retrieve USDT balance or balance is zero. Cannot calculate position size.")
 
         if quantity > 0:
             if self.broker:
-                logger.debug(f"Executing trade for {quantity} of {mexc_symbol}.")
-                main_order = self.broker.place_order(symbol=mexc_symbol, side=side, order_type='MARKET', quantity=quantity, price=entry_price)
+                logger.debug(f"Executing trade for {quantity} of {mexc_symbol} as {order_type} order.")
+                main_order = self.broker.place_order(
+                    symbol=mexc_symbol,
+                    side=side,
+                    order_type=order_type,
+                    quantity=quantity,
+                    price=entry_price if order_type == 'LIMIT' else None,
+                    post_only=post_only
+                )
                 if main_order and 'orderId' in main_order:
                     if stop_loss_price:
                         sl_side = 'SELL' if final_decision == 'LONG' else 'BUY'
@@ -352,7 +369,7 @@ class TiburonBot:
                         tp_side = 'SELL' if final_decision == 'LONG' else 'BUY'
                         self.broker.place_sl_tp_order(symbol=mexc_symbol, side=tp_side, quantity=quantity, stop_price=take_profit_price, order_type='TAKE_PROFIT_MARKET')
             else:
-                logger.info(f"PAPER TRADING MODE: Would place {side} order for {quantity} of {mexc_symbol}.")
+                logger.info(f"PAPER TRADING MODE: Would place {side} {order_type} order for {quantity} of {mexc_symbol}.")
 
             record_trade(final_decision, 'PENDING', entry_price, quantity, signals, market_regime=current_regime)
         else:

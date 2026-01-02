@@ -202,4 +202,18 @@ class ConfigManager:
         """Recupera la ventana de recepción para las solicitudes a MEXC."""
         return self._get_config_value("mexc_recv_window", 5000)
 
+    def get_nexus_signals_config(self) -> dict:
+        """Retrieves the specific configuration for the NEXUS signals module."""
+        return self._get_config_value("nexus_signals", {})
+
+    def get_nexus_liquidation_params(self) -> dict:
+        """Retrieves the parameters for the liquidation candle detector."""
+        nexus_config = self.get_nexus_signals_config()
+        return nexus_config.get("liquidation_candle", {})
+
+    def get_nexus_volatility_params(self) -> dict:
+        """Retrieves the parameters for the volatility spike detector."""
+        nexus_config = self.get_nexus_signals_config()
+        return nexus_config.get("volatility_spike", {})
+
     # Añade aquí cualquier otro getter que necesites, siguiendo el mismo patrón.

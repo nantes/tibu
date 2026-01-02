@@ -3,193 +3,176 @@ import logging
 import os
 import pickle
 from collections import deque
-
+import time
 import pandas as pd
 
 from src.config.manager import ConfigManager
-from src.database.manager import get_historical_fused_sentiment
 
 STATE_FILE = "data/sentiment_analyzer.pkl"
 logger = logging.getLogger(__name__)
 
+# Specific Panic Triggers for NEXUS
+PANIC_TRIGGERS = ["sec", "ban", "war", "inflation", "hack", "peg", "insolvency", "depeg"]
+
 class SentimentAnalyzer:
     """
-    Analyzes market sentiment by dynamically fusing multiple configurable sources,
-    comparing the result to a dynamic baseline, and activating a "frenzy mode"
-    during extreme deviations.
+    NEXUS Sentiment Analyzer.
+    This module is no longer a general sentiment reader. It is a high-frequency
+    panic and anomaly detector. Its sole purpose is to detect sudden spikes in
+    panic-related keywords, which signal potential market shocks.
     """
 
     def __init__(self, db_file: str = None):
-        logger.debug("Initializing new modular SentimentAnalyzer...")
+        logger.debug("Initializing NEXUS Panic Analyzer...")
         self.config_manager = ConfigManager()
-        self.db_file = db_file or self.config_manager.get_database_path()
 
         # Load the entire sentiment configuration block
         sentiment_config = self.config_manager.get_sentiment_config()
         self.sources = sentiment_config.get('sources', [])
-        self.weights = sentiment_config.get('weights', {})
-        self.frenzy_threshold = sentiment_config.get('frenzy_threshold', 2.5)
-        self.extreme_threshold = sentiment_config.get('extreme_threshold', 0.5)
-        self.baseline_window = sentiment_config.get('baseline_window', 200)
         self.source_configs = {source: sentiment_config.get(source, {}) for source in self.sources}
 
-        # State to be persisted
-        self.historical_fused_scores = deque(maxlen=self.baseline_window)
-        self.baseline_mean = 0.0
-        self.baseline_std = 1.0  # Default to 1 to avoid division by zero
-
-        if not self.load_state():
-            self.recalculate_baseline()
-        logger.debug("Modular SentimentAnalyzer initialized.")
+        # State for panic detection: a deque of (timestamp, keyword_count) tuples
+        self.panic_history = deque(maxlen=120)  # Store ~2 hours of 1-min data points
+        self.load_state()
+        logger.debug("NEXUS Panic Analyzer initialized.")
 
     def save_state(self):
         """Saves the analyzer's state to a file."""
-        logger.debug("Saving SentimentAnalyzer state...")
+        logger.debug("Saving Panic Analyzer state...")
         try:
             with open(STATE_FILE, 'wb') as f:
                 state = {
-                    'historical_fused_scores': list(self.historical_fused_scores),
-                    'baseline_mean': self.baseline_mean,
-                    'baseline_std': self.baseline_std
+                    'panic_history': list(self.panic_history)
                 }
                 pickle.dump(state, f)
-            logger.info(f"SentimentAnalyzer state saved to {STATE_FILE}")
+            logger.info(f"Panic Analyzer state saved to {STATE_FILE}")
         except Exception as e:
-            logger.error(f"Failed to save SentimentAnalyzer state: {e}", exc_info=True)
+            logger.error(f"Failed to save Panic Analyzer state: {e}", exc_info=True)
 
     def load_state(self) -> bool:
         """Loads the analyzer's state from a file."""
-        logger.debug("Loading SentimentAnalyzer state...")
+        logger.debug("Loading Panic Analyzer state...")
         if not os.path.exists(STATE_FILE):
-            logger.info(f"State file not found at {STATE_FILE}. Will build baseline from scratch.")
+            logger.info(f"State file not found at {STATE_FILE}. Starting with a fresh history.")
             return False
         try:
             with open(STATE_FILE, 'rb') as f:
                 state = pickle.load(f)
-            self.historical_fused_scores = deque(state['historical_fused_scores'], maxlen=self.baseline_window)
-            self.baseline_mean = state['baseline_mean']
-            self.baseline_std = state.get('baseline_std', 1.0) # aget for backwards compatibility
-            if self.baseline_std == 0: self.baseline_std = 1.0 # Ensure not zero
-            logger.info("SentimentAnalyzer state loaded successfully.")
+            self.panic_history = deque(state.get('panic_history', []), maxlen=120)
+            logger.info("Panic Analyzer state loaded successfully.")
             return True
         except Exception as e:
             logger.critical(f"Failed to load state from {STATE_FILE}, deleting corrupt file. Error: {e}", exc_info=True)
-            os.remove(STATE_FILE)
+            # If the file is corrupt, we remove it to start fresh next time.
+            try:
+                os.remove(STATE_FILE)
+            except OSError as oe:
+                logger.error(f"Error removing corrupt state file {STATE_FILE}: {oe}")
             return False
 
-    def recalculate_baseline(self):
-        """(Re)calculates the historical baseline for sentiment from the database."""
-        logger.info("Recalculating sentiment baseline from database...")
-        historical_data = get_historical_fused_sentiment(db_file=self.db_file)
-        if historical_data.empty or len(historical_data) < 2:
-            logger.warning("Not enough historical sentiment data to build baseline.")
-            return
-
-        self.historical_fused_scores.extend(historical_data.tail(self.baseline_window))
-        if len(self.historical_fused_scores) > 1:
-            series = pd.Series(list(self.historical_fused_scores))
-            self.baseline_mean = series.mean()
-            self.baseline_std = series.std()
-            if pd.isna(self.baseline_std) or self.baseline_std == 0:
-                self.baseline_std = 1.0
-        logger.info(f"Sentiment baseline recalculated. Mean: {self.baseline_mean:.4f}, Std Dev: {self.baseline_std:.4f}")
-
-    def _fuse_scores(self, scores: dict) -> float:
+    def _count_panic_keywords(self, **kwargs) -> int:
         """
-        Fusiona las puntuaciones de múltiples fuentes utilizando una media ponderada.
+        Fetches content from all configured sources and counts occurrences of panic keywords.
         """
-        if not scores:
-            logger.warning("No se recibieron puntuaciones de sentimiento para fusionar.")
-            return 0.0
+        total_panic_count = 0
+        logger.info(f"Fetching from sentiment sources for panic keyword count: {self.sources}")
 
-        weighted_scores = 0
-        total_weight = 0
-
-        # Recupera los pesos de la configuración.
-        fusion_weights = self.config_manager.get_sentiment_fusion_weights()
-
-        for source, score in scores.items():
-            weight = fusion_weights.get(source, 0)
-            if weight > 0:
-                weighted_scores += score * weight
-                total_weight += weight
-            else:
-                logger.debug(f"La fuente de sentimiento '{source}' no tiene un peso definido o es cero, será ignorada.")
-
-        if total_weight == 0:
-            logger.warning("Ninguna de las fuentes de sentimiento recibidas tenía un peso de fusión válido. Resultando en una puntuación neutral.")
-            return 0.0
-
-        fused_score = weighted_scores / total_weight
-        logger.info(f"Puntuación de sentimiento fusionada (ponderada): {fused_score:.4f}")
-        return fused_score
-
-    def get_fused_sentiment(self, **kwargs) -> dict:
-        """
-        Dynamically fetches sentiment from all configured sources, fuses them,
-        and generates a trading signal.
-
-        Args:
-            **kwargs: Asset-specific identifiers like asset_slug, asset_cashtag, etc.
-
-        Returns:
-            A dictionary containing the signal, fused_score, and frenzy_mode_active status.
-        """
-        logger.debug("Getting fused sentiment from modular sources...")
-
-        # 1. Fetch scores from all active sources
-        scores = {}
-        logger.info(f"Sentiment sources to be activated: {self.sources}")
         for source in self.sources:
-            logger.debug(f"Activating sentiment source: '{source}'")
             try:
                 module_path = f'src.sentiment.fetchers.{source}_fetcher'
                 fetcher_module = importlib.import_module(module_path)
 
-                # Prepare arguments for the specific fetcher
                 fetcher_args = {}
                 source_config = self.source_configs.get(source, {})
                 if source == 'newsapi':
-                    query_template = source_config.get('query', "{asset_slug}")
-                    fetcher_args['query'] = query_template.format(asset_name=kwargs.get('asset_slug'), asset_cashtag=kwargs.get('asset_cashtag'))
-                elif source == 'stocktwits':
-                    fetcher_args['asset_symbol'] = kwargs.get('stocktwits_symbol')
-                    fetcher_args['limit'] = source_config.get('limit', 30)
+                    # For news, we search for the asset name PLUS any panic trigger for efficiency
+                    asset_name = kwargs.get('asset_slug', 'market')
+                    query = f'"{asset_name}" AND ({ " OR ".join(PANIC_TRIGGERS) })'
+                    fetcher_args['query'] = query
 
-                score = fetcher_module.get_sentiment_score(**fetcher_args)
-                if score is not None:
-                    scores[source] = score
-                    logger.info(f"Received score from '{source}': {score:.4f}")
+                # The fetcher is expected to return a list of texts (e.g., headlines, tweets)
+                # We adapt the call to a new function `get_texts`
+                texts = fetcher_module.get_texts(**fetcher_args)
+
+                if texts:
+                    source_count = 0
+                    for text in texts:
+                        # Count occurrences of any panic trigger in the text (case-insensitive)
+                        source_count += sum(1 for trigger in PANIC_TRIGGERS if trigger in text.lower())
+                    logger.info(f"Found {source_count} panic keywords from source '{source}'.")
+                    total_panic_count += source_count
+
             except ImportError:
                 logger.error(f"Could not import fetcher module for source: '{source}'")
             except Exception as e:
-                logger.error(f"Error occurred while fetching sentiment from source '{source}': {e}", exc_info=True)
+                logger.error(f"Error occurred while fetching texts from source '{source}': {e}", exc_info=True)
 
-        if not scores:
-            logger.warning("No sentiment scores could be fetched from any source.")
-            return {"signal": 0, "fused_score": 0.0, "frenzy_mode_active": False}
+        return total_panic_count
 
-        # 2. Fuse the scores using the new weighted method
-        fused_score = self._fuse_scores(scores)
+    def analyze(self, **kwargs) -> dict:
+        """
+        Analyzes the acceleration of panic keywords to detect a market panic event.
+        A panic event is signaled if the keyword count in the last 10 minutes
+        is 200% higher than in the previous 10 minutes.
 
-        # 3. Frenzy mode detection
-        deviation = abs(fused_score - self.baseline_mean)
-        frenzy_mode_active = deviation > (self.frenzy_threshold * self.baseline_std)
-        if frenzy_mode_active:
-            logger.info(f"Sentiment frenzy mode ACTIVE. Deviation {deviation:.4f} > Threshold {self.frenzy_threshold * self.baseline_std:.4f}")
+        Returns:
+            A dictionary with a signal:
+            - 'EXTREME_VOLATILITY_WARNING': if a panic spike is detected.
+            - 'NORMAL': otherwise.
+        """
+        logger.debug("Analyzing for panic keyword acceleration...")
 
-        # 4. Contrarian signal generation
-        signal = 0
-        if fused_score >= self.extreme_threshold:
-            signal = -1  # Extreme Greed -> SELL
-        elif fused_score <= -self.extreme_threshold:
-            signal = 1  # Extreme Fear -> BUY
+        # 1. Get the current panic keyword count and record it with a timestamp
+        current_timestamp = time.time()
+        keyword_count = self._count_panic_keywords(**kwargs)
+        self.panic_history.append((current_timestamp, keyword_count))
 
-        # 5. Update historical data for next cycle's baseline
-        self.historical_fused_scores.append(fused_score)
+        # Make a copy for safe iteration
+        history = list(self.panic_history)
 
+        # 2. Define time windows
+        ten_minutes_ago = current_timestamp - 600
+        twenty_minutes_ago = current_timestamp - 1200
+
+        # 3. Count keywords in the recent and previous 10-minute windows
+        recent_window_count = sum(count for ts, count in history if ts > ten_minutes_ago)
+        previous_window_count = sum(count for ts, count in history if twenty_minutes_ago < ts <= ten_minutes_ago)
+
+        logger.info(f"Panic keyword count: Recent 10min = {recent_window_count}, Previous 10min = {previous_window_count}")
+
+        # 4. Check for panic acceleration
+        signal = "NORMAL"
+        # Avoid division by zero and ensure the previous count is meaningful
+        if previous_window_count > 0:
+            percentage_increase = ((recent_window_count - previous_window_count) / previous_window_count) * 100
+            logger.info(f"Panic keyword acceleration: {percentage_increase:.2f}%")
+
+            if percentage_increase >= 200:
+                logger.warning(f"PANIC DETECTED! Keyword frequency increased by {percentage_increase:.2f}%.")
+                signal = "EXTREME_VOLATILITY_WARNING"
+        elif recent_window_count > 5: # If the baseline is zero, a significant absolute number can also trigger
+             logger.warning(f"PANIC DETECTED! Sudden appearance of {recent_window_count} keywords from a baseline of zero.")
+             signal = "EXTREME_VOLATILITY_WARNING"
+
+
+        # The primary output is now a state, not a trading signal
         return {
-            "signal": signal,
-            "fused_score": fused_score,
-            "frenzy_mode_active": frenzy_mode_active
+            "status": signal,
+            "recent_panic_events": recent_window_count
+        }
+
+    # This method is kept for compatibility in case other parts of the system call it,
+    # but it will now delegate to the new `analyze` logic.
+    def get_fused_sentiment(self, **kwargs) -> dict:
+        analysis_result = self.analyze(**kwargs)
+
+        # Translate the new output to the old format to avoid breaking interfaces.
+        # This is a transitional measure. The caller should be updated to use `analyze`.
+        frenzy_mode = (analysis_result["status"] == "EXTREME_VOLATILITY_WARNING")
+
+        # We no longer generate a buy/sell signal here. This module's job is to warn.
+        return {
+            "signal": 0, # Neutral signal, as execution logic will now act on the frenzy status
+            "fused_score": analysis_result["recent_panic_events"], # The score is now the raw count
+            "frenzy_mode_active": frenzy_mode
         }

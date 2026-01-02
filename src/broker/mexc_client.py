@@ -163,8 +163,8 @@ class MexcBroker(BaseBroker):
                 logger.error(f"Respuesta de error del servidor: {e.response.text}")
             return {"error": str(e)}
 
-    def place_order(self, symbol: str, side: str, order_type: str, quantity: float) -> Dict:
-        """Coloca una orden de mercado en el exchange."""
+    def place_order(self, symbol: str, side: str, order_type: str, quantity: float, price: float = None, post_only: bool = False) -> Dict:
+        """Coloca una orden en el exchange."""
         logger.debug("Executing place_order...")
         params = {
             'symbol': symbol,
@@ -172,6 +172,13 @@ class MexcBroker(BaseBroker):
             'type': order_type,
             'quantity': quantity
         }
+        if order_type == 'LIMIT':
+            if price is None:
+                raise ValueError("El precio es requerido para órdenes LIMIT.")
+            params['price'] = price
+            if post_only:
+                params['postOnly'] = 'true'
+
         return self._execute_order(params)
 
     def place_sl_tp_order(self, symbol: str, side: str, quantity: float, stop_price: float, order_type: str) -> Dict:
