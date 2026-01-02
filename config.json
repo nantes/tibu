@@ -19,7 +19,7 @@
     "strategy": {
         "name": "ConfluenceStrategy",
         "params": {
-            "confluence_threshold": 0.45
+            "confluence_threshold": 0.1
         }
     },
     "asset_mapping": {
