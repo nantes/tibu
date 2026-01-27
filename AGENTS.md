@@ -183,11 +183,13 @@ Uses `pandas-ta` to calculate:
 
 ---
 
-## 7. Technical Debt & Critical Bugs (To Be Fixed)
+## 7. Technical Debt & Maintenance
 
-### 🚨 Critical Bugs
-1.  **Broker Interface Mismatch:** `BaseBroker` and `MexcBroker` do not accept a `price` parameter in `place_order`, but `main.py` sends it. **The bot will crash in Apex mode** during order execution. `SimulationBroker` *does* accept it, hiding the bug during testing.
-2.  **Sentiment Data Structure Mismatch:** `main.py` purifies the sentiment signal to a `float`. However, `ConfluenceStrategy` and `EchoAnalyzer` expect a `dict` (containing `frenzy_mode_active` and `signal`). **Frenzy mode logic is currently broken/unreachable.**
+### ✅ Recent Fixes (Mantenimiento)
+1.  **Broker Interface Mismatch Fixed:** Se añadió el parámetro `price` a `BaseBroker.place_order` y `MexcBroker.place_order` para asegurar compatibilidad con `main.py` y el flujo de ejecución real.
+2.  **Sentiment Data Structure Fixed:** `main.py` ahora preserva el diccionario completo de sentimiento. `ConfluenceStrategy` ahora puede detectar correctamente el "Modo Frenesí" (Instinto de Sangre).
+3.  **Signal Recording Robustness:** `record_trade` ahora maneja señales complejas (diccionarios), extrayendo el valor numérico correcto para la base de datos.
+4.  **Data Directory Persistence:** Se aseguró la creación automática del directorio `data/` antes de operaciones de escritura en `SentimentAnalyzer`.
 
 ### 🛠️ Technical Debt
 *   **Ecosystem Sense:** Currently hardcoded to 0 in the strategy for "backtest compatibility". Needs a toggle for live use.
@@ -201,3 +203,14 @@ Uses `pandas-ta` to calculate:
 *   **VOI (Volume Order Imbalance):** Improve Abyssal Vision by tracking the *change* in order book volume over time, not just static walls.
 *   **Auto-Optimization:** Make `adjust_weights` more aggressive or use a Genetic Algorithm to find better regime-based parameters automatically.
 *   **Multi-Timeframe Confluence:** Require the 1h and 15m charts to agree before entering a trade.
+
+---
+
+## 8. Directivas Permanentes para Ingenieros de IA
+
+Estas reglas deben seguirse estrictamente en todas las interacciones futuras:
+
+1.  **Transparencia de Cambios:** Siempre que se realice un fix o una mejora, debe documentarse en la sección `✅ Recent Fixes` de este documento.
+2.  **Actualización de Documentación:** Cualquier cambio en la arquitectura o flujo del sistema debe reflejarse inmediatamente en `AGENTS.md` o el archivo correspondiente.
+3.  **KPI Awareness:** El rendimiento del bot debe ser monitoreado y reportado a través de `report.py` y `KPI.md`. No se deben ignorar los desajustes en las métricas.
+4.  **No Repetición:** Una vez que una instrucción de flujo de trabajo se ha guardado en estas directivas, se considera conocida y no debe ser consultada nuevamente al usuario.

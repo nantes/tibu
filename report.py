@@ -3,9 +3,11 @@ import pandas as pd
 
 DB_FILE = "data/tiburon_lair.db"
 
+from src.trade_recorder.performance_analyzer import analyze_performance
+
 def generate_report():
     """
-    Generates a simple report from the trade log.
+    Generates a simple report from the trade log and performance metrics.
     """
     try:
         with sqlite3.connect(DB_FILE) as conn:
@@ -28,10 +30,21 @@ def generate_report():
         print(f" - Decisiones de COMPRA (LONG): {long_count}")
         print(f" - Decisiones de VENTA (SHORT): {short_count}")
 
-        print("\nAnálisis de Resultados:")
-        print("El 'outcome' de todas las operaciones es 'PENDING'.")
-        print("El sistema de backtest actual no implementa el cierre de operaciones ni la evaluación de ganancias/pérdidas.")
-        print("Por lo tanto, no es posible calcular métricas de rendimiento como la tasa de acierto o el P/L.")
+        # Integración de KPIs reales
+        performance = analyze_performance(DB_FILE)
+
+        print("\nAnálisis de Resultados (KPIs):")
+        if performance['total_trades'] > 0:
+            print(f" - Trades Cerrados: {performance['total_trades']}")
+            print(f" - Tasa de Acierto (Win Rate): {performance['win_rate']}%")
+
+            print("\nWin Rate por Capa Sensorial:")
+            for layer, metrics in performance['win_rate_by_layer'].items():
+                print(f"   * {layer.capitalize()}: {metrics['win_rate']}% ({metrics['trades']} trades)")
+        else:
+            pending_count = len(df[df['outcome'] == 'PENDING'])
+            print(f" - Trades Pendientes: {pending_count}")
+            print("Aún no hay trades cerrados para calcular el Win Rate.")
 
         print("\n--- FIN DEL INFORME ---")
 

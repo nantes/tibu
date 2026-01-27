@@ -46,6 +46,8 @@ class SentimentAnalyzer:
         """Saves the analyzer's state to a file."""
         logger.debug("Saving SentimentAnalyzer state...")
         try:
+            # Asegurar que el directorio data/ existe antes de guardar
+            os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
             with open(STATE_FILE, 'wb') as f:
                 state = {
                     'historical_fused_scores': list(self.historical_fused_scores),

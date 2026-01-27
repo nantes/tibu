@@ -242,12 +242,13 @@ class TiburonBot:
             stocktwits_symbol=self.config_manager.get_stocktwits_symbol(target_slug)
         )
         
-        # Extrae la gota de sangre pura del torrente de datos del sentimiento.
-        purified_sentiment_signal = raw_sentiment_signal.get('fused_score') if isinstance(raw_sentiment_signal, dict) else raw_sentiment_signal
-        signals['sentiment'] = purified_sentiment_signal
+        # Mantenemos la estructura completa del sentimiento para que la estrategia pueda detectar el modo frenesí.
+        signals['sentiment'] = raw_sentiment_signal
 
         if mexc_symbol and all_data:
-            save_timeseries_data(mexc_symbol, all_data, signals['sentiment'])
+            # Para la serie temporal en la DB, extraemos el score numérico (fused_score).
+            fused_sentiment_score = raw_sentiment_signal.get('fused_score', 0.0) if isinstance(raw_sentiment_signal, dict) else raw_sentiment_signal
+            save_timeseries_data(mexc_symbol, all_data, fused_sentiment_score)
         
         onchain_metrics = analyze_onchain_data(all_data)
         signals['onchain'] = get_onchain_signal(onchain_metrics)
