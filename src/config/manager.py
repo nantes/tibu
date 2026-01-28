@@ -202,4 +202,8 @@ class ConfigManager:
         """Recupera la ventana de recepción para las solicitudes a MEXC."""
         return self._get_config_value("mexc_recv_window", 5000)
 
+    def get_llm_config(self) -> dict:
+        """Recupera la configuración para el Cerebro Profundo (LLM)."""
+        return self._get_config_value("llm", {"model": "llama3", "enabled": True})
+
     # Añade aquí cualquier otro getter que necesites, siguiendo el mismo patrón.

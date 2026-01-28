@@ -54,7 +54,11 @@ def _create_tables(conn):
             onchain REAL,
             volatility REAL,
             microstructure REAL,
-            fear_greed REAL
+            fear_greed REAL,
+            echo REAL,
+            ecosystem REAL,
+            vision REAL,
+            llm REAL
         )
     """)
 
@@ -71,9 +75,26 @@ def _create_tables(conn):
             volatility_value REAL,
             microstructure_signal REAL,
             fear_greed_signal REAL,
+            echo_signal REAL,
+            ecosystem_signal REAL,
+            vision_signal REAL,
+            llm_signal REAL,
             FOREIGN KEY (trade_id) REFERENCES trade_log (trade_id)
         )
     """)
+    # --- MIGRACIÓN DE COLUMNAS (Para DBs existentes) ---
+    for table, columns in {
+        "trade_log": ["echo", "ecosystem", "vision", "llm"],
+        "trade_signatures": ["echo_signal", "ecosystem_signal", "vision_signal", "llm_signal"]
+    }.items():
+        for col in columns:
+            try:
+                cursor.execute(f"ALTER TABLE {table} ADD COLUMN {col} REAL")
+                logger.info(f"MIGRACIÓN: Columna '{col}' añadida a la tabla '{table}'.")
+            except sqlite3.OperationalError:
+                # La columna ya existe, lo cual es normal después de la primera vez.
+                pass
+
     conn.commit()
     logger.debug(f"{__name__}._create_tables completed.")
 
