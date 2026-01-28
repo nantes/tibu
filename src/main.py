@@ -157,7 +157,19 @@ class TiburonBot:
             logger.error(f"No MEXC symbol mapping found for slug {target_slug} in light cycle. Skipping.")
             return
 
-        _ = MarketDataContext(price_df, pair_symbol=mexc_symbol)
+        # Bolt Optimization: Skip indicator precomputation in light cycle
+        _ = MarketDataContext(price_df, pair_symbol=mexc_symbol, precompute=False)
+
+        # Bolt Optimization: Persist the latest price to the database
+        try:
+            latest_price = price_df['close'].iloc[-1]
+            # Convert Santiment datetime string to unix timestamp
+            latest_timestamp = int(pd.to_datetime(price_df['datetime'].iloc[-1]).timestamp())
+            update_latest_price(latest_timestamp, mexc_symbol, latest_price)
+            logger.info(f"⚡ Bolt: Price {latest_price} for {mexc_symbol} persisted to DB during Light Cycle.")
+        except Exception as e:
+            logger.error(f"Error persisting price in light cycle: {e}")
+
         logger.info("--- Ciclo ligero completado. El depredador sigue acechando. ---")
         logger.debug("TiburonBot.run_light_cycle completed successfully.")
 

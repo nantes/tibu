@@ -190,6 +190,9 @@ Uses `pandas-ta` to calculate:
 2.  **Sentiment Data Structure Fixed:** `main.py` ahora preserva el diccionario completo de sentimiento. `ConfluenceStrategy` ahora puede detectar correctamente el "Modo Frenesí" (Instinto de Sangre).
 3.  **Signal Recording Robustness:** `record_trade` ahora maneja señales complejas (diccionarios), extrayendo el valor numérico correcto para la base de datos.
 4.  **Data Directory Persistence:** Se aseguró la creación automática del directorio `data/` antes de operaciones de escritura en `SentimentAnalyzer`.
+5.  **⚡ Santiment Fetching Optimized:** Se combinaron las 4 peticiones a Santiment en un solo request GraphQL con alias, reduciendo drásticamente la latencia de red.
+6.  **⚡ Indicator Reuse & Light Cycle Boost:** `get_technical_signal` ahora reutiliza indicadores si ya existen en el contexto. El Ciclo Ligero ahora omite el pre-cálculo de indicadores y persiste el precio en la DB.
+7.  **Trend Data Correction:** Se incrementó la descarga de OHLCV a 250 días para permitir el funcionamiento real del indicador `SMA_200` para detección de régimen.
 
 ### 🛠️ Technical Debt
 *   **Ecosystem Sense:** Currently hardcoded to 0 in the strategy for "backtest compatibility". Needs a toggle for live use.
