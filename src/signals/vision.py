@@ -125,7 +125,7 @@ def get_vision_signal(context) -> int:
     Returns: 1 (Bullish), -1 (Bearish), 0 (Neutral)
     """
     try:
-        df = context.df
+        df = context.price_df
         if len(df) < 50:
             return 0
 

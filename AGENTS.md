@@ -208,9 +208,9 @@ Uses `pandas-ta` to calculate:
 5.  **⚡ Santiment Fetching Optimized:** Se combinaron las 4 peticiones a Santiment en un solo request GraphQL con alias, reduciendo drásticamente la latencia de red.
 6.  **⚡ Indicator Reuse & Light Cycle Boost:** `get_technical_signal` ahora reutiliza indicadores si ya existen en el contexto. El Ciclo Ligero ahora omite el pre-cálculo de indicadores y persiste el precio en la DB.
 7.  **Trend Data Correction:** Se incrementó la descarga de OHLCV a 250 días para permitir el funcionamiento real del indicador `SMA_200` para detección de régimen.
+8.  **Motor de Backtest Avanzado:** Se ha transformado el backtest en una herramienta de alta fidelidad que simula todas las capas de inteligencia (11 sentidos), incluyendo el aprendizaje autónomo de pesos y el sentido del Eco. Utiliza pre-cálculos vectorizados para procesar años de datos en segundos.
 
 ### 🛠️ Technical Debt
-*   **Ecosystem Sense:** Currently hardcoded to 0 in the strategy for "backtest compatibility". Needs a toggle for live use.
 *   **Hardcoded Precision:** `PositionSizer` uses hardcoded rounding for BTC/ETH. It should use `mexc.get_exchange_info()` to determine `stepSize`.
 *   **Single-Asset Limitation:** The architecture is heavily optimized for a single `target_slug`. Scaling to 50 assets simultaneously would require a significant refactor of the `main.py` loop.
 *   **Error Handling:** While "armored," many API calls return neutral values on failure instead of retrying or failing gracefully, which could lead to "garbage in, neutral out."

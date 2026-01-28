@@ -206,4 +206,31 @@ class ConfigManager:
         """Recupera la configuración para el Cerebro Profundo (LLM)."""
         return self._get_config_value("llm", {"model": "llama3", "enabled": True})
 
+    def get_optimized_parameters(self, regime: str) -> dict:
+        """Recupera los parámetros optimizados para un régimen específico."""
+        optimized = self._get_config_value("optimized_parameters", {})
+        return optimized.get(regime, {})
+
+    def save_weights(self, regime: str, new_weights: dict):
+        """
+        Guarda los nuevos pesos calculados en el archivo config.json.
+        Este es el acto de aprendizaje permanente.
+        """
+        logger.info(f"Guardando nuevos pesos para el régimen '{regime}' en config.json...")
+        all_weights = self._get_config_value("weights", {})
+        all_weights[regime] = new_weights
+
+        self._config["weights"] = all_weights
+
+        script_dir = Path(__file__).parent
+        project_root = script_dir.parent.parent
+        config_path = project_root / "config.json"
+
+        try:
+            with open(config_path, 'w') as f:
+                json.dump(self._config, f, indent=4)
+            logger.info("config.json actualizado con éxito.")
+        except Exception as e:
+            logger.error(f"Error al guardar config.json: {e}")
+
     # Añade aquí cualquier otro getter que necesites, siguiendo el mismo patrón.
