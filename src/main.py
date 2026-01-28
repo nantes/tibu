@@ -37,6 +37,8 @@ from src.signals.echo import EchoAnalyzer
 from src.correlation.analyzer import EcosystemAnalyzer
 from src.signals.onchain import get_onchain_signal
 from src.signals.microstructure import get_microstructure_signal
+from src.signals.vision import get_vision_signal
+from src.signals.llm_analysis import LLMAnalyzer
 from src.fear_greed.fetcher import get_fear_and_greed_index
 from src.signals.fear_greed import get_fear_greed_signal
 from src.onchain.analyzer import analyze_onchain_data
@@ -102,6 +104,11 @@ class TiburonBot:
         logger.info("Iniciando EcosystemAnalyzer...")
         self.ecosystem_analyzer = EcosystemAnalyzer()
         logger.info("EcosystemAnalyzer listo.")
+
+        logger.info("Iniciando LLMAnalyzer (Cerebro Profundo)...")
+        llm_config = self.config_manager.get_llm_config()
+        self.llm_analyzer = LLMAnalyzer(model=llm_config.get("model", "llama3"))
+        logger.info("LLMAnalyzer listo.")
 
         self.state_lock = threading.Lock()
         self.status = "INICIALIZANDO"
@@ -271,6 +278,30 @@ class TiburonBot:
         signals['volatility'] = get_volatility_signal(normalized_atr, min_volatility, max_volatility)
         
         signals['microstructure'] = get_microstructure_signal(market_context, self.config_manager.get_microstructure_config())
+
+        # --- NUEVOS SENTIDOS: VISIÓN Y CEREBRO PROFUNDO ---
+        signals['vision'] = get_vision_signal(market_context)
+
+        llm_config = self.config_manager.get_llm_config()
+        if llm_config.get("enabled", True):
+            llm_context = {
+                "asset": target_slug,
+                "regime": current_regime,
+                "price": price_df['close'].iloc[-1],
+                "technical_signal": signals['technical'],
+                "sentiment_score": raw_sentiment_signal.get('fused_score', 0.0) if isinstance(raw_sentiment_signal, dict) else raw_sentiment_signal,
+                "frenzy_mode": raw_sentiment_signal.get('frenzy_mode_active', False) if isinstance(raw_sentiment_signal, dict) else False,
+                "funding_rate": funding_rate_history[-1].get('fundingRate') if funding_rate_history else "N/A",
+                "open_interest": open_interest_history[-1].get('openInterest') if open_interest_history else "N/A",
+                "onchain_signal": signals['onchain'],
+                "vision_patterns": signals['vision']
+            }
+            llm_result = self.llm_analyzer.get_llm_signal(llm_context)
+            # Map decision to numeric signal for the strategy
+            llm_signal_map = {"LONG": 1, "SHORT": -1, "NEUTRAL": 0}
+            signals['llm'] = llm_signal_map.get(llm_result.get("decision"), 0)
+        else:
+            signals['llm'] = 0
 
         logger.debug("Fetching and processing Fear & Greed signal...")
         fng_value = get_fear_and_greed_index()
