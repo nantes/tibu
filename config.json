@@ -8,6 +8,10 @@
         "initial_balance_usdt": 10000.0
     },
     "mexc_recv_window": 5000,
+    "llm": {
+        "model": "llama3",
+        "enabled": true
+    },
     "full_cycle_interval_seconds": 60,
     "light_cycle_enabled": true,
     "light_cycles_per_full_cycle": 10,
@@ -51,7 +55,9 @@
             "volatility": 1.0,
             "echo": 0.69,
             "microstructure": 1.8,
-            "ecosystem": 1.0
+            "ecosystem": 1.0,
+            "vision": 1.2,
+            "llm": 1.5
         },
         "Downtrend": {
             "technical": 1.0,
@@ -61,7 +67,9 @@
             "volatility": 1.0,
             "echo": 0.69,
             "microstructure": 1.8,
-            "ecosystem": 1.0
+            "ecosystem": 1.0,
+            "vision": 1.2,
+            "llm": 1.5
         },
         "Sideways": {
             "technical": 1.0,
@@ -71,7 +79,9 @@
             "volatility": 1.0,
             "echo": 0.69,
             "microstructure": 1.8,
-            "ecosystem": 1.0
+            "ecosystem": 1.0,
+            "vision": 1.0,
+            "llm": 1.2
         }
     },
     "ecosystem": {

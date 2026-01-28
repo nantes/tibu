@@ -10,9 +10,10 @@ logger = logging.getLogger(__name__)
 MIN_TRADES_FOR_ADJUSTMENT = 5
 WIN_RATE_UPPER_THRESHOLD = 55.0  # %
 WIN_RATE_LOWER_THRESHOLD = 45.0  # %
-MAX_WEIGHT = 2.0
-MIN_WEIGHT = 0.5
-ANALYTICAL_LAYERS = ['technical', 'sentiment', 'derivatives', 'onchain', 'volatility']
+WIN_RATE_CRITICAL_THRESHOLD = 35.0 # %
+MAX_WEIGHT = 3.0
+MIN_WEIGHT = 0.1
+ANALYTICAL_LAYERS = ['technical', 'sentiment', 'derivatives', 'onchain', 'volatility', 'echo', 'microstructure', 'ecosystem', 'vision', 'llm']
 
 def calculate_layer_win_rates(df: pd.DataFrame) -> dict:
     """
@@ -115,12 +116,17 @@ def adjust_weights():
                 if stats['win_rate'] > WIN_RATE_UPPER_THRESHOLD:
                     new_weight = current_weight * (1 + learning_rate)
                     new_weights[layer] = new_weight
-                    logger.info(f"Layer '{layer}' is performing well in {regime}. Proposing weight increase.")
+                    logger.info(f"Layer '{layer}' is performing well in {regime} ({stats['win_rate']:.1f}%). Proposing weight increase.")
+                    adjustments_made = True
+                elif stats['win_rate'] < WIN_RATE_CRITICAL_THRESHOLD:
+                    new_weight = current_weight * (1 - (learning_rate * 2)) # Aggressive reduction
+                    new_weights[layer] = new_weight
+                    logger.warning(f"Layer '{layer}' is CRITICALLY underperforming in {regime} ({stats['win_rate']:.1f}%). Slashing weight.")
                     adjustments_made = True
                 elif stats['win_rate'] < WIN_RATE_LOWER_THRESHOLD:
                     new_weight = current_weight * (1 - learning_rate)
                     new_weights[layer] = new_weight
-                    logger.info(f"Layer '{layer}' is underperforming in {regime}. Proposing weight decrease.")
+                    logger.info(f"Layer '{layer}' is underperforming in {regime} ({stats['win_rate']:.1f}%). Proposing weight decrease.")
                     adjustments_made = True
 
         if adjustments_made:

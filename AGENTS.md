@@ -41,6 +41,8 @@ graph TD
         OS[On-chain Sense - Inflows/Outflows]
         MS[Microstructure - Abyssal Vision]
         ES[Ecosystem Sense - Correlations]
+        VS[Vision Sense - Pattern Recognition]
+        LS[LLM Sense - Cerebro Profundo]
     end
 
     subgraph Strategic_Cortex [Decision Making]
@@ -153,6 +155,16 @@ Uses `pandas-ta` to calculate:
 2.  **Wall Detection:** Finds price levels where volume is > 95th percentile of the book.
 3.  **Proximity:** If price is within 5% of a "Wall", it generates a signal. Closest wall wins.
 
+### 4.5 Vision Sense (`vision`) - *Visión del Depredador*
+1.  **Geometric Analysis:** Analyzes peaks and valleys in price action.
+2.  **Pattern Recognition:** Detects complex structures like Head & Shoulders, Double Tops/Bottoms, and Triangles.
+3.  **Logic:** Simulates computer vision by identifying shapes that indicate trend exhaustion or continuation.
+
+### 4.6 LLM Sense (`llm`) - *Cerebro Profundo*
+1.  **Context Assembly:** Gathers all market signals, regime info, and news into a high-level prompt.
+2.  **Reasoning:** Uses a local LLM (Ollama) to perform cross-layer analysis and identify hidden risks.
+3.  **Decision:** Returns a reasoning-backed decision (LONG/SHORT/NEUTRAL) with a confidence score.
+
 ---
 
 ## 5. Operation Modes
@@ -186,7 +198,10 @@ Uses `pandas-ta` to calculate:
 ## 7. Technical Debt & Maintenance
 
 ### ✅ Recent Fixes (Mantenimiento)
-1.  **Broker Interface Mismatch Fixed:** Se añadió el parámetro `price` a `BaseBroker.place_order` y `MexcBroker.place_order` para asegurar compatibilidad con `main.py` y el flujo de ejecución real.
+1.  **Cerebro Profundo e Instinto Visual:** Se implementaron los nuevos sentidos `vision` (reconocimiento de patrones geométricos) y `llm` (análisis profundo vía Ollama) inspirados en la visión de IA avanzada para trading (Shark Tank).
+2.  **Aprendizaje Autónomo Reforzado:** El `optimizer.py` ahora calibra automáticamente 10 capas analíticas y posee un umbral de "supervivencia" más agresivo para descartar señales ruidosas.
+3.  **Migración de Base de Datos:** Se añadió lógica de migración automática en `DatabaseManager` para soportar nuevas columnas de señales sin perder datos históricos.
+4.  **Broker Interface Mismatch Fixed:** Se añadió el parámetro `price` a `BaseBroker.place_order` y `MexcBroker.place_order` para asegurar compatibilidad con `main.py` y el flujo de ejecución real.
 2.  **Sentiment Data Structure Fixed:** `main.py` ahora preserva el diccionario completo de sentimiento. `ConfluenceStrategy` ahora puede detectar correctamente el "Modo Frenesí" (Instinto de Sangre).
 3.  **Signal Recording Robustness:** `record_trade` ahora maneja señales complejas (diccionarios), extrayendo el valor numérico correcto para la base de datos.
 4.  **Data Directory Persistence:** Se aseguró la creación automática del directorio `data/` antes de operaciones de escritura en `SentimentAnalyzer`.
@@ -201,6 +216,7 @@ Uses `pandas-ta` to calculate:
 *   **Error Handling:** While "armored," many API calls return neutral values on failure instead of retrying or failing gracefully, which could lead to "garbage in, neutral out."
 
 ### 🚀 Future Roadmap (Profitability Improvements)
+*   **Alternative Data ("The Satellite"):** Integrate Google Trends, Whale movements (Whale Alert API), and global macro correlations (DXY, SPX) as new senses.
 *   **ATR-based Risk:** Replace fixed `stop_loss_pct` with dynamic ATR-based stops to adapt to market volatility.
 *   **LLM Sentiment:** Integrate a GPT-4o mini analyzer for News headlines to get higher quality sentiment than VADER.
 *   **VOI (Volume Order Imbalance):** Improve Abyssal Vision by tracking the *change* in order book volume over time, not just static walls.

@@ -22,7 +22,7 @@ def record_trade(decision: str, outcome: str, entry_price: float, quantity: floa
     timestamp = datetime.now(timezone.utc).isoformat()
 
     # Define the full list of expected signal columns in the trade_log table
-    signal_columns = ['technical', 'sentiment', 'derivatives', 'onchain', 'volatility', 'microstructure', 'fear_greed']
+    signal_columns = ['technical', 'sentiment', 'derivatives', 'onchain', 'volatility', 'microstructure', 'fear_greed', 'echo', 'ecosystem', 'vision', 'llm']
 
     # Prepare column names and their corresponding values for the SQL query
     # This dynamically builds the query based on the signals present in the dictionary
@@ -31,7 +31,7 @@ def record_trade(decision: str, outcome: str, entry_price: float, quantity: floa
 
     # Purifica los valores de las señales para asegurar la compatibilidad con la base de datos.
     # Convierte cualquier tipo numérico (ej. numpy.float64) o diccionarios de señales a un float estándar de Python.
-    for key in ['technical', 'sentiment', 'derivatives', 'onchain', 'volatility', 'microstructure', 'fear_greed']:
+    for key in signal_columns:
         if key in signals_dict and signals_dict[key] is not None:
             try:
                 if isinstance(signals_dict[key], dict):
@@ -89,7 +89,7 @@ def update_trade_outcome(trade_id: int, outcome: str, db_file: str = None):
     # Expanded list of signals to retrieve from the trade_log
     signal_columns = [
         'technical', 'sentiment', 'derivatives', 'onchain', 'volatility',
-        'microstructure', 'fear_greed'
+        'microstructure', 'fear_greed', 'echo', 'ecosystem', 'vision', 'llm'
     ]
     get_signals_sql = f"SELECT {', '.join(signal_columns)} FROM trade_log WHERE trade_id = ?"
     database = db_file or DB_FILE
@@ -116,7 +116,8 @@ def update_trade_outcome(trade_id: int, outcome: str, db_file: str = None):
                 signature_signal_columns = [
                     'technical_signal', 'sentiment_signal', 'derivatives_signal',
                     'onchain_signal', 'volatility_value', 'microstructure_signal',
-                    'fear_greed_signal'
+                    'fear_greed_signal', 'echo_signal', 'ecosystem_signal', 'vision_signal',
+                    'llm_signal'
                 ]
                 columns_sql = ", ".join(['trade_id', 'outcome'] + signature_signal_columns)
                 placeholders_sql = ", ".join(["?"] * (2 + len(signature_signal_columns)))
