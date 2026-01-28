@@ -48,16 +48,16 @@
     },
     "weights": {
         "Uptrend": {
-            "technical": 0.658,
-            "sentiment": 1.163,
-            "derivatives": 0.264,
-            "onchain": 0.367,
-            "volatility": 0.658,
-            "echo": 0.995,
-            "microstructure": 2.595,
-            "ecosystem": 1.441,
-            "vision": 1.322,
-            "llm": 1.153
+            "technical": 0.355,
+            "sentiment": 1.448,
+            "derivatives": 0.214,
+            "onchain": 0.157,
+            "volatility": 0.245,
+            "echo": 1.373,
+            "microstructure": 3.0,
+            "ecosystem": 0.563,
+            "vision": 1.824,
+            "llm": 0.902
         },
         "Downtrend": {
             "technical": 1.06,
@@ -115,6 +115,9 @@
             "limit": 30
         }
     },
+    "use_dynamic_risk": true,
+    "sl_atr_multiplier": 2.0,
+    "tp_atr_multiplier": 4.0,
     "stop_loss_pct": 0.02,
     "take_profit_pct": 0.04,
     "long_term_sma_period": 200,

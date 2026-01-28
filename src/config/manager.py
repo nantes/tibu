@@ -179,6 +179,18 @@ class ConfigManager:
         """Recupera el porcentaje de take profit."""
         return self._get_config_value("take_profit_pct", 0.04)
 
+    def use_dynamic_risk(self) -> bool:
+        """Verifica si se debe usar riesgo dinámico basado en ATR."""
+        return self._get_config_value("use_dynamic_risk", False)
+
+    def get_sl_atr_multiplier(self) -> float:
+        """Recupera el multiplicador de ATR para el Stop Loss."""
+        return self._get_config_value("sl_atr_multiplier", 2.0)
+
+    def get_tp_atr_multiplier(self) -> float:
+        """Recupera el multiplicador de ATR para el Take Profit."""
+        return self._get_config_value("tp_atr_multiplier", 4.0)
+
     def get_risk_pct(self) -> float:
         """Recupera el porcentaje de riesgo por operación."""
         return self._get_config_value("risk_per_trade_pct", 0.01)
