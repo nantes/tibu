@@ -102,7 +102,7 @@ def adjust_weights():
         layer_win_rates = calculate_layer_win_rates(regime_trades_df)
 
         # Get current weights for this regime
-        current_weights = config_manager.get_weights(regime=regime)
+        current_weights = config_manager.get_weights_for_regime(regime=regime)
         new_weights = current_weights.copy()
         initial_total_weight = sum(current_weights.values())
 

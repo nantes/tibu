@@ -1,183 +1,253 @@
 import pandas as pd
-from backtesting import Strategy
-from backtesting import Backtest
-import pandas_ta as ta
-import sys
+import numpy as np
+import logging
 import os
 import sqlite3
-import numpy as np
+import sys
+from datetime import datetime
+from tqdm import tqdm
 
-# Add project root to sys.path
+# Asegurar que el root del proyecto está en el path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
-from src.analysis import AnalysisEngine
+# Importar componentes de TIBURÓN-01
 from src.config.manager import ConfigManager
+from src.config.logger import setup_logger
+from src.data.context import MarketDataContext
+from src.analysis import AnalysisEngine
+from src.strategies import STRATEGY_MAP
+from src.signals.technical import get_technical_signal
+from src.signals.vision import get_vision_signal
+from src.signals.fear_greed import get_fear_greed_signal
+from src.volatility.analyzer import get_normalized_atr, get_volatility_signal
+from src.market_regime.detector import detect_market_regime
+from src.broker.simulation_broker import SimulationBroker
+from src.risk.position_sizer import calculate_position_size
 from src.trade_recorder.recorder import record_trade, update_trade_outcome
 from src.database.manager import initialize_database
 from src.signals.echo import EchoAnalyzer
+from src.learning.optimizer import adjust_weights
 
-# --- Database Setup ---
-BACKTEST_DB = 'data/shark_tank_lair.db'
+# Configuración de rutas y archivos
+BACKTEST_DB = "data/backtest_lair.db"
+MASTER_DATA_PATH = "shark_tank/data/bitcoin_master_backtest.csv"
 
-def setup_test_database():
-    """Initializes a clean database for the backtest."""
+def setup_backtest_environment():
+    """Prepara el entorno para un backtest limpio."""
+    if not os.path.exists("data"):
+        os.makedirs("data")
+
     if os.path.exists(BACKTEST_DB):
         os.remove(BACKTEST_DB)
 
+    # Redirigir la DB global a la de backtest temporalmente
     import src.database.manager
-    original_db = src.database.manager.DB_FILE
+    import src.signals.echo
+    import src.learning.optimizer
+    import src.trade_recorder.recorder
+    import src.broker.position_manager
+
     src.database.manager.DB_FILE = BACKTEST_DB
-    initialize_database()
-    src.database.manager.DB_FILE = original_db
+    src.signals.echo.DB_FILE = BACKTEST_DB
+    src.learning.optimizer.DB_FILE = BACKTEST_DB
+    src.trade_recorder.recorder.DB_FILE = BACKTEST_DB
+    src.broker.position_manager.DB_FILE = BACKTEST_DB
 
-# --- Data Loading ---
-def load_data():
-    """Loads data from the CSV file."""
-    data_path = "shark_tank/data/bitcoin_2y.csv"
-    try:
-        data = pd.read_csv(data_path, index_col=0, parse_dates=True)
-    except FileNotFoundError:
-        print(f"Error: Data file not found at {data_path}")
-        exit()
-    data.rename(columns={
-        'openPriceUsd': 'Open', 'highPriceUsd': 'High',
-        'lowPriceUsd': 'Low', 'closePriceUsd': 'Close', 'volume': 'Volume'
+    initialize_database(BACKTEST_DB)
+    setup_logger()
+    logger = logging.getLogger(__name__)
+    # Silenciar logs ruidosos para el backtest
+    logging.getLogger('src.data.context').setLevel(logging.WARNING)
+    logging.getLogger('src.signals').setLevel(logging.WARNING)
+
+    logger.info(f"Entorno de backtest inicializado con DB: {BACKTEST_DB}")
+    return logger
+
+class LLMMock:
+    def get_llm_signal(self, context):
+        tech = context.get('technical_signal', 0)
+        sent = context.get('sentiment_score', 0)
+        if tech > 0 and sent > 0: return {"decision": "LONG", "confidence": 0.8}
+        if tech < 0 and sent < 0: return {"decision": "SHORT", "confidence": 0.8}
+        return {"decision": "NEUTRAL", "confidence": 1.0}
+
+def run_backtest():
+    logger = setup_backtest_environment()
+    config = ConfigManager()
+
+    # 1. Cargar Datos Maestros
+    if not os.path.exists(MASTER_DATA_PATH):
+        logger.critical(f"Archivo de datos maestro no encontrado: {MASTER_DATA_PATH}. Aborta.")
+        return
+
+    df = pd.read_csv(MASTER_DATA_PATH, index_col=0, parse_dates=True)
+    df.index = pd.to_datetime(df.index)
+    logger.info(f"Océano histórico cargado: {len(df)} velas.")
+
+    # 2. Inicializar Órganos
+    # Resetear el wallet de simulación para el backtest
+    wallet_file = config.get_simulation_wallet_path()
+    if os.path.exists(wallet_file):
+        os.remove(wallet_file)
+
+    broker = SimulationBroker()
+    echo_analyzer = EchoAnalyzer(similarity_threshold=config.get_echo_similarity_threshold(), db_file=BACKTEST_DB)
+    llm_mock = LLMMock()
+
+    # Parámetros de estrategia
+    strategy_config = config.get_strategy_config()
+    strategy_name = strategy_config.get("name", "ConfluenceStrategy")
+    strategy_class = STRATEGY_MAP.get(strategy_name)
+
+    # 3. Pre-cálculos Vectorizados
+    logger.info("⚡ Iniciando pre-cálculos vectorizados...")
+    import pandas_ta as ta
+    df.ta.sma(length=50, append=True)
+    df.ta.sma(length=200, append=True)
+    df.ta.rsi(length=14, append=True)
+    df.ta.bbands(length=20, append=True)
+    df.ta.atr(length=14, append=True)
+
+    # Mapeo de nombres para compatibilidad
+    df.rename(columns={
+        'SMA_50': 'SMA_50',
+        'SMA_200': 'SMA_200',
+        'RSI_14': 'RSI_14',
+        'BBL_20_2.0': 'BBL_20_2.0',
+        'BBU_20_2.0': 'BBU_20_2.0',
+        'ATRr_14': 'ATRr_14'
     }, inplace=True)
-    return data
+    logger.info("Pre-cálculos completados.")
 
-# --- Base Strategy with Signal Generation ---
-class BaseStrategy(Strategy):
-    rsi_len = 14
-    sma_len = 50
-    bband_len = 20
-    confluence_n_signals = 2
+    # 4. Bucle de Simulación
+    equity_curve = []
 
-    def get_technical_signal(self):
-        buy_signals = 0
-        sell_signals = 0
-        latest_close = self.data.Close[-1]
-        if latest_close > self.sma[-1]: buy_signals += 1
-        elif latest_close < self.sma[-1]: sell_signals += 1
-        if self.rsi[-1] < 30: buy_signals += 1
-        elif self.rsi[-1] > 70: sell_signals += 1
-        if latest_close <= self.bbl[-1]: buy_signals += 1
-        elif latest_close >= self.bbu[-1]: sell_signals += 1
-        if buy_signals >= self.confluence_n_signals: return 1
-        if sell_signals >= self.confluence_n_signals: return -1
-        return 0
+    start_idx = 200
+    mexc_symbol = "BTCUSDT"
 
-    def init(self):
-        self.sma = self.I(ta.sma, pd.Series(self.data.Close), self.sma_len)
-        self.rsi = self.I(ta.rsi, pd.Series(self.data.Close), self.rsi_len)
-        indicator_tuple = self.I(ta.bbands, pd.Series(self.data.Close), length=self.bband_len)
-        self.bbl = indicator_tuple[0]
-        self.bbu = indicator_tuple[2]
+    # Estado local para rastrear trades pendientes y sus SL/TP
+    active_trades = {} # trade_id -> {sl, tp, side, quantity}
 
-# --- Priming Strategy to Populate Database ---
-class PrimingStrategy(BaseStrategy):
-    def next(self):
-        technical_signal = self.get_technical_signal()
+    for i in tqdm(range(start_idx, len(df)), desc="Simulando Caza"):
+        current_row = df.iloc[i]
+        historical_slice = df.iloc[i-200 : i+1]
+        current_price = current_row['close']
 
-        if technical_signal == 1 and not self.position:
-            self.buy()
-            # Mock signals for priming, ensuring volatility is 1 like in the main strategy
-            signals = [technical_signal, 0, 0, 0, 1]
-            record_trade('LONG', 'PENDING', self.data.Close[-1], 1, signals, 'Uptrend', db_file=BACKTEST_DB)
+        # --- GESTIÓN DE SALIDA (SL/TP) ---
+        for tid in list(active_trades.keys()):
+            trade = active_trades[tid]
+            exit_triggered = False
+            outcome = None
 
-        elif technical_signal == -1 and not self.position:
-            self.sell()
-            signals = [technical_signal, 0, 0, 0, 1]
-            record_trade('SHORT', 'PENDING', self.data.Close[-1], 1, signals, 'Downtrend', db_file=BACKTEST_DB)
+            if trade['side'] == 'LONG':
+                if current_price >= trade['tp']: exit_triggered, outcome = True, 'WIN'
+                elif current_price <= trade['sl']: exit_triggered, outcome = True, 'LOSS'
+            else: # SHORT
+                if current_price <= trade['tp']: exit_triggered, outcome = True, 'WIN'
+                elif current_price >= trade['sl']: exit_triggered, outcome = True, 'LOSS'
 
-        if self.position:
-            with sqlite3.connect(BACKTEST_DB) as conn:
-                cursor = conn.cursor()
-                cursor.execute("SELECT trade_id FROM trade_log WHERE outcome = 'PENDING' ORDER BY timestamp DESC LIMIT 1")
-                trade_to_close = cursor.fetchone()
+            if exit_triggered:
+                # Ejecutar salida en broker (spot sim: vender lo comprado o comprar lo vendido)
+                exit_side = 'SELL' if trade['side'] == 'LONG' else 'BUY'
+                broker.place_order(mexc_symbol, exit_side, "MARKET", trade['quantity'], current_price)
+                update_trade_outcome(tid, outcome, db_file=BACKTEST_DB)
+                echo_analyzer.refresh_cache()
+                del active_trades[tid]
 
-            if trade_to_close:
-                trade_id = trade_to_close[0]
-                pnl = self.position.pl_pct
-                if abs(pnl) > 0.02 or (technical_signal == -1 and self.position.is_long) or (technical_signal == 1 and self.position.is_short):
-                    outcome = 'WIN' if pnl > 0 else 'LOSS'
-                    self.position.close()
-                    update_trade_outcome(trade_id, outcome, db_file=BACKTEST_DB)
+        # --- ANÁLISIS Y DECISIÓN ---
+        context = MarketDataContext(historical_slice, pair_symbol=mexc_symbol, precompute=False)
+        regime = detect_market_regime(context, 200, 0.05)
+        weights = config.get_weights_for_regime(regime)
 
-# --- Main Strategy with Echo Sense ---
-class TiburonEchoStrategy(BaseStrategy):
-    weights = {}
-    confluence_threshold = 0.7
-    echo_similarity_threshold = 0.8
-    sentiment_frenzy_threshold = 2.5
-    sentiment_frenzy_multiplier = 2.0
+        signals = {}
+        signals['technical'] = get_technical_signal(context, config.get_optimized_parameters(regime))
 
-    def init(self):
-        super().init()
-        self.engine = AnalysisEngine(weights=self.weights)
-        self.engine.confluence_threshold = self.confluence_threshold # Override with value from run
-        self.engine.echo_analyzer = EchoAnalyzer(
-            similarity_threshold=self.echo_similarity_threshold, # Use the strategy parameter
-            db_file=BACKTEST_DB
-        )
-
-    def next(self):
-        technical_signal = self.get_technical_signal()
-
-        market_data = {
-            'technical': technical_signal,
-            'sentiment': {'signal': 0, 'frenzy_mode_active': False},
-            'derivatives': 0,
-            'onchain': 0,
-            'volatility': 1
+        sent_val = current_row.get('sentiment_balance_total', 0)
+        signals['sentiment'] = {
+            'fused_score': sent_val,
+            'signal': 1 if sent_val > 0.5 else (-1 if sent_val < -0.5 else 0),
+            'frenzy_mode_active': abs(sent_val) > 2.0
         }
 
-        final_decision = self.engine.analyze(market_data)
+        signals['onchain'] = 1 if current_row.get('exchange_inflow', 0) < current_row.get('exchange_outflow', 0) else -1
+        signals['derivatives'] = 1 if current_row.get('funding_rates_aggregated', 0) < 0 else 0
 
-        if final_decision == 'LONG' and not self.position:
-            self.buy()
-        elif final_decision == 'SHORT' and not self.position:
-            self.sell()
-        elif final_decision == 'NEUTRAL' and self.position:
-            self.position.close()
+        # Volatility
+        natr = get_normalized_atr(context)
+        signals['volatility'] = get_volatility_signal(natr, 0.5, 5.0)
 
-def run_and_print_stats(strategy, name, data, echo_weight_override=None):
-    print(f"--- Running Backtest: {name} ---")
+        signals['vision'] = get_vision_signal(context)
+        signals['llm'] = 1 if llm_mock.get_llm_signal({"technical_signal": signals['technical'], "sentiment_score": sent_val})['decision'] == 'LONG' else 0
+        signals['fear_greed'] = get_fear_greed_signal(current_row.get('fear_greed', 50))
 
-    config = ConfigManager()
-    weights = config.get_weights('Uptrend')
-    if echo_weight_override is not None:
-        weights['echo'] = echo_weight_override
+        # Ecosystem
+        btc_change = (current_row['close'] / df.iloc[i-1]['close']) - 1
+        eth_change = (current_row['ethereum_close'] / df.iloc[i-1]['ethereum_close']) - 1
+        signals['ecosystem'] = 1 if (btc_change > 0 and eth_change > 0) else (0 if btc_change * eth_change >= 0 else -1)
+        signals['microstructure'] = 0
 
-    bt = Backtest(data, strategy, cash=100000, commission=.002)
-    # Pass aggressive threshold to the backtest run
-    stats = bt.run(weights=weights, confluence_threshold=0.35)
+        strategy_instance = strategy_class(
+            weights=weights,
+            echo_analyzer=echo_analyzer,
+            ecosystem_analyzer=None,
+            **strategy_config.get("params", {})
+        )
+        final_decision = strategy_instance.analyze(signals)
 
-    print(f"\n--- Results for {name} ---")
-    print(stats)
-    print("-----------------------------------\n")
-    return stats
+        # --- EJECUCIÓN DE ENTRADA ---
+        if final_decision in ['LONG', 'SHORT'] and not active_trades:
+            sl_pct = config.get_stop_loss_pct()
+            tp_pct = config.get_take_profit_pct()
+
+            sl_price = current_price * (1 - sl_pct) if final_decision == 'LONG' else current_price * (1 + sl_pct)
+            tp_price = current_price * (1 + tp_pct) if final_decision == 'LONG' else current_price * (1 - tp_pct)
+
+            quantity = calculate_position_size(broker.get_usdt_balance(), config.get_risk_pct(), current_price, sl_price, mexc_symbol)
+
+            if quantity > 0:
+                side = "BUY" if final_decision == "LONG" else "SELL"
+                order = broker.place_order(mexc_symbol, side, "MARKET", quantity, current_price)
+                if order and order.get('status') == 'FILLED':
+                    tid = record_trade(final_decision, 'PENDING', current_price, quantity, signals, regime, db_file=BACKTEST_DB)
+                    active_trades[tid] = {'sl': sl_price, 'tp': tp_price, 'side': final_decision, 'quantity': quantity}
+
+        # Aprendizaje
+        if i % 50 == 0:
+            adjust_weights()
+            echo_analyzer.refresh_cache()
+
+        # Calcular Equity (Balance + PnL no realizado)
+        total_equity = broker.get_usdt_balance()
+        # En esta simulación spot simplificada, el equity incluye el valor de los activos
+        wallet = broker._read_wallet()
+        for asset, qty in wallet.get('assets', {}).items():
+            total_equity += qty * current_price
+
+        equity_curve.append(total_equity)
+
+    # 5. Informe Final
+    logger.info("--- INFORME DE BATALLA FINAL ---")
+    initial_balance = 10000.0
+    final_balance = equity_curve[-1]
+    total_return = ((final_balance / initial_balance) - 1) * 100
+
+    peak = pd.Series(equity_curve).expanding().max()
+    drawdown = (pd.Series(equity_curve) - peak) / peak
+    max_dd = drawdown.min() * 100
+
+    with sqlite3.connect(BACKTEST_DB) as conn:
+        res = pd.read_sql_query("SELECT outcome FROM trade_log WHERE outcome != 'PENDING'", conn)
+        wr = (len(res[res['outcome'] == 'WIN']) / len(res)) * 100 if not res.empty else 0
+        num_trades = len(res)
+
+    print(f"\n{'MÉTRICA':<25} | {'VALOR':<20}")
+    print(f"{'-'*25}-+-{'-'*20}")
+    print(f"{'Retorno Total':<25} | {total_return:.2f}%")
+    print(f"{'Máximo Drawdown':<25} | {max_dd:.2f}%")
+    print(f"{'Win Rate':<25} | {wr:.2f}%")
+    print(f"{'Número de Trades':<25} | {num_trades}")
+    print(f"{'Balance Final':<25} | {final_balance:.2f} USDT")
+    print(f"{'-'*25}-+-{'-'*20}\n")
 
 if __name__ == "__main__":
-    setup_test_database()
-    data = load_data()
-
-    print("--- Running Priming Strategy to Generate Trade History ---")
-    bt_prime = Backtest(data, PrimingStrategy, cash=100000, commission=.002)
-    bt_prime.run()
-    print("--- Priming Complete. Database has been populated. ---\n")
-
-    stats_alfa = run_and_print_stats(TiburonEchoStrategy, "Alfa (with Echo)", data, echo_weight_override=0.5)
-    stats_control = run_and_print_stats(TiburonEchoStrategy, "Control (no Echo)", data, echo_weight_override=0.0)
-
-    print("--- LETHALITY REPORT: ECO SENSE ---")
-    if stats_alfa is not None and stats_control is not None:
-        print(f"{'Metric':<20} | {'Alfa (Echo On)':<20} | {'Control (Echo Off)':<20}")
-        print(f"{'-'*20}-+-{'-'*20}-+-{'-'*20}")
-
-        metrics_to_compare = ['Return [%]', 'Win Rate [%]', 'Sharpe Ratio', 'Max. Drawdown [%]', '# Trades']
-        for metric in metrics_to_compare:
-            alfa_val = stats_alfa.get(metric, 0.0)
-            control_val = stats_control.get(metric, 0.0)
-            print(f"{metric:<20} | {f'{alfa_val:.2f}':<20} | {f'{control_val:.2f}':<20}")
-    else:
-        print("Could not generate one or both simulation results.")
+    run_backtest()
