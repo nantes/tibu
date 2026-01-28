@@ -42,7 +42,8 @@ class TestAnalysisEngineTechnicalSignal(unittest.TestCase):
         })
         mock_ta.bbands.return_value = mock_bbands
 
-        context = MarketDataContext(self.base_df, pair_symbol='BTC/USD')
+        # Bolt: Usamos precompute=False para forzar el uso de los mocks en lugar de los indicadores reales
+        context = MarketDataContext(self.base_df, pair_symbol='BTC/USD', precompute=False)
         # Pass params dictionary to the call
         self.assertEqual(self.engine.get_technical_signal(context, self.default_params), 1)
 
@@ -57,7 +58,8 @@ class TestAnalysisEngineTechnicalSignal(unittest.TestCase):
         })
         mock_ta.bbands.return_value = mock_bbands
 
-        context = MarketDataContext(self.base_df, pair_symbol='BTC/USD')
+        # Bolt: Usamos precompute=False para forzar el uso de los mocks
+        context = MarketDataContext(self.base_df, pair_symbol='BTC/USD', precompute=False)
         self.assertEqual(self.engine.get_technical_signal(context, self.default_params), -1)
 
     @patch('src.signals.technical.ta')
@@ -71,7 +73,8 @@ class TestAnalysisEngineTechnicalSignal(unittest.TestCase):
         })
         mock_ta.bbands.return_value = mock_bbands
 
-        context = MarketDataContext(self.base_df, pair_symbol='BTC/USD')
+        # Bolt: Usamos precompute=False para forzar el uso de los mocks
+        context = MarketDataContext(self.base_df, pair_symbol='BTC/USD', precompute=False)
         self.assertEqual(self.engine.get_technical_signal(context, self.default_params), 0)
 
     def test_technical_signal_insufficient_data(self):

@@ -27,7 +27,7 @@ def get_technical_signal(context: MarketDataContext, params: dict) -> int:
         logger.debug(f"{__name__}.get_technical_signal completed. Result: 0")
         return 0
 
-    # --- Calcular indicadores sobre la marcha ---
+    # --- Calcular indicadores sobre la marcha o Reutilizar ---
     # Asegurarse de que las columnas son minúsculas para pandas_ta
     df.rename(columns={
         'openPriceUsd': 'open',
@@ -36,29 +36,46 @@ def get_technical_signal(context: MarketDataContext, params: dict) -> int:
         'closePriceUsd': 'close'
     }, inplace=True)
 
-    # Calcular SMA
-    sma_val = ta.sma(df['close'], length=sma_len).iloc[-1]
+    # Bolt Optimization: Check if indicators already exist in the dataframe to avoid re-calculation
+    sma_col = f"SMA_{sma_len}"
+    if sma_col in df.columns:
+        logger.info(f"⚡ Bolt: Reusing existing {sma_col} from context.")
+        sma_val = df[sma_col].iloc[-1]
+    else:
+        sma_val = ta.sma(df['close'], length=sma_len).iloc[-1]
 
-    # Calcular RSI
-    rsi_val = ta.rsi(df['close'], length=rsi_len).iloc[-1]
+    rsi_col = f"RSI_{rsi_len}"
+    if rsi_col in df.columns:
+        logger.info(f"⚡ Bolt: Reusing existing {rsi_col} from context.")
+        rsi_val = df[rsi_col].iloc[-1]
+    else:
+        rsi_val = ta.rsi(df['close'], length=rsi_len).iloc[-1]
 
-    # Calcular Bollinger Bands
-    bbands = ta.bbands(df['close'], length=bband_len, std=2)
-    if bbands is None or bbands.empty:
-        logger.warning("Could not calculate Bollinger Bands. Returning NEUTRAL.")
-        logger.debug(f"{__name__}.get_technical_signal completed. Result: 0")
-        return 0 # No se pudieron calcular las bandas
+    # Bollinger Bands check
+    bbl_col = f"BBL_{bband_len}_2.0"
+    bbu_col = f"BBU_{bband_len}_2.0"
 
-    # Column names can be inconsistent in pandas-ta, so we find them dynamically
-    lower_band_col = next((col for col in bbands.columns if col.startswith('BBL')), None)
-    upper_band_col = next((col for col in bbands.columns if col.startswith('BBU')), None)
+    if bbl_col in df.columns and bbu_col in df.columns:
+        logger.info(f"⚡ Bolt: Reusing existing Bollinger Bands ({bband_len}) from context.")
+        bbl_val = df[bbl_col].iloc[-1]
+        bbu_val = df[bbu_col].iloc[-1]
+    else:
+        bbands = ta.bbands(df['close'], length=bband_len, std=2)
+        if bbands is None or bbands.empty:
+            logger.warning("Could not calculate Bollinger Bands. Returning NEUTRAL.")
+            logger.debug(f"{__name__}.get_technical_signal completed. Result: 0")
+            return 0 # No se pudieron calcular las bandas
 
-    if not lower_band_col or not upper_band_col:
-        logger.warning(f"Could not find Bollinger Band columns in {bbands.columns}. Returning NEUTRAL.")
-        return 0
+        # Column names can be inconsistent in pandas-ta, so we find them dynamically
+        lower_band_col = next((col for col in bbands.columns if col.startswith('BBL')), None)
+        upper_band_col = next((col for col in bbands.columns if col.startswith('BBU')), None)
 
-    bbl_val = bbands[lower_band_col].iloc[-1]
-    bbu_val = bbands[upper_band_col].iloc[-1]
+        if not lower_band_col or not upper_band_col:
+            logger.warning(f"Could not find Bollinger Band columns in {bbands.columns}. Returning NEUTRAL.")
+            return 0
+
+        bbl_val = bbands[lower_band_col].iloc[-1]
+        bbu_val = bbands[upper_band_col].iloc[-1]
 
     # Último precio de cierre
     latest_close = df['close'].iloc[-1]

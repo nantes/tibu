@@ -109,36 +109,95 @@ def fetch_exchange_outflow(slug: str, from_date_str: str, to_date_str: str) -> L
 def get_all_metrics(slug: str) -> Dict[str, List[Dict[str, Any]]]:
     """
     Fetches all non-derivatives metrics for a given asset from Santiment
-    using multiple, isolated queries for resilience.
+    using a single, optimized GraphQL request with aliases to reduce network latency.
     """
-    logger.debug(f"Executing resilient {__name__}.get_all_metrics for slug: {slug}...")
+    logger.debug(f"Executing optimized {__name__}.get_all_metrics for slug: {slug}...")
 
-    to_date = datetime.now(timezone.utc)
-    from_date_60d_str = (to_date - timedelta(days=60)).isoformat().replace('+00:00', 'Z')
-    from_date_30d_str = (to_date - timedelta(days=30)).isoformat().replace('+00:00', 'Z')
-    from_date_2d_str = (to_date - timedelta(days=2)).isoformat().replace('+00:00', 'Z')
-    to_date_str = to_date.isoformat().replace('+00:00', 'Z')
-
-    # 1. Fetch critical OHLCV data first. Failure here stops the process.
-    ohlcv_data = fetch_ohlcv(slug, from_date_60d_str, to_date_str)
-    if not ohlcv_data:
-        logger.critical(f"Halting data collection for {slug} due to failure in fetching critical OHLCV data.")
+    if not _get_api_key():
         return {}
 
-    # Define a valid date range for free Santiment metrics (30-day lag)
+    to_date = datetime.now(timezone.utc)
+    to_date_str = to_date.isoformat().replace('+00:00', 'Z')
+
+    # Bolt: Aumentamos el historial de OHLCV a 250 días para permitir el cálculo de SMA_200.
+    # Esto sigue estando dentro del límite de 1 año del tier gratuito de Santiment.
+    from_date_ohlcv_str = (to_date - timedelta(days=250)).isoformat().replace('+00:00', 'Z')
+
+    # Métricas restringidas (lag de 30 días para tier gratuito)
+    from_date_30d_str = (to_date - timedelta(days=30)).isoformat().replace('+00:00', 'Z')
     from_date_32d_str = (to_date - timedelta(days=32)).isoformat().replace('+00:00', 'Z')
     from_date_31d_str = (to_date - timedelta(days=31)).isoformat().replace('+00:00', 'Z')
 
-    # 2. Fetch secondary metrics with graceful degradation.
-    parsed_data = {
-        "ohlcv": ohlcv_data,
-        "sentiment_balance": fetch_sentiment_balance(slug, from_date_32d_str, from_date_31d_str),
-        "exchange_inflow": fetch_exchange_inflow(slug, from_date_30d_str, to_date_str),
-        "exchange_outflow": fetch_exchange_outflow(slug, from_date_30d_str, to_date_str),
-    }
+    # Bolt Optimization: Un solo request con alias en lugar de 4 requests secuenciales.
+    query = f"""
+    {{
+      ohlcv: ohlc(
+          slug: "{slug}",
+          from: "{from_date_ohlcv_str}",
+          to: "{to_date_str}",
+          interval: "1d"
+      ) {{
+        datetime
+        openPriceUsd
+        highPriceUsd
+        lowPriceUsd
+        closePriceUsd
+      }}
+      sentiment: getMetric(metric: "sentiment_balance_total") {{
+        timeseriesData(slug: "{slug}", from: "{from_date_32d_str}", to: "{from_date_31d_str}", interval: "1d") {{
+          datetime
+          value
+        }}
+      }}
+      inflow: getMetric(metric: "exchange_inflow") {{
+        timeseriesData(slug: "{slug}", from: "{from_date_30d_str}", to: "{to_date_str}", interval: "1d") {{
+          datetime
+          value
+        }}
+      }}
+      outflow: getMetric(metric: "exchange_outflow") {{
+        timeseriesData(slug: "{slug}", from: "{from_date_30d_str}", to: "{to_date_str}", interval: "1d") {{
+          datetime
+          value
+        }}
+      }}
+    }}
+    """
 
-    logger.debug(f"{__name__}.get_all_metrics completed for {slug}.")
-    return parsed_data
+    try:
+        logger.info(f"⚡ Bolt: Fetching combined metrics for {slug} in a single request...")
+        response = san.graphql.execute_gql(query)
+
+        ohlcv_raw = response.get('ohlcv', [])
+        if not ohlcv_raw:
+            logger.critical(f"CRITICAL: OHLCV data for {slug} is empty or null from combined API call.")
+            return {}
+
+        ohlcv_data = [
+            {
+                'datetime': item['datetime'],
+                'open': item.get('openPriceUsd'),
+                'high': item.get('highPriceUsd'),
+                'low': item.get('lowPriceUsd'),
+                'close': item.get('closePriceUsd')
+            }
+            for item in ohlcv_raw if item is not None
+        ]
+
+        parsed_data = {
+            "ohlcv": ohlcv_data,
+            "sentiment_balance": response.get('sentiment', {}).get('timeseriesData', []),
+            "exchange_inflow": response.get('inflow', {}).get('timeseriesData', []),
+            "exchange_outflow": response.get('outflow', {}).get('timeseriesData', []),
+        }
+
+        logger.info(f"Successfully fetched all metrics for {slug} using 1 API call instead of 4.")
+        logger.debug(f"{__name__}.get_all_metrics completed.")
+        return parsed_data
+
+    except Exception as e:
+        logger.critical(f"CRITICAL: An error occurred during combined data fetch for {slug}: {e}", exc_info=True)
+        return {}
 
 def get_latest_ohlcv(slug: str) -> list:
     """

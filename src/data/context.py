@@ -8,13 +8,14 @@ class MarketDataContext:
     """
     A centralized context for market data and pre-computed technical indicators.
     """
-    def __init__(self, price_df: pd.DataFrame, pair_symbol: str):
+    def __init__(self, price_df: pd.DataFrame, pair_symbol: str, precompute: bool = True):
         """
         Initializes the MarketDataContext.
 
         Args:
             price_df (pd.DataFrame): The OHLCV price data.
             pair_symbol (str): The trading pair symbol (e.g., 'BTC/USD').
+            precompute (bool): Whether to calculate indicators immediately.
         """
         logger.debug(f"Executing {__name__}.MarketDataContext.__init__...")
         if price_df is None or price_df.empty:
@@ -24,7 +25,12 @@ class MarketDataContext:
 
         self.price_df = price_df.copy()
         self.pair_symbol = pair_symbol
-        self.precompute_indicators()
+
+        if precompute:
+            self.precompute_indicators()
+        else:
+            logger.info(f"⚡ Bolt: Skipping indicator precomputation for {pair_symbol} (Light Cycle Optimization)")
+
         logger.debug(f"{__name__}.MarketDataContext.__init__ completed.")
 
     def precompute_indicators(self):
