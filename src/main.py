@@ -157,7 +157,19 @@ class TiburonBot:
             logger.error(f"No MEXC symbol mapping found for slug {target_slug} in light cycle. Skipping.")
             return
 
-        _ = MarketDataContext(price_df, pair_symbol=mexc_symbol)
+        # Bolt Optimization: Skip indicator precomputation in light cycle
+        _ = MarketDataContext(price_df, pair_symbol=mexc_symbol, precompute=False)
+
+        # Bolt Optimization: Persist the latest price to the database
+        try:
+            latest_price = price_df['close'].iloc[-1]
+            # Convert Santiment datetime string to unix timestamp
+            latest_timestamp = int(pd.to_datetime(price_df['datetime'].iloc[-1]).timestamp())
+            update_latest_price(latest_timestamp, mexc_symbol, latest_price)
+            logger.info(f"⚡ Bolt: Price {latest_price} for {mexc_symbol} persisted to DB during Light Cycle.")
+        except Exception as e:
+            logger.error(f"Error persisting price in light cycle: {e}")
+
         logger.info("--- Ciclo ligero completado. El depredador sigue acechando. ---")
         logger.debug("TiburonBot.run_light_cycle completed successfully.")
 
@@ -242,12 +254,13 @@ class TiburonBot:
             stocktwits_symbol=self.config_manager.get_stocktwits_symbol(target_slug)
         )
         
-        # Extrae la gota de sangre pura del torrente de datos del sentimiento.
-        purified_sentiment_signal = raw_sentiment_signal.get('fused_score') if isinstance(raw_sentiment_signal, dict) else raw_sentiment_signal
-        signals['sentiment'] = purified_sentiment_signal
+        # Mantenemos la estructura completa del sentimiento para que la estrategia pueda detectar el modo frenesí.
+        signals['sentiment'] = raw_sentiment_signal
 
         if mexc_symbol and all_data:
-            save_timeseries_data(mexc_symbol, all_data, signals['sentiment'])
+            # Para la serie temporal en la DB, extraemos el score numérico (fused_score).
+            fused_sentiment_score = raw_sentiment_signal.get('fused_score', 0.0) if isinstance(raw_sentiment_signal, dict) else raw_sentiment_signal
+            save_timeseries_data(mexc_symbol, all_data, fused_sentiment_score)
         
         onchain_metrics = analyze_onchain_data(all_data)
         signals['onchain'] = get_onchain_signal(onchain_metrics)
