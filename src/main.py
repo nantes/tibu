@@ -311,7 +311,7 @@ class TiburonBot:
         logger.info(f"--- TIBURON-01 FINAL DECISION: {final_decision} ---")
 
         if final_decision in ['LONG', 'SHORT']:
-            self._execute_trade(final_decision, price_df, signals, current_regime)
+            self._execute_trade(final_decision, market_context.price_df, signals, current_regime)
 
         current_price = price_df['close'].iloc[-1] if not price_df.empty else None
         if current_price:
@@ -329,16 +329,36 @@ class TiburonBot:
             logger.error("Could not determine entry price, skipping trade execution.")
             return
 
-        stop_loss_pct = self.config_manager.get_stop_loss_pct()
-        take_profit_pct = self.config_manager.get_take_profit_pct()
         stop_loss_price, take_profit_price = None, None
 
-        if final_decision == 'LONG':
-            if stop_loss_pct: stop_loss_price = entry_price * (1 - stop_loss_pct)
-            if take_profit_pct: take_profit_price = entry_price * (1 + take_profit_pct)
-        elif final_decision == 'SHORT':
-            if stop_loss_pct: stop_loss_price = entry_price * (1 + stop_loss_pct)
-            if take_profit_pct: take_profit_price = entry_price * (1 - take_profit_pct)
+        # --- GESTIÓN DE RIESGO DINÁMICA (ATR) ---
+        if self.config_manager.use_dynamic_risk():
+            # Intentamos obtener el ATR del contexto del mercado
+            atr_col = 'ATRr_14'
+            if atr_col in price_df.columns:
+                atr_value = price_df[atr_col].iloc[-1]
+                sl_mult = self.config_manager.get_sl_atr_multiplier()
+                tp_mult = self.config_manager.get_tp_atr_multiplier()
+
+                if final_decision == 'LONG':
+                    stop_loss_price = entry_price - (atr_value * sl_mult)
+                    take_profit_price = entry_price + (atr_value * tp_mult)
+                else:
+                    stop_loss_price = entry_price + (atr_value * sl_mult)
+                    take_profit_price = entry_price - (atr_value * tp_mult)
+
+                logger.info(f"Riesgo Dinámico Activado (ATR): SL={stop_loss_price:.2f}, TP={take_profit_price:.2f} (ATR={atr_value:.2f})")
+
+        # Fallback a porcentaje fijo si el riesgo dinámico falló o está desactivado
+        if not stop_loss_price:
+            stop_loss_pct = self.config_manager.get_stop_loss_pct()
+            take_profit_pct = self.config_manager.get_take_profit_pct()
+            if final_decision == 'LONG':
+                if stop_loss_pct: stop_loss_price = entry_price * (1 - stop_loss_pct)
+                if take_profit_pct: take_profit_price = entry_price * (1 + take_profit_pct)
+            elif final_decision == 'SHORT':
+                if stop_loss_pct: stop_loss_price = entry_price * (1 + stop_loss_pct)
+                if take_profit_pct: take_profit_price = entry_price * (1 - take_profit_pct)
 
         target_slug = self.config_manager.get_target_slug()
         mexc_symbol = self.config_manager.get_mexc_symbol(target_slug)

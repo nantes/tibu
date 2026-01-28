@@ -196,11 +196,27 @@ def run_backtest():
 
         # --- EJECUCIÓN DE ENTRADA ---
         if final_decision in ['LONG', 'SHORT'] and not active_trades:
-            sl_pct = config.get_stop_loss_pct()
-            tp_pct = config.get_take_profit_pct()
+            sl_price, tp_price = None, None
 
-            sl_price = current_price * (1 - sl_pct) if final_decision == 'LONG' else current_price * (1 + sl_pct)
-            tp_price = current_price * (1 + tp_pct) if final_decision == 'LONG' else current_price * (1 - tp_pct)
+            if config.use_dynamic_risk():
+                atr_value = current_row.get('ATRr_14', 0)
+                if atr_value > 0:
+                    sl_mult = config.get_sl_atr_multiplier()
+                    tp_mult = config.get_tp_atr_multiplier()
+                    if final_decision == 'LONG':
+                        sl_price = current_price - (atr_value * sl_mult)
+                        tp_price = current_price + (atr_value * tp_mult)
+                    else:
+                        sl_price = current_price + (atr_value * sl_mult)
+                        tp_price = current_price - (atr_value * tp_mult)
+
+                    logger.info(f"Riesgo Dinámico (ATR) en Backtest: SL={sl_price:.2f}, TP={tp_price:.2f} (ATR={atr_value:.2f})")
+
+            if not sl_price:
+                sl_pct = config.get_stop_loss_pct()
+                tp_pct = config.get_take_profit_pct()
+                sl_price = current_price * (1 - sl_pct) if final_decision == 'LONG' else current_price * (1 + sl_pct)
+                tp_price = current_price * (1 + tp_pct) if final_decision == 'LONG' else current_price * (1 - tp_pct)
 
             quantity = calculate_position_size(broker.get_usdt_balance(), config.get_risk_pct(), current_price, sl_price, mexc_symbol)
 
