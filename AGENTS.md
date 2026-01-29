@@ -267,3 +267,69 @@ Estas reglas deben seguirse estrictamente en todas las interacciones futuras:
 2.  **Actualización de Documentación:** Cualquier cambio en la arquitectura o flujo del sistema debe reflejarse inmediatamente en `AGENTS.md` o el archivo correspondiente.
 3.  **KPI Awareness:** El rendimiento del bot debe ser monitoreado y reportado a través de `report.py` y `KPI.md`. No se deben ignorar los desajustes en las métricas.
 4.  **No Repetición:** Una vez que una instrucción de flujo de trabajo se ha guardado en estas directivas, se considera conocida y no debe ser consultada nuevamente al usuario.
+
+---
+
+## 10. Protocolo de Agente Autónomo (Jules/Ralph Wiggum)
+
+### 📖 Prioridad de Lectura (Contexto Inicial)
+Al iniciar cada iteración, el agente DEBE leer los siguientes archivos EN ESTE ORDEN:
+1. `.jules/memory.md` - Memoria de iteraciones anteriores (QUÉ se hizo, QUÉ queda pendiente)
+2. `AGENTS.md` secciones relevantes:
+   - §10 (este protocolo)
+   - §8.🛠️ Technical Debt
+   - §8.🚀 Future Roadmap
+   - §8.✅ Recent Fixes (para no duplicar trabajo)
+3. `git log -5 --oneline` - Últimos 5 commits para contexto reciente
+
+### 📝 Archivo de Memoria: `.jules/memory.md`
+El agente debe LEER al inicio y ESCRIBIR al final de cada iteración:
+
+```markdown
+# Memoria de Iteraciones
+
+## Última Iteración: [FECHA]
+### Tarea elegida: [nombre]
+### Razón de elección: [por qué esta y no otra]
+### Cambios realizados:
+- [archivo]: [descripción del cambio]
+### Problemas encontrados:
+- [problema y cómo se resolvió o quedó pendiente]
+### Ideas para próximas iteraciones:
+- [mejoras detectadas pero no implementadas]
+
+---
+[iteraciones anteriores abajo...]
+```
+
+### 📋 Descripción de PR (Guardar en `.jules/pr_description.md`)
+Al finalizar cambios, el agente DEBE escribir una descripción de PR profesional:
+
+```markdown
+## [Título descriptivo del cambio]
+
+### 🎯 Objetivo
+[Qué problema resuelve o qué mejora aporta]
+
+### 📝 Cambios Realizados
+- `archivo1.py`: [descripción]
+- `archivo2.py`: [descripción]
+
+### 🧪 Testing
+- [Cómo se verificó que funciona]
+
+### ⚠️ Notas
+- [Breaking changes, dependencias, etc.]
+
+### 🔗 Relacionado con
+- Technical Debt: [item si aplica]
+- Roadmap: [item si aplica]
+```
+
+### 🔄 Flujo de Iteración
+1. **LEER** memoria y contexto
+2. **ELEGIR** una tarea (Bugs > Deuda > Features)
+3. **IMPLEMENTAR** código completo
+4. **ACTUALIZAR** AGENTS.md (mover tarea a Recent Fixes, agregar nueva deuda si la hay)
+5. **ESCRIBIR** memoria y descripción de PR
+6. **COMMIT** con mensaje descriptivo
