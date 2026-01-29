@@ -1,28 +1,46 @@
 import unittest
 from unittest.mock import patch, MagicMock
 import pandas as pd
+import sys
+# Ensure modules are loaded
+import src.database.manager as db_manager
+import src.sentiment.analyzer as sent_analyzer
+from src.sentiment.analyzer import SentimentAnalyzer
 
 class TestModularSentimentAnalyzer(unittest.TestCase):
 
     def setUp(self):
         """Set up mocks for ConfigManager and importlib for each test."""
-        self.config_patcher = patch('src.config.manager.ConfigManager')
+        # Patch ConfigManager where it is USED
+        self.config_patcher = patch('src.sentiment.analyzer.ConfigManager')
         self.importlib_patcher = patch('src.sentiment.analyzer.importlib.import_module')
-        # We'll patch recalculate_baseline to avoid DB issues
-        self.baseline_patcher = patch('src.sentiment.analyzer.SentimentAnalyzer.recalculate_baseline')
+
+        # Patch sqlite3 connect in the database manager module object directly
+        self.sqlite_connect_patcher = patch.object(db_manager.sqlite3, 'connect')
+
+        # Patch pandas read_sql_query in the database manager module object directly
+        # We need to find where 'pd' points to in db_manager
+        self.pd_read_sql_patcher = patch.object(db_manager.pd, 'read_sql_query')
 
         self.MockConfigManager = self.config_patcher.start()
         self.mock_import_module = self.importlib_patcher.start()
-        self.mock_baseline = self.baseline_patcher.start()
+        self.mock_connect = self.sqlite_connect_patcher.start()
+        self.mock_read_sql = self.pd_read_sql_patcher.start()
+
+        # Setup mocks
+        self.mock_read_sql.return_value = pd.DataFrame()
+
+        # Configure mock connection context manager
+        self.mock_conn = MagicMock()
+        self.mock_connect.return_value.__enter__.return_value = self.mock_conn
 
     def tearDown(self):
         self.config_patcher.stop()
         self.importlib_patcher.stop()
-        self.baseline_patcher.stop()
+        self.sqlite_connect_patcher.stop()
+        self.pd_read_sql_patcher.stop()
 
     def test_dynamic_fetcher_success(self):
-        from src.sentiment.analyzer import SentimentAnalyzer
-
         # Arrange
         mock_config_instance = self.MockConfigManager.return_value
         mock_config_instance.get_sentiment_config.return_value = {
@@ -56,8 +74,6 @@ class TestModularSentimentAnalyzer(unittest.TestCase):
         self.assertEqual(result['signal'], -1)
 
     def test_robustness_to_fetcher_failure(self):
-        from src.sentiment.analyzer import SentimentAnalyzer
-
         # Arrange
         mock_config_instance = self.MockConfigManager.return_value
         mock_config_instance.get_sentiment_config.return_value = {
@@ -91,8 +107,6 @@ class TestModularSentimentAnalyzer(unittest.TestCase):
         self.assertEqual(result['signal'], -1)
 
     def test_no_sources_configured(self):
-        from src.sentiment.analyzer import SentimentAnalyzer
-
         # Arrange
         mock_config_instance = self.MockConfigManager.return_value
         mock_config_instance.get_sentiment_config.return_value = {"sources": []}

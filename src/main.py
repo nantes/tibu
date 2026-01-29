@@ -26,6 +26,7 @@ from src.config.logger import setup_logger
 from src.data_fetcher import get_all_metrics, get_latest_ohlcv
 from src.derivatives.bybit_fetcher import get_funding_rate_history, get_open_interest_history
 from src.data.price_fetcher import get_live_price
+from src.data.mexc_fetcher import get_mexc_candles
 from src.database.manager import initialize_database, save_timeseries_data, update_latest_price
 from src.data.context import MarketDataContext
 from src.analysis import AnalysisEngine
@@ -190,9 +191,11 @@ class TiburonBot:
 
         logger.debug("Fetching all metrics...")
         santiment_data = get_all_metrics(slug=target_slug)
-        if not santiment_data or not santiment_data.get('ohlcv'):
-            logger.critical("Could not fetch critical data from Santiment (OHLCV). Skipping cycle.")
-            return
+        # Check santiment data only if in SWING mode, or make it optional for INTRADAY
+        # For now, we assume Santiment is still needed for sentiment/onchain context in all modes
+        if not santiment_data:
+             logger.warning("Could not fetch Santiment data. Sentiment/Onchain signals might be weak.")
+             santiment_data = {}
 
         logger.debug("Fetching derivatives data from Bybit...")
         bybit_symbol = self.config_manager.get_bybit_symbol(target_slug)
@@ -210,23 +213,51 @@ class TiburonBot:
             'open_interest': open_interest_history
         }
 
-        if not funding_rate_history or not open_interest_history:
-            logger.warning("Derivatives metrics are incomplete. Continuing without them.")
-
         all_data = {**santiment_data, **derivatives_data}
 
-        logger.debug("Creating market context...")
-        price_df = pd.DataFrame(all_data.get('ohlcv', []))
-        if price_df.empty:
-            logger.critical("Price data is empty. Skipping cycle.")
-            return
-
+        # --- MULTI-TIMEFRAME DATA GATHERING ---
         mexc_symbol = self.config_manager.get_mexc_symbol(target_slug)
         if not mexc_symbol:
             logger.error(f"No MEXC symbol mapping found for slug {target_slug}. Skipping trade.")
             return
 
-        market_context = MarketDataContext(price_df, pair_symbol=mexc_symbol, atr_length=self.config_manager.get_atr_length())
+        trading_mode = self.config_manager.get_trading_mode()
+        timeframes = self.config_manager.get_timeframes()
+        logger.info(f"Operating in {trading_mode.upper()} mode. Timeframes: {timeframes}")
+
+        primary_tf = timeframes.get("primary", "1d")
+        secondary_tf = timeframes.get("secondary", "1h")
+
+        # Prepare DataFrames
+        primary_df = pd.DataFrame()
+        secondary_df = pd.DataFrame()
+
+        # Fetch Primary Data
+        if primary_tf == "1d":
+            # Use Santiment as source for 1d to keep compatibility with existing indicators
+            primary_df = pd.DataFrame(all_data.get('ohlcv', []))
+        else:
+             # Use MEXC for 1h/15m as primary
+             primary_df = get_mexc_candles(symbol=mexc_symbol, interval=primary_tf)
+
+        # Fetch Secondary Data (Likely MEXC)
+        if secondary_tf == "1h" or secondary_tf == "15m":
+            secondary_df = get_mexc_candles(symbol=mexc_symbol, interval=secondary_tf)
+        else:
+            # Fallback or other logic if needed
+            pass
+
+        if primary_df.empty:
+            logger.critical("Primary Price data is empty. Skipping cycle.")
+            return
+
+        logger.debug("Creating market context...")
+        market_context = MarketDataContext(
+            price_df=primary_df,
+            pair_symbol=mexc_symbol,
+            atr_length=self.config_manager.get_atr_length(),
+            secondary_df=secondary_df
+        )
         logger.debug("Market context created.")
 
         logger.debug("Detecting market regime...")
@@ -272,6 +303,8 @@ class TiburonBot:
         if mexc_symbol and all_data:
             # Para la serie temporal en la DB, extraemos el score numérico (fused_score).
             fused_sentiment_score = raw_sentiment_signal.get('fused_score', 0.0) if isinstance(raw_sentiment_signal, dict) else raw_sentiment_signal
+            # NOTE: DB logging might need adjustment if all_data doesn't exactly match Santiment structure in Intraday mode
+            # But we keep it as is for now since Santiment data is still fetched.
             save_timeseries_data(mexc_symbol, all_data, fused_sentiment_score)
         
         onchain_metrics = analyze_onchain_data(all_data)
@@ -292,7 +325,7 @@ class TiburonBot:
             llm_context = {
                 "asset": target_slug,
                 "regime": current_regime,
-                "price": price_df['close'].iloc[-1],
+                "price": market_context.get_current_price(),
                 "technical_signal": signals['technical'],
                 "sentiment_score": raw_sentiment_signal.get('fused_score', 0.0) if isinstance(raw_sentiment_signal, dict) else raw_sentiment_signal,
                 "frenzy_mode": raw_sentiment_signal.get('frenzy_mode_active', False) if isinstance(raw_sentiment_signal, dict) else False,
@@ -316,13 +349,14 @@ class TiburonBot:
             fng_value = None
         signals['fear_greed'] = get_fear_greed_signal(fng_value)
         
-        final_decision = engine.analyze(signals)
+        # Pass market_context to analyze for multi-timeframe checks
+        final_decision = engine.analyze(signals, market_context=market_context)
         logger.info(f"--- TIBURON-01 FINAL DECISION: {final_decision} ---")
 
         if final_decision in ['LONG', 'SHORT']:
             self._execute_trade(final_decision, market_context.price_df, signals, current_regime)
 
-        current_price = price_df['close'].iloc[-1] if not price_df.empty else None
+        current_price = market_context.get_current_price()
         if current_price:
             check_and_update_trades(current_price, self.config_manager)
             self.echo_analyzer.refresh_cache()
@@ -345,7 +379,10 @@ class TiburonBot:
             # Intentamos obtener el ATR del contexto del mercado
             atr_len = self.config_manager.get_atr_length()
             atr_col = f'ATRr_{atr_len}'
-            if atr_col in price_df.columns:
+            # Check if column exists (case insensitive)
+            cols = [c for c in price_df.columns if c.lower() == atr_col.lower()]
+            if cols:
+                atr_col = cols[0]
                 atr_value = price_df[atr_col].iloc[-1]
                 if not pd.isna(atr_value) and atr_value > 0:
                     sl_mult = self.config_manager.get_sl_atr_multiplier()
@@ -360,7 +397,7 @@ class TiburonBot:
 
                     logger.info(f"Riesgo Dinámico Activado (ATR): SL={stop_loss_price:.2f}, TP={take_profit_price:.2f} (ATR={atr_value:.2f})")
                 else:
-                    logger.warning(f"ATR value is invalid ({atr_value}). Falling back to fixed percentage risk.")
+                     logger.warning(f"ATR value is invalid ({atr_value}). Falling back to fixed percentage risk.")
 
         # Fallback a porcentaje fijo si el riesgo dinámico falló o está desactivado
         if not stop_loss_price:
