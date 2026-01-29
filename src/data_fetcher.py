@@ -4,6 +4,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 from san.error import SanError
 from typing import List, Dict, Any, Optional
+from src.utils.decorators import retry_with_backoff
 
 logger = logging.getLogger(__name__)
 
@@ -14,6 +15,7 @@ def _get_api_key() -> Optional[str]:
         logger.warning("SANTIMENT_API_KEY not found. Fetching data from Santiment will fail.")
     return api_key
 
+@retry_with_backoff(retries=3)
 def fetch_ohlcv(slug: str, from_date_str: str, to_date_str: str) -> List[Dict[str, Any]]:
     """
     Fetches critical OHLCV data from Santiment. This is a high-priority function.
@@ -38,31 +40,24 @@ def fetch_ohlcv(slug: str, from_date_str: str, to_date_str: str) -> List[Dict[st
       }}
     }}
     """
-    try:
-        logger.info(f"Fetching CRITICAL metric: OHLCV for {slug}...")
-        response = san.graphql.execute_gql(query)
-        ohlc_data = response.get('ohlc', [])
-        if not ohlc_data:
-            logger.critical(f"CRITICAL: OHLCV data for {slug} is empty or null from API.")
-            return []
+    logger.info(f"Fetching CRITICAL metric: OHLCV for {slug}...")
+    response = san.graphql.execute_gql(query)
+    ohlc_data = response.get('ohlc', [])
+    if not ohlc_data:
+        logger.critical(f"CRITICAL: OHLCV data for {slug} is empty or null from API.")
+        return []
 
-        logger.info("Successfully fetched OHLCV data.")
-        return [
-            {
-                'datetime': item['datetime'],
-                'open': item.get('openPriceUsd'),
-                'high': item.get('highPriceUsd'),
-                'low': item.get('lowPriceUsd'),
-                'close': item.get('closePriceUsd')
-            }
-            for item in ohlc_data if item is not None
-        ]
-    except SanError as e:
-        logger.critical(f"CRITICAL: Could not fetch OHLCV for {slug}. Aborting cycle. Reason: {e}", exc_info=True)
-        return []
-    except Exception as e:
-        logger.critical(f"CRITICAL: An unexpected error occurred while fetching OHLCV for {slug}: {e}", exc_info=True)
-        return []
+    logger.info("Successfully fetched OHLCV data.")
+    return [
+        {
+            'datetime': item['datetime'],
+            'open': item.get('openPriceUsd'),
+            'high': item.get('highPriceUsd'),
+            'low': item.get('lowPriceUsd'),
+            'close': item.get('closePriceUsd')
+        }
+        for item in ohlc_data if item is not None
+    ]
 
 def fetch_sentiment_balance(slug: str, from_date_str: str, to_date_str: str) -> List[Dict[str, Any]]:
     """Fetches sentiment_balance_total. A failure will be logged as a WARNING."""
@@ -106,6 +101,7 @@ def fetch_exchange_outflow(slug: str, from_date_str: str, to_date_str: str) -> L
         logger.warning(f"WARNING: Could not fetch 'exchange_outflow' for {slug}. Reason: {e}. Proceeding without it.")
         return []
 
+@retry_with_backoff(retries=3)
 def get_all_metrics(slug: str) -> Dict[str, List[Dict[str, Any]]]:
     """
     Fetches all non-derivatives metrics for a given asset from Santiment
@@ -164,40 +160,35 @@ def get_all_metrics(slug: str) -> Dict[str, List[Dict[str, Any]]]:
     }}
     """
 
-    try:
-        logger.info(f"⚡ Bolt: Fetching combined metrics for {slug} in a single request...")
-        response = san.graphql.execute_gql(query)
+    logger.info(f"⚡ Bolt: Fetching combined metrics for {slug} in a single request...")
+    response = san.graphql.execute_gql(query)
 
-        ohlcv_raw = response.get('ohlcv', [])
-        if not ohlcv_raw:
-            logger.critical(f"CRITICAL: OHLCV data for {slug} is empty or null from combined API call.")
-            return {}
-
-        ohlcv_data = [
-            {
-                'datetime': item['datetime'],
-                'open': item.get('openPriceUsd'),
-                'high': item.get('highPriceUsd'),
-                'low': item.get('lowPriceUsd'),
-                'close': item.get('closePriceUsd')
-            }
-            for item in ohlcv_raw if item is not None
-        ]
-
-        parsed_data = {
-            "ohlcv": ohlcv_data,
-            "sentiment_balance": response.get('sentiment', {}).get('timeseriesData', []),
-            "exchange_inflow": response.get('inflow', {}).get('timeseriesData', []),
-            "exchange_outflow": response.get('outflow', {}).get('timeseriesData', []),
-        }
-
-        logger.info(f"Successfully fetched all metrics for {slug} using 1 API call instead of 4.")
-        logger.debug(f"{__name__}.get_all_metrics completed.")
-        return parsed_data
-
-    except Exception as e:
-        logger.critical(f"CRITICAL: An error occurred during combined data fetch for {slug}: {e}", exc_info=True)
+    ohlcv_raw = response.get('ohlcv', [])
+    if not ohlcv_raw:
+        logger.critical(f"CRITICAL: OHLCV data for {slug} is empty or null from combined API call.")
         return {}
+
+    ohlcv_data = [
+        {
+            'datetime': item['datetime'],
+            'open': item.get('openPriceUsd'),
+            'high': item.get('highPriceUsd'),
+            'low': item.get('lowPriceUsd'),
+            'close': item.get('closePriceUsd')
+        }
+        for item in ohlcv_raw if item is not None
+    ]
+
+    parsed_data = {
+        "ohlcv": ohlcv_data,
+        "sentiment_balance": response.get('sentiment', {}).get('timeseriesData', []) if response.get('sentiment') else [],
+        "exchange_inflow": response.get('inflow', {}).get('timeseriesData', []) if response.get('inflow') else [],
+        "exchange_outflow": response.get('outflow', {}).get('timeseriesData', []) if response.get('outflow') else [],
+    }
+
+    logger.info(f"Successfully fetched all metrics for {slug} using 1 API call instead of 4.")
+    logger.debug(f"{__name__}.get_all_metrics completed.")
+    return parsed_data
 
 def get_latest_ohlcv(slug: str) -> list:
     """

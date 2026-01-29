@@ -3,20 +3,20 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-def get_normalized_atr(context: MarketDataContext, length: int = 14) -> float:
+def get_normalized_atr(context: MarketDataContext) -> float:
     """
     Calculates the Normalized Average True Range (NATR) using pre-computed
     indicator data from the MarketDataContext.
 
     Args:
         context: The MarketDataContext containing the price DataFrame with pre-computed ATR.
-        length: The period for the ATR calculation (must match pre-computed value).
 
     Returns:
         The normalized ATR as a percentage.
     """
     logger.debug(f"Executing {__name__}.get_normalized_atr...")
     df = context.price_df
+    length = getattr(context, 'atr_length', 14)
     atr_col = f'ATRr_{length}'
 
     if df.empty or atr_col not in df.columns or df[atr_col].isnull().all():

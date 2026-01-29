@@ -50,12 +50,43 @@ class LLMAnalyzer:
         """
         return prompt
 
+    def analyze_sentiment(self, asset: str, headlines: list) -> dict:
+        """
+        Analiza un conjunto de titulares de noticias y devuelve un sentimiento y razonamiento.
+        """
+        headlines_str = "\n- ".join(headlines)
+        prompt = f"""
+        Actúa como un analista de sentimiento de mercado experto en criptomonedas.
+        Analiza los siguientes titulares de noticias para {asset} y determina el sentimiento general.
+
+        TITULARES:
+        - {headlines_str}
+
+        INSTRUCCIONES:
+        1. Determina si el sentimiento general es alcista (Bullish), bajista (Bearish) o neutral.
+        2. Proporciona una puntuación de sentimiento entre -1.0 (muy bajista) y 1.0 (muy alcista).
+        3. Justifica brevemente tu respuesta.
+
+        RESPUESTA FORMATEADA EN JSON:
+        {{
+            "score": 0.0,
+            "decision": "BULLISH" | "BEARISH" | "NEUTRAL",
+            "reasoning": "Tu explicación aquí"
+        }}
+        """
+        return self._call_llm(prompt)
+
     def get_llm_signal(self, context_data: dict) -> dict:
         """
         Sends the prompt to the LLM and parses the response.
         """
         prompt = self._generate_prompt(context_data)
+        return self._call_llm(prompt)
 
+    def _call_llm(self, prompt: str) -> dict:
+        """
+        Helper method to call Ollama or use mock.
+        """
         # Primero intentamos usar el archivo mock si existe (para desarrollo/offline)
         if os.path.exists(MOCK_FILE):
             try:
@@ -78,7 +109,7 @@ class LLMAnalyzer:
             if response.status_code == 200:
                 result = response.json()
                 llm_response = json.loads(result.get("response", "{}"))
-                logger.info(f"Cerebro Profundo (LLM): {llm_response.get('decision')} - {llm_response.get('reasoning')}")
+                logger.info(f"Cerebro Profundo (LLM): {llm_response.get('decision', llm_response.get('score'))} - {llm_response.get('reasoning')}")
                 return llm_response
             else:
                 logger.warning(f"Ollama no disponible (Status: {response.status_code}).")
@@ -86,4 +117,4 @@ class LLMAnalyzer:
             logger.error(f"Error conectando con Ollama: {e}")
 
         # Default Neutral si falla todo
-        return {"decision": "NEUTRAL", "reasoning": "Error en el análisis profundo", "confidence": 0}
+        return {"decision": "NEUTRAL", "score": 0.0, "reasoning": "Error en el análisis profundo", "confidence": 0}

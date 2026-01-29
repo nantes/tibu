@@ -211,6 +211,10 @@ Uses `pandas-ta` to calculate:
 8.  **Motor de Backtest Avanzado:** Se ha transformado el backtest en una herramienta de alta fidelidad que simula todas las capas de inteligencia (11 sentidos), incluyendo el aprendizaje autónomo de pesos y el sentido del Eco. Utiliza pre-cálculos vectorizados para procesar años de datos en segundos.
 9.  **Gestión de Riesgo Dinámica (ATR):** Se implementó el protocolo de Riesgo Dinámico basado en ATR (Average True Range) para el cálculo automático de Stop Loss y Take Profit, permitiendo que la cría se adapte a la volatilidad del océano en tiempo real.
 10. **Refactorización de Precisión:** Se resolvió la deuda técnica en `PositionSizer`, expandiendo el mapa de precisión para múltiples activos y permitiendo la inyección de precisión dinámica.
+11. Refinamiento de Sentimiento LLM: Se integró el `LLMAnalyzer` en el `SentimentAnalyzer` para refinar los titulares de NewsAPI, mejorando la calidad del sentimiento social.
+12. Resiliencia de API y Reintentos: Se implementó un decorador `retry_with_backoff` centralizado en `src/utils/decorators.py` y se aplicó a todos los fetchers (Santiment, Bybit, NewsAPI, F&G).
+13. Control de Frecuencia NewsAPI: Se implementó caché interna y un intervalo de fetch configurable para respetar el límite de 100 peticiones/día del tier gratuito.
+14. Evolución de Riesgo Dinámico: Se hizo configurable la longitud del ATR (`atr_length`) y se robusteció el cálculo de SL/TP con fallbacks ante datos inválidos.
 
 ### 🛠️ Technical Debt
 *   **Single-Asset Limitation:** The architecture is heavily optimized for a single `target_slug`. Scaling to 50 assets simultaneously would require a significant refactor of the `main.py` loop.

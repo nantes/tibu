@@ -1,11 +1,13 @@
 import requests
 import logging
 from typing import Optional
+from src.utils.decorators import retry_with_backoff
 
 logger = logging.getLogger(__name__)
 
 FNG_API_URL = "https://api.alternative.me/fng/"
 
+@retry_with_backoff(retries=3)
 def get_fear_and_greed_index() -> Optional[int]:
     """
     Fetches the latest Fear and Greed Index from alternative.me.

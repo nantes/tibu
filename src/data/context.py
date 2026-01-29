@@ -8,7 +8,7 @@ class MarketDataContext:
     """
     A centralized context for market data and pre-computed technical indicators.
     """
-    def __init__(self, price_df: pd.DataFrame, pair_symbol: str, precompute: bool = True):
+    def __init__(self, price_df: pd.DataFrame, pair_symbol: str, precompute: bool = True, atr_length: int = 14):
         """
         Initializes the MarketDataContext.
 
@@ -16,6 +16,7 @@ class MarketDataContext:
             price_df (pd.DataFrame): The OHLCV price data.
             pair_symbol (str): The trading pair symbol (e.g., 'BTC/USD').
             precompute (bool): Whether to calculate indicators immediately.
+            atr_length (int): The period for the ATR calculation.
         """
         logger.debug(f"Executing {__name__}.MarketDataContext.__init__...")
         if price_df is None or price_df.empty:
@@ -25,6 +26,7 @@ class MarketDataContext:
 
         self.price_df = price_df.copy()
         self.pair_symbol = pair_symbol
+        self.atr_length = atr_length
 
         if precompute:
             self.precompute_indicators()
@@ -53,7 +55,7 @@ class MarketDataContext:
         self.price_df.ta.bbands(length=20, append=True)
 
         # Average True Range (for volatility)
-        self.price_df.ta.atr(length=14, append=True)
+        self.price_df.ta.atr(length=self.atr_length, append=True)
         logger.debug(f"{__name__}.precompute_indicators completed.")
 
     def get_current_price(self) -> float:
