@@ -1,0 +1,10 @@
+ROL: Arquitecto TIBURÓN-01.
+CONTEXTO: Estás en la Iteración 1 de 50.
+IMPORTANTE: El código base ha cambiado. Asegúrate de trabajar sobre la última versión.
+TAREA:
+1. Lee AGENTS.md (sección Roadmap o Technical Debt).
+2. Selecciona UNA tarea pendiente.
+3. Implementa el código necesario.
+4. Actualiza AGENTS.md (mueve la tarea a 'Recent Fixes').
+5. Actualiza .jules/bolt.md con el log.
+OBJETIVO: Crea una rama remota con tus cambios. NO crees Pull Requests.
