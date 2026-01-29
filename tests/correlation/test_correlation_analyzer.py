@@ -30,9 +30,10 @@ class TestEcosystemAnalyzer(unittest.TestCase):
         # Setup Mocks
         MockConfigManager.return_value = self.mock_config(['ETHUSDT', 'SOLUSDT'])
 
-        main_asset_history = pd.Series(np.linspace(100, 150, 100))
-        eth_history = pd.Series(np.linspace(200, 280, 100)) # Strong positive correlation
-        sol_history = pd.Series(np.linspace(50, 90, 100))   # Strong positive correlation
+        idx = pd.date_range(start='2023-01-01', periods=100, freq='h', tz='UTC')
+        main_asset_history = pd.Series(np.linspace(100, 150, 100), index=idx)
+        eth_history = pd.Series(np.linspace(200, 280, 100), index=idx) # Strong positive correlation
+        sol_history = pd.Series(np.linspace(50, 90, 100), index=idx)   # Strong positive correlation
 
         mock_get_price_history.side_effect = [main_asset_history, eth_history, sol_history]
 
@@ -48,9 +49,10 @@ class TestEcosystemAnalyzer(unittest.TestCase):
         # Setup Mocks
         MockConfigManager.return_value = self.mock_config(['ETHUSDT', 'SOLUSDT'])
 
-        main_asset_history = pd.Series(np.linspace(100, 150, 100))
-        eth_history = pd.Series(np.linspace(280, 200, 100)) # Strong negative correlation
-        sol_history = pd.Series(np.linspace(90, 50, 100))   # Strong negative correlation
+        idx = pd.date_range(start='2023-01-01', periods=100, freq='h', tz='UTC')
+        main_asset_history = pd.Series(np.linspace(100, 150, 100), index=idx)
+        eth_history = pd.Series(np.linspace(280, 200, 100), index=idx) # Strong negative correlation
+        sol_history = pd.Series(np.linspace(90, 50, 100), index=idx)   # Strong negative correlation
 
         mock_get_price_history.side_effect = [main_asset_history, eth_history, sol_history]
 
@@ -66,9 +68,10 @@ class TestEcosystemAnalyzer(unittest.TestCase):
         # Setup Mocks
         MockConfigManager.return_value = self.mock_config(['ETHUSDT', 'SOLUSDT'])
 
-        main_asset_history = pd.Series(np.linspace(100, 150, 100))
-        eth_history = pd.Series(np.random.rand(100) * 50 + 200) # No correlation
-        sol_history = pd.Series(np.linspace(50, 90, 100))      # Positive correlation
+        idx = pd.date_range(start='2023-01-01', periods=100, freq='h', tz='UTC')
+        main_asset_history = pd.Series(np.linspace(100, 150, 100), index=idx)
+        eth_history = pd.Series(np.random.rand(100) * 50 + 200, index=idx) # No correlation
+        sol_history = pd.Series(np.linspace(50, 90, 100), index=idx)      # Positive correlation
 
         mock_get_price_history.side_effect = [main_asset_history, eth_history, sol_history]
 
@@ -95,10 +98,11 @@ class TestEcosystemAnalyzer(unittest.TestCase):
         # Setup Mocks
         MockConfigManager.return_value = self.mock_config(['ETHUSDT', 'SOLUSDT'])
 
-        main_asset_history = pd.Series(np.linspace(100, 150, 100))
+        idx = pd.date_range(start='2023-01-01', periods=100, freq='h', tz='UTC')
+        main_asset_history = pd.Series(np.linspace(100, 150, 100), index=idx)
         # Simulate an API error by returning an empty Series
         eth_history_error = pd.Series([])
-        sol_history = pd.Series(np.linspace(50, 90, 100))
+        sol_history = pd.Series(np.linspace(50, 90, 100), index=idx)
 
         mock_get_price_history.side_effect = [main_asset_history, eth_history_error, sol_history]
 

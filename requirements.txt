@@ -13,3 +13,4 @@ optuna
 pytest
 pytest-mock
 requests
+yfinance

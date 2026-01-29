@@ -98,7 +98,9 @@
     "ecosystem": {
         "context_assets": [
             "ETHUSDT",
-            "SOLUSDT"
+            "SOLUSDT",
+            "^GSPC",
+            "DX-Y.NYB"
         ],
         "correlation_threshold": 0.7,
         "divergence_threshold": -0.5,

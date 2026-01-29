@@ -328,6 +328,9 @@ class TiburonBot:
         # Pass the persisted liquidity analyzer instance to the signal generator
         signals['microstructure'] = get_microstructure_signal(market_context, self.liquidity_analyzer)
 
+        # Generate Ecosystem Signal (now including Macro Assets)
+        signals['ecosystem'] = self.ecosystem_analyzer.generate_signal()
+
         # --- NUEVOS SENTIDOS: VISIÓN Y CEREBRO PROFUNDO ---
         signals['vision'] = get_vision_signal(market_context)
 
