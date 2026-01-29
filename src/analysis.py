@@ -22,15 +22,16 @@ class AnalysisEngine:
         logger.debug(f"{__name__}.AnalysisEngine.__init__ completed.")
 
 
-    def analyze(self, market_data: dict) -> str:
+    def analyze(self, market_data: dict, market_context=None) -> str:
         """
         Delegates the analysis to the strategy object.
 
         :param market_data: A dictionary containing all signal and market information.
+        :param market_context: Optional context for multi-timeframe analysis.
         :return: A string signal ('LONG', 'SHORT', 'NEUTRAL') from the strategy.
         """
         logger.debug(f"Executing {__name__}.analyze...")
-        result = self.strategy.analyze(market_data)
+        result = self.strategy.analyze(market_data, market_context=market_context)
         logger.debug(f"{__name__}.analyze completed.")
         return result
 

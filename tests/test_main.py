@@ -15,6 +15,10 @@ class TestTiburonBotInitialization(unittest.TestCase):
         """Test that TiburonBot initializes successfully."""
         # Arrange
         mock_config_instance = MagicMock()
+        mock_config_instance.get_microstructure_config.return_value = {
+            'std_dev_multiplier': 2.5,
+            'proximity_percent': 0.05
+        }
         mock_config_manager.return_value = mock_config_instance
 
         # Act & Assert: Should initialize without raising an exception
