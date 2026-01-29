@@ -23,8 +23,9 @@ class TestNewsApiFetcher(unittest.TestCase):
 
         # Assert
         self.assertIsNotNone(score)
-        self.assertIsInstance(score, float)
-        self.assertNotEqual(score, 0.0)
+        self.assertIsInstance(score, dict)
+        self.assertIsInstance(score['score'], float)
+        self.assertEqual(len(score['headlines']), 2)
         mock_get_everything.assert_called_once()
 
     @patch.dict('os.environ', {'NEWS_API_KEY': 'fake_key'})
@@ -35,10 +36,11 @@ class TestNewsApiFetcher(unittest.TestCase):
         mock_get_everything.return_value = {"articles": []}
 
         # Act
-        score = get_sentiment_score(query="unobtanium")
+        result = get_sentiment_score(query="unobtanium")
 
         # Assert
-        self.assertEqual(score, 0.0)
+        self.assertEqual(result['score'], 0.0)
+        self.assertEqual(result['headlines'], [])
 
     @patch.dict('os.environ', {'NEWS_API_KEY': 'fake_key'})
     @patch('newsapi.NewsApiClient')

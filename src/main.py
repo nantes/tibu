@@ -91,8 +91,13 @@ class TiburonBot:
         initialize_database(db_path)
         logger.info("DatabaseManager listo.")
 
+        logger.info("Iniciando LLMAnalyzer (Cerebro Profundo)...")
+        llm_config = self.config_manager.get_llm_config()
+        self.llm_analyzer = LLMAnalyzer(model=llm_config.get("model", "llama3"))
+        logger.info("LLMAnalyzer listo.")
+
         logger.info("Iniciando y cargando estado de SentimentAnalyzer...")
-        self.sentiment_analyzer = SentimentAnalyzer()
+        self.sentiment_analyzer = SentimentAnalyzer(llm_analyzer=self.llm_analyzer)
         logger.info("SentimentAnalyzer listo.")
 
         logger.info("Iniciando y cacheando firmas de EchoAnalyzer...")
@@ -104,11 +109,6 @@ class TiburonBot:
         logger.info("Iniciando EcosystemAnalyzer...")
         self.ecosystem_analyzer = EcosystemAnalyzer()
         logger.info("EcosystemAnalyzer listo.")
-
-        logger.info("Iniciando LLMAnalyzer (Cerebro Profundo)...")
-        llm_config = self.config_manager.get_llm_config()
-        self.llm_analyzer = LLMAnalyzer(model=llm_config.get("model", "llama3"))
-        logger.info("LLMAnalyzer listo.")
 
         self.state_lock = threading.Lock()
         self.status = "INICIALIZANDO"
@@ -165,7 +165,7 @@ class TiburonBot:
             return
 
         # Bolt Optimization: Skip indicator precomputation in light cycle
-        _ = MarketDataContext(price_df, pair_symbol=mexc_symbol, precompute=False)
+        _ = MarketDataContext(price_df, pair_symbol=mexc_symbol, precompute=False, atr_length=self.config_manager.get_atr_length())
 
         # Bolt Optimization: Persist the latest price to the database
         try:
@@ -197,8 +197,13 @@ class TiburonBot:
         logger.debug("Fetching derivatives data from Bybit...")
         bybit_symbol = self.config_manager.get_bybit_symbol(target_slug)
 
-        funding_rate_history = get_funding_rate_history(symbol=bybit_symbol)
-        open_interest_history = get_open_interest_history(symbol=bybit_symbol)
+        try:
+            funding_rate_history = get_funding_rate_history(symbol=bybit_symbol)
+            open_interest_history = get_open_interest_history(symbol=bybit_symbol)
+        except Exception as e:
+            logger.warning(f"Could not fetch derivatives data after retries: {e}. Continuing without them.")
+            funding_rate_history = []
+            open_interest_history = []
 
         derivatives_data = {
             'funding_rate': funding_rate_history,
@@ -221,7 +226,7 @@ class TiburonBot:
             logger.error(f"No MEXC symbol mapping found for slug {target_slug}. Skipping trade.")
             return
 
-        market_context = MarketDataContext(price_df, pair_symbol=mexc_symbol)
+        market_context = MarketDataContext(price_df, pair_symbol=mexc_symbol, atr_length=self.config_manager.get_atr_length())
         logger.debug("Market context created.")
 
         logger.debug("Detecting market regime...")
@@ -304,7 +309,11 @@ class TiburonBot:
             signals['llm'] = 0
 
         logger.debug("Fetching and processing Fear & Greed signal...")
-        fng_value = get_fear_and_greed_index()
+        try:
+            fng_value = get_fear_and_greed_index()
+        except Exception as e:
+            logger.warning(f"Could not fetch Fear & Greed index after retries: {e}. Using neutral.")
+            fng_value = None
         signals['fear_greed'] = get_fear_greed_signal(fng_value)
         
         final_decision = engine.analyze(signals)
@@ -334,20 +343,24 @@ class TiburonBot:
         # --- GESTIÓN DE RIESGO DINÁMICA (ATR) ---
         if self.config_manager.use_dynamic_risk():
             # Intentamos obtener el ATR del contexto del mercado
-            atr_col = 'ATRr_14'
+            atr_len = self.config_manager.get_atr_length()
+            atr_col = f'ATRr_{atr_len}'
             if atr_col in price_df.columns:
                 atr_value = price_df[atr_col].iloc[-1]
-                sl_mult = self.config_manager.get_sl_atr_multiplier()
-                tp_mult = self.config_manager.get_tp_atr_multiplier()
+                if not pd.isna(atr_value) and atr_value > 0:
+                    sl_mult = self.config_manager.get_sl_atr_multiplier()
+                    tp_mult = self.config_manager.get_tp_atr_multiplier()
 
-                if final_decision == 'LONG':
-                    stop_loss_price = entry_price - (atr_value * sl_mult)
-                    take_profit_price = entry_price + (atr_value * tp_mult)
+                    if final_decision == 'LONG':
+                        stop_loss_price = entry_price - (atr_value * sl_mult)
+                        take_profit_price = entry_price + (atr_value * tp_mult)
+                    else:
+                        stop_loss_price = entry_price + (atr_value * sl_mult)
+                        take_profit_price = entry_price - (atr_value * tp_mult)
+
+                    logger.info(f"Riesgo Dinámico Activado (ATR): SL={stop_loss_price:.2f}, TP={take_profit_price:.2f} (ATR={atr_value:.2f})")
                 else:
-                    stop_loss_price = entry_price + (atr_value * sl_mult)
-                    take_profit_price = entry_price - (atr_value * tp_mult)
-
-                logger.info(f"Riesgo Dinámico Activado (ATR): SL={stop_loss_price:.2f}, TP={take_profit_price:.2f} (ATR={atr_value:.2f})")
+                    logger.warning(f"ATR value is invalid ({atr_value}). Falling back to fixed percentage risk.")
 
         # Fallback a porcentaje fijo si el riesgo dinámico falló o está desactivado
         if not stop_loss_price:
