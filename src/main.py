@@ -38,6 +38,7 @@ from src.signals.echo import EchoAnalyzer
 from src.correlation.analyzer import EcosystemAnalyzer
 from src.signals.onchain import get_onchain_signal
 from src.signals.microstructure import get_microstructure_signal
+from src.microstructure.analyzer import LiquidityAnalyzer
 from src.signals.vision import get_vision_signal
 from src.signals.llm_analysis import LLMAnalyzer
 from src.fear_greed.fetcher import get_fear_and_greed_index
@@ -110,6 +111,15 @@ class TiburonBot:
         logger.info("Iniciando EcosystemAnalyzer...")
         self.ecosystem_analyzer = EcosystemAnalyzer()
         logger.info("EcosystemAnalyzer listo.")
+
+        logger.info("Iniciando LiquidityAnalyzer (Abyssal Vision)...")
+        micro_config = self.config_manager.get_microstructure_config()
+        self.liquidity_analyzer = LiquidityAnalyzer(
+            std_dev_multiplier=micro_config.get('std_dev_multiplier', 2.5),
+            proximity_percent=micro_config.get('proximity_percent', 0.05),
+            voi_change_threshold=micro_config.get('voi_change_threshold', 0.05)
+        )
+        logger.info("LiquidityAnalyzer listo.")
 
         self.state_lock = threading.Lock()
         self.status = "INICIALIZANDO"
@@ -315,7 +325,11 @@ class TiburonBot:
         normalized_atr = get_normalized_atr(market_context)
         signals['volatility'] = get_volatility_signal(normalized_atr, min_volatility, max_volatility)
         
-        signals['microstructure'] = get_microstructure_signal(market_context, self.config_manager.get_microstructure_config())
+        # Pass the persisted liquidity analyzer instance to the signal generator
+        signals['microstructure'] = get_microstructure_signal(market_context, self.liquidity_analyzer)
+
+        # Generate Ecosystem Signal (now including Macro Assets)
+        signals['ecosystem'] = self.ecosystem_analyzer.generate_signal()
 
         # --- NUEVOS SENTIDOS: VISIÓN Y CEREBRO PROFUNDO ---
         signals['vision'] = get_vision_signal(market_context)

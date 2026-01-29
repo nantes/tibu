@@ -246,14 +246,16 @@ ollama pull llama3
 14. Evolución de Riesgo Dinámico: Se hizo configurable la longitud del ATR (`atr_length`) y se robusteció el cálculo de SL/TP con fallbacks ante datos inválidos.
 15. Backtest Config Awareness: El motor de backtest (`shark_tank/run_backtest.py`) ahora se sincroniza dinámicamente con `ConfigManager` para utilizar los parámetros definidos por el usuario (Longitud ATR, Periodos SMA, Umbrales de Régimen) en lugar de valores hardcoded, asegurando consistencia con el entorno de trading real y el Protocolo de Riesgo Dinámico.
 16. **Confluencia Multi-Temporal:** Se implementó `_check_timeframe_alignment` en `ConfluenceStrategy` y se actualizó el ciclo principal para obtener datos de marcos temporales secundarios (ej. 1h/15m) y vetar operaciones si la tendencia secundaria diverge.
+17. **VOI (Volume Order Imbalance) Implementado:** Se completó la implementación de `LiquidityAnalyzer` integrando el análisis de flujo de órdenes (VOI). `TiburonBot` ahora persiste el analizador para rastrear cambios en el volumen de ofertas/demandas a lo largo del tiempo, combinando esta señal dinámica con la detección estática de muros de liquidez.
+18. **Global Macro Integration:** Se integró `src/data/macro_fetcher.py` (vía `yfinance`) y se actualizó `EcosystemAnalyzer` para correlacionar criptoactivos con SPX y DXY, aplicando lógica de inversión para el dólar (correlación negativa = bullish). Se mejoró la alineación de timestamps entre mercados 24/7 y tradicionales.
+19. **Whale Sense Integration (Amplificador):** Se integraron las métricas de `whale_transaction_count_100k_usd` y `1m_usd` desde Santiment. Se modificó `src/data_fetcher.py` para obtenerlas eficientemente y `src/database/manager.py` para persistirlas (con migración automática). `src/signals/onchain.py` ahora implementa un "Amplificador de Ballenas": si la actividad de ballenas es anómala (Z-score > 2.0), se reduce el umbral de señal de flujo neto de 1.5 a 0.8, permitiendo detectar movimientos fuertes antes.
 
 ### 🛠️ Technical Debt
 *   **Single-Asset Limitation:** The architecture is heavily optimized for a single `target_slug`. Scaling to 50 assets simultaneously would require a significant refactor of the `main.py` loop.
 *   **Error Handling:** While "armored," many API calls return neutral values on failure instead of retrying or failing gracefully, which could lead to "garbage in, neutral out."
 
 ### 🚀 Future Roadmap (Profitability Improvements)
-*   **VOI (Volume Order Imbalance):** Improve Abyssal Vision by tracking the *change* in order book volume over time (Bullish/Bearish Divergence), not just static walls. **(In Progress)**
-*   **Alternative Data ("The Satellite"):** Integrate Google Trends, Whale movements (Whale Alert API), and global macro correlations (DXY, SPX) as new senses.
+*   **Alternative Data ("The Satellite"):** Integrate Google Trends and Whale movements (Whale Alert API) as new senses.
 *   **LLM Sentiment:** Integrate a GPT-4o mini analyzer for News headlines to get higher quality sentiment than VADER.
 *   **Auto-Optimization:** Make `adjust_weights` more aggressive or use a Genetic Algorithm to find better regime-based parameters automatically.
 

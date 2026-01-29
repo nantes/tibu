@@ -34,6 +34,8 @@ def _create_tables(conn):
             social_volume REAL,
             exchange_inflow REAL,
             exchange_outflow REAL,
+            whale_tx_100k REAL,
+            whale_tx_1m REAL,
             UNIQUE(timestamp, symbol)
         )
     """)
@@ -85,7 +87,8 @@ def _create_tables(conn):
     # --- MIGRACIÓN DE COLUMNAS (Para DBs existentes) ---
     for table, columns in {
         "trade_log": ["echo", "ecosystem", "vision", "llm"],
-        "trade_signatures": ["echo_signal", "ecosystem_signal", "vision_signal", "llm_signal"]
+        "trade_signatures": ["echo_signal", "ecosystem_signal", "vision_signal", "llm_signal"],
+        "market_data": ["whale_tx_100k", "whale_tx_1m"]
     }.items():
         for col in columns:
             try:
@@ -165,7 +168,9 @@ def save_timeseries_data(symbol: str, data: dict, vader_score: float, db_file: s
     # Rename columns to match DB schema
     merged_df.rename(columns={
         'open_interest': 'derivatives_open_interest',
-        'sentiment_balance': 'sentiment_santiment'
+        'sentiment_balance': 'sentiment_santiment',
+        'whale_100k': 'whale_tx_100k',
+        'whale_1m': 'whale_tx_1m'
     }, inplace=True)
 
 
@@ -176,7 +181,8 @@ def save_timeseries_data(symbol: str, data: dict, vader_score: float, db_file: s
         'timestamp', 'symbol', 'open', 'high', 'low', 'close', 'volume',
         'sentiment_santiment', 'sentiment_vader', 'onchain_netflow',
         'derivatives_open_interest', 'funding_rate', 'social_volume',
-        'exchange_inflow', 'exchange_outflow'
+        'exchange_inflow', 'exchange_outflow',
+        'whale_tx_100k', 'whale_tx_1m'
     ]
 
     for col in db_columns:
@@ -189,7 +195,7 @@ def save_timeseries_data(symbol: str, data: dict, vader_score: float, db_file: s
         cursor = conn.cursor()
         for _, row in final_df.iterrows():
             cursor.execute("""
-                INSERT OR IGNORE INTO market_data VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT OR IGNORE INTO market_data VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, tuple(row))
         conn.commit()
     logger.info(f"DB Manager: Saved {len(final_df)} rows of timeseries data for {symbol}.")
