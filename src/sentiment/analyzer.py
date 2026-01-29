@@ -19,10 +19,11 @@ class SentimentAnalyzer:
     during extreme deviations.
     """
 
-    def __init__(self, db_file: str = None):
+    def __init__(self, db_file: str = None, llm_analyzer=None):
         logger.debug("Initializing new modular SentimentAnalyzer...")
         self.config_manager = ConfigManager()
         self.db_file = db_file or self.config_manager.get_database_path()
+        self.llm_analyzer = llm_analyzer
 
         # Load the entire sentiment configuration block
         sentiment_config = self.config_manager.get_sentiment_config()
@@ -31,6 +32,8 @@ class SentimentAnalyzer:
         self.frenzy_threshold = sentiment_config.get('frenzy_threshold', 2.5)
         self.extreme_threshold = sentiment_config.get('extreme_threshold', 0.5)
         self.baseline_window = sentiment_config.get('baseline_window', 200)
+        self.llm_sentiment_enabled = sentiment_config.get('llm_sentiment_enabled', False)
+        self.news_fetch_interval = sentiment_config.get('news_fetch_interval_seconds', 900)
         self.source_configs = {source: sentiment_config.get(source, {}) for source in self.sources}
 
         # State to be persisted
@@ -154,14 +157,31 @@ class SentimentAnalyzer:
                 if source == 'newsapi':
                     query_template = source_config.get('query', "{asset_slug}")
                     fetcher_args['query'] = query_template.format(asset_name=kwargs.get('asset_slug'), asset_cashtag=kwargs.get('asset_cashtag'))
+                    fetcher_args['fetch_interval'] = self.news_fetch_interval
                 elif source == 'stocktwits':
                     fetcher_args['asset_symbol'] = kwargs.get('stocktwits_symbol')
                     fetcher_args['limit'] = source_config.get('limit', 30)
 
-                score = fetcher_module.get_sentiment_score(**fetcher_args)
-                if score is not None:
-                    scores[source] = score
-                    logger.info(f"Received score from '{source}': {score:.4f}")
+                result = fetcher_module.get_sentiment_score(**fetcher_args)
+
+                if result is not None:
+                    if isinstance(result, dict):
+                        score = result.get('score', 0.0)
+                        headlines = result.get('headlines', [])
+
+                        # Apply LLM analysis if enabled and headlines are present
+                        if source == 'newsapi' and self.llm_sentiment_enabled and self.llm_analyzer and headlines:
+                            logger.info(f"Applying LLM refinement to NewsAPI sentiment...")
+                            llm_result = self.llm_analyzer.analyze_sentiment(kwargs.get('asset_slug'), headlines)
+                            llm_score = llm_result.get('score', score)
+                            logger.info(f"LLM sentiment score: {llm_score:.4f} (Original: {score:.4f})")
+                            score = llm_score
+
+                        scores[source] = score
+                    else:
+                        scores[source] = result
+
+                    logger.info(f"Received score from '{source}': {scores[source]:.4f}")
             except ImportError:
                 logger.error(f"Could not import fetcher module for source: '{source}'")
             except Exception as e:

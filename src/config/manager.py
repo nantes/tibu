@@ -171,6 +171,10 @@ class ConfigManager:
         """Recupera el umbral máximo de volatilidad."""
         return self._get_config_value("volatility_max_threshold_pct", 0.05)
 
+    def get_atr_length(self) -> int:
+        """Recupera la longitud del período para el ATR."""
+        return self._get_config_value("atr_length", 14)
+
     def get_stop_loss_pct(self) -> float:
         """Recupera el porcentaje de stop loss."""
         return self._get_config_value("stop_loss_pct", 0.02)
