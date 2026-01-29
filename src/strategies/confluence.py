@@ -1,13 +1,15 @@
 import logging
 from src.strategies.base import BaseStrategy
 from src.config.manager import ConfigManager
+from src.data.context import MarketDataContext
+import pandas_ta as ta
 
 logger = logging.getLogger(__name__)
 
 class ConfluenceStrategy(BaseStrategy):
     """
     A strategy that combines multiple signals (confluence) to make a decision.
-    This was the original logic of the AnalysisEngine.
+    Now supports Multi-Timeframe Alignment Checks.
     """
     def __init__(self, weights: dict, echo_analyzer, ecosystem_analyzer, confluence_threshold: float = 0.7, fng_aggression_factor: float = 0.1):
         """
@@ -27,14 +29,64 @@ class ConfluenceStrategy(BaseStrategy):
         self.fng_aggression_factor = fng_aggression_factor
         logger.debug(f"{__name__}.ConfluenceStrategy.__init__ completed.")
 
+    def _check_timeframe_alignment(self, market_context: MarketDataContext, primary_decision: str) -> bool:
+        """
+        Checks if the secondary and tertiary timeframes align with the primary decision.
+        Returns True if aligned, False if divergent (veto).
 
-    def analyze(self, market_data: dict) -> str:
+        Logic:
+        - If LONG: Secondary timeframe RSI must NOT be Overbought (>70) and Trend should not be strongly bearish.
+        - If SHORT: Secondary timeframe RSI must NOT be Oversold (<30) and Trend should not be strongly bullish.
+        """
+        if primary_decision == "NEUTRAL":
+            return True
+
+        secondary_price = market_context.get_secondary_price()
+        if not secondary_price:
+            logger.debug("No secondary timeframe data available. Skipping alignment check.")
+            return True
+
+        df_sec = market_context.secondary_df
+        if df_sec is None or df_sec.empty:
+             return True
+
+        # Extract Secondary RSI
+        # Column name might vary slightly depending on length, pandas-ta default is RSI_14
+        rsi_col = 'RSI_14'
+        if rsi_col not in df_sec.columns:
+            # Try to find any RSI column
+            rsi_cols = [c for c in df_sec.columns if c.startswith('RSI')]
+            if rsi_cols:
+                rsi_col = rsi_cols[0]
+            else:
+                logger.warning("RSI not found in secondary timeframe. Skipping alignment check.")
+                return True
+
+        sec_rsi = df_sec[rsi_col].iloc[-1]
+
+        logger.info(f"Checking Timeframe Alignment. Primary: {primary_decision}. Secondary RSI: {sec_rsi:.2f}")
+
+        if primary_decision == "LONG":
+            # If Secondary RSI is Overbought, it's risky to enter Long
+            if sec_rsi > 70:
+                logger.info("TIMEFRAME VETO: Secondary RSI is Overbought (>70). Aborting LONG.")
+                return False
+
+        elif primary_decision == "SHORT":
+            # If Secondary RSI is Oversold, it's risky to enter Short
+            if sec_rsi < 30:
+                logger.info("TIMEFRAME VETO: Secondary RSI is Oversold (<30). Aborting SHORT.")
+                return False
+
+        return True
+
+    def analyze(self, market_data: dict, market_context: MarketDataContext = None) -> str:
         """
         Calculates a final confluence score from all layer signals and
         returns a final trading signal ('LONG', 'SHORT', 'NEUTRAL').
-        This logic was moved from the original AnalysisEngine.
         """
         logger.debug(f"Executing {__name__}.analyze...")
+
         # --- Volatility Filter ---
         if market_data.get('volatility', 1) == 0:
             logger.info("Volatility filter activated. Market conditions unfavorable. Decision: NEUTRAL.")
@@ -52,8 +104,6 @@ class ConfluenceStrategy(BaseStrategy):
             return 'SHORT'
 
         # --- Generate Echo Signal ---
-        # The echo sense is purely internal, using the database of past trades.
-        # It must be called before the main score calculation.
         logger.debug("Generating echo signal...")
         market_data['echo'] = self.echo_analyzer.generate_signal(market_data)
         logger.info(f"Echo signal generated: {market_data['echo']}")
@@ -68,12 +118,12 @@ class ConfluenceStrategy(BaseStrategy):
         logger.info(f"Ecosystem signal: {market_data['ecosystem']}")
 
         # --- Dynamic Weight Adjustment for Sentiment Frenzy ---
-        local_weights = self.weights.copy() # Work with a copy to avoid side effects
+        local_weights = self.weights.copy()
         sentiment_data = market_data.get('sentiment', {'frenzy_mode_active': False})
 
-        if sentiment_data.get('frenzy_mode_active', False):
+        if isinstance(sentiment_data, dict) and sentiment_data.get('frenzy_mode_active', False):
             config = ConfigManager()
-            frenzy_multiplier = config.get_sentiment_frenzy_multiplier()
+            frenzy_multiplier = config.get_config_value("sentiment", {}).get("frenzy_multiplier", 1.5)
             original_weight = local_weights.get('sentiment', 0)
             amplified_weight = original_weight * frenzy_multiplier
             local_weights['sentiment'] = amplified_weight
@@ -82,24 +132,19 @@ class ConfluenceStrategy(BaseStrategy):
         # --- Score Calculation ---
         logger.debug("Calculating final score...")
         score = 0.0
-        # The 'echo' signal is now part of the directional layers
         directional_layers = [k for k in local_weights.keys() if k != 'volatility']
 
         for layer in directional_layers:
-            # The sentiment signal is nested in a dict
             if layer == 'sentiment':
-                signal = sentiment_data.get('signal', 0)
+                signal = sentiment_data.get('signal', 0) if isinstance(sentiment_data, dict) else sentiment_data
             else:
                 signal = market_data.get(layer, 0)
 
-            # Ensure signal is a number, default to 0 if missing
             signal = signal if isinstance(signal, (int, float)) else 0
-
             weight = local_weights.get(layer, 1.0)
             score += signal * weight
             logger.debug(f"Layer '{layer}': signal={signal}, weight={weight}, cumulative_score={score}")
 
-        # Adjust total_weight to only include directional layers
         total_weight = sum(local_weights.get(layer, 1.0) for layer in directional_layers)
         if total_weight == 0:
             logger.warning("Total weight for directional layers is zero. Returning NEUTRAL.")
@@ -107,10 +152,8 @@ class ConfluenceStrategy(BaseStrategy):
             return 'NEUTRAL'
 
         # --- Ecosystem Veto ---
-        # If the ecosystem signal is divergent (-1), penalize the score severely.
-        # This acts as a veto on low-conviction trades.
         if market_data.get('ecosystem') == -1:
-            penalty = total_weight # A strong penalty
+            penalty = total_weight
             score -= penalty
             logger.info(f"ECOSYSTEM VETO: Divergence detected. Penalizing score by {penalty}. New score: {score}")
 
@@ -120,22 +163,25 @@ class ConfluenceStrategy(BaseStrategy):
         # --- Fear & Greed Threshold Adjustment ---
         fear_greed_signal = market_data.get('fear_greed', 0)
         adjusted_threshold = self.base_confluence_threshold
-        if fear_greed_signal == 1: # Fear -> More Aggressive
+        if fear_greed_signal == 1:
             adjusted_threshold = self.base_confluence_threshold * (1 - self.fng_aggression_factor)
             logger.info(f"F&G MODULATOR: Extreme Fear detected. Threshold relaxed to {adjusted_threshold:.4f}")
-        elif fear_greed_signal == -1: # Greed -> More Cautious
+        elif fear_greed_signal == -1:
             adjusted_threshold = self.base_confluence_threshold * (1 + self.fng_aggression_factor)
             logger.info(f"F&G MODULATOR: Extreme Greed detected. Threshold tightened to {adjusted_threshold:.4f}")
 
         if normalized_score >= adjusted_threshold:
-            logger.info(f"Normalized score {normalized_score:.4f} >= adjusted threshold {adjusted_threshold:.4f}. Signal: LONG")
             result = 'LONG'
         elif normalized_score <= -adjusted_threshold:
-            logger.info(f"Normalized score {normalized_score:.4f} <= adjusted threshold {-adjusted_threshold:.4f}. Signal: SHORT")
             result = 'SHORT'
         else:
-            logger.info(f"Normalized score {normalized_score:.4f} is within adjusted thresholds. Signal: NEUTRAL")
             result = 'NEUTRAL'
+
+        # --- Multi-Timeframe Alignment Check (New Layer) ---
+        if result != "NEUTRAL" and market_context:
+            if not self._check_timeframe_alignment(market_context, result):
+                logger.info(f"TIMEFRAME ALIGNMENT FAILED. Downgrading decision from {result} to NEUTRAL.")
+                result = "NEUTRAL"
 
         logger.debug(f"{__name__}.analyze completed. Result: {result}")
         return result

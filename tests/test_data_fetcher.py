@@ -46,15 +46,10 @@ class TestDataFetcherResilience(unittest.TestCase):
         mock_getenv.return_value = "dummy_api_key"
         mock_execute_gql.side_effect = Exception("API Connection Error")
 
-        # Act
-        with self.assertLogs('src.data_fetcher', level='CRITICAL') as cm:
-            data = get_all_metrics(slug="bitcoin")
-            # Bolt: Check for the new error message
-            self.assertIn("An error occurred during combined data fetch for bitcoin", cm.output[0])
-
-        # Assert
-        self.assertEqual(mock_execute_gql.call_count, 1)
-        self.assertEqual(data, {})
+        # Act & Assert
+        # The retry decorator propagates the exception after retries are exhausted
+        with self.assertRaises(Exception):
+            get_all_metrics(slug="bitcoin")
 
     @patch('src.data_fetcher.os.getenv')
     def test_no_api_key(self, mock_getenv):

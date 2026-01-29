@@ -54,6 +54,20 @@ class ConfigManager:
         """Verifica si el modo de simulación está activado."""
         return self._get_config_value("simulation_mode", False)
 
+    def get_trading_mode(self) -> str:
+        """
+        Recupera el modo de trading: 'swing' (default) o 'intraday'.
+        """
+        return self._get_config_value("trading_mode", "swing").lower()
+
+    def get_timeframes(self) -> dict:
+        """
+        Recupera la configuración de timeframes para el modo activo.
+        """
+        mode = self.get_trading_mode()
+        timeframes = self._get_config_value("timeframes", {})
+        return timeframes.get(mode, {"primary": "1d", "secondary": "1h"})
+
     def get_database_path(self) -> str:
         return self._get_config_value("database_path", "data/tiburon_lair.db")
 

@@ -167,7 +167,36 @@ Uses `pandas-ta` to calculate:
 
 ---
 
-## 5. Operation Modes
+## 5. Hardware & LLM Recommendations
+
+For optimal performance of the `LLM Sense` ("Cerebro Profundo") using Ollama, select the model that best fits your hardware constraints.
+
+### 5.1 Scenario A: Nvidia RTX 2070 (8GB VRAM) + 32GB System RAM
+*   **Bottleneck:** 8GB VRAM is the limit for fast, GPU-only inference.
+*   **Recommended Model:** `llama3:8b` (Quantized 4-bit or 8-bit).
+    *   *Performance:* Extremely fast (fully loaded on GPU).
+*   **Alternative (Slower but Smarter):** `llama3:8b-fp16` or `mistral:7b`.
+    *   *Note:* If you try to run a 70B model, it will offload layers to your 32GB System RAM, causing inference speed to drop from tokens/sec to tokens/minute. Not recommended for live trading.
+
+### 5.2 Scenario B: MacBook Pro (M-Series) with 20GB+ Unified Memory
+*   **Advantage:** Unified Memory allows the GPU to access a larger pool of RAM.
+*   **Recommended Model:** `llama3:8b` or `gemma2:9b`.
+    *   *Performance:* Blazing fast on Metal.
+*   **Power User Choice:** `mixtral:8x7b-quantized` (if 24GB+ RAM available).
+    *   *Note:* Mixtral provides superior reasoning ("Mixture of Experts") but requires significant memory. If you have exactly 20-24GB, stick to the 8B/9B class models for stability.
+
+### 5.3 Quick Setup (Ollama)
+```bash
+# Install Ollama
+curl -fsSL https://ollama.com/install.sh | sh
+
+# Pull the recommended model
+ollama pull llama3
+```
+
+---
+
+## 6. Operation Modes
 
 | Mode | `paper_trading_mode` | `simulation_mode` | Description |
 | :--- | :--- | :--- | :--- |
@@ -177,7 +206,7 @@ Uses `pandas-ta` to calculate:
 
 ---
 
-## 6. Installation & Execution (APB)
+## 7. Installation & Execution (APB)
 
 1.  **Setup Environment:**
     ```bash
@@ -195,7 +224,7 @@ Uses `pandas-ta` to calculate:
 
 ---
 
-## 7. Technical Debt & Maintenance
+## 8. Technical Debt & Maintenance
 
 ### ✅ Recent Fixes (Mantenimiento)
 1.  **Cerebro Profundo e Instinto Visual:** Se implementaron los nuevos sentidos `vision` (reconocimiento de patrones geométricos) y `llm` (análisis profundo vía Ollama) inspirados en la visión de IA avanzada para trading (Shark Tank).
@@ -230,7 +259,7 @@ Uses `pandas-ta` to calculate:
 
 ---
 
-## 8. Directivas Permanentes para Ingenieros de IA
+## 9. Directivas Permanentes para Ingenieros de IA
 
 Estas reglas deben seguirse estrictamente en todas las interacciones futuras:
 

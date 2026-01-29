@@ -43,17 +43,17 @@ class TestNewsApiFetcher(unittest.TestCase):
         self.assertEqual(result['headlines'], [])
 
     @patch.dict('os.environ', {'NEWS_API_KEY': 'fake_key'})
-    @patch('newsapi.NewsApiClient')
+    @patch('src.sentiment.fetchers.newsapi_fetcher.NewsApiClient')
     def test_get_sentiment_score_api_error(self, MockNewsApiClient):
-        """Test that None is returned on an API exception."""
+        """Test that Exception is raised on an API exception after retries."""
         # Arrange
-        MockNewsApiClient.side_effect = Exception("API is down")
+        # We need to mock the instance created by NewsApiClient()
+        mock_instance = MockNewsApiClient.return_value
+        mock_instance.get_everything.side_effect = Exception("API is down")
 
-        # Act
-        score = get_sentiment_score(query="bitcoin")
-
-        # Assert
-        self.assertIsNone(score)
+        # Act & Assert
+        with self.assertRaises(Exception):
+            get_sentiment_score(query="bitcoin")
 
     def test_get_sentiment_score_no_api_key(self):
         """Test that None is returned if the NEWS_API_KEY is not set."""
