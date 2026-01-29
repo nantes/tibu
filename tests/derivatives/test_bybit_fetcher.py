@@ -85,17 +85,16 @@ class TestBybitFetcher(unittest.TestCase):
 
     @patch('requests.get')
     def test_fetcher_handles_request_exception(self, mock_get):
-        """Test that fetchers return an empty list on requests.get exception."""
+        """Test that fetchers raise exception on requests.get exception after retries."""
         # Arrange
         mock_get.side_effect = requests.exceptions.RequestException("Connection error")
 
-        # Act
-        funding_data = get_funding_rate_history()
-        oi_data = get_open_interest_history()
+        # Act & Assert
+        with self.assertRaises(requests.exceptions.RequestException):
+            get_funding_rate_history()
 
-        # Assert
-        self.assertEqual(len(funding_data), 0)
-        self.assertEqual(len(oi_data), 0)
+        with self.assertRaises(requests.exceptions.RequestException):
+            get_open_interest_history()
 
 if __name__ == '__main__':
     unittest.main()

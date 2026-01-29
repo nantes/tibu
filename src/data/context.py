@@ -1,22 +1,32 @@
 import pandas as pd
 import pandas_ta as ta
 import logging
+from typing import Optional
 
 logger = logging.getLogger(__name__)
 
 class MarketDataContext:
     """
     A centralized context for market data and pre-computed technical indicators.
+    Now supports Multi-Timeframe analysis (Primary, Secondary, Tertiary).
     """
-    def __init__(self, price_df: pd.DataFrame, pair_symbol: str, precompute: bool = True, atr_length: int = 14):
+    def __init__(self,
+                 price_df: pd.DataFrame,
+                 pair_symbol: str,
+                 precompute: bool = True,
+                 atr_length: int = 14,
+                 secondary_df: Optional[pd.DataFrame] = None,
+                 tertiary_df: Optional[pd.DataFrame] = None):
         """
         Initializes the MarketDataContext.
 
         Args:
-            price_df (pd.DataFrame): The OHLCV price data.
+            price_df (pd.DataFrame): The PRIMARY OHLCV price data.
             pair_symbol (str): The trading pair symbol (e.g., 'BTC/USD').
             precompute (bool): Whether to calculate indicators immediately.
             atr_length (int): The period for the ATR calculation.
+            secondary_df (pd.DataFrame, optional): Secondary timeframe data (e.g., 1h).
+            tertiary_df (pd.DataFrame, optional): Tertiary timeframe data (e.g., 15m).
         """
         logger.debug(f"Executing {__name__}.MarketDataContext.__init__...")
         if price_df is None or price_df.empty:
@@ -25,6 +35,9 @@ class MarketDataContext:
             raise ValueError("Pair symbol cannot be None or empty.")
 
         self.price_df = price_df.copy()
+        self.secondary_df = secondary_df.copy() if secondary_df is not None and not secondary_df.empty else None
+        self.tertiary_df = tertiary_df.copy() if tertiary_df is not None and not tertiary_df.empty else None
+
         self.pair_symbol = pair_symbol
         self.atr_length = atr_length
 
@@ -37,33 +50,59 @@ class MarketDataContext:
 
     def precompute_indicators(self):
         """
-        Calculates and attaches all necessary technical indicators to the internal DataFrame.
+        Calculates and attaches all necessary technical indicators to all DataFrames.
         """
         logger.debug(f"Executing {__name__}.precompute_indicators...")
-        # Simple Moving Averages
-        self.price_df.ta.sma(length=50, append=True)
-        # La directiva especifica un método de cálculo explícito para el SMA_200.
-        # Se maneja la diferencia de mayúsculas/minúsculas en la columna 'close'.
-        close_col = 'close' if 'close' in self.price_df.columns else 'Close'
-        if close_col in self.price_df.columns:
-            self.price_df['SMA_200'] = ta.sma(self.price_df[close_col], length=200)
 
-        # Relative Strength Index
-        self.price_df.ta.rsi(length=14, append=True)
+        # --- PRIMARY TIMEFRAME ---
+        self._calculate_ta(self.price_df)
 
-        # Bollinger Bands
-        self.price_df.ta.bbands(length=20, append=True)
+        # --- SECONDARY TIMEFRAME ---
+        if self.secondary_df is not None:
+            self._calculate_ta(self.secondary_df)
 
-        # Average True Range (for volatility)
-        self.price_df.ta.atr(length=self.atr_length, append=True)
+        # --- TERTIARY TIMEFRAME ---
+        if self.tertiary_df is not None:
+            self._calculate_ta(self.tertiary_df)
+
         logger.debug(f"{__name__}.precompute_indicators completed.")
 
+    def _calculate_ta(self, df: pd.DataFrame):
+        """Helper to calculate standard TA on a dataframe."""
+        if df is None or df.empty:
+            return
+
+        # Standardize column names (case-insensitive check)
+        # pandas-ta expects lowercase, but let's be safe
+        close_col = 'close' if 'close' in df.columns else 'Close'
+
+        # SMA
+        df.ta.sma(close=close_col, length=50, append=True)
+        # SMA 200 for regime/trend
+        if len(df) >= 200:
+            df.ta.sma(close=close_col, length=200, append=True)
+
+        # RSI
+        df.ta.rsi(close=close_col, length=14, append=True)
+
+        # BBands
+        df.ta.bbands(close=close_col, length=20, append=True)
+
+        # ATR
+        df.ta.atr(length=self.atr_length, append=True)
+
     def get_current_price(self) -> float:
-        """Returns the most recent closing price."""
+        """Returns the most recent closing price from the PRIMARY timeframe."""
         if self.price_df.empty:
             logger.warning("Price data is empty, cannot get current price.")
             return None
         return self.price_df['close'].iloc[-1]
+
+    def get_secondary_price(self) -> Optional[float]:
+        """Returns the most recent closing price from the SECONDARY timeframe."""
+        if self.secondary_df is None or self.secondary_df.empty:
+            return None
+        return self.secondary_df['close'].iloc[-1]
 
     def get_pair_symbol(self) -> str:
         """Returns the trading pair symbol for this context."""

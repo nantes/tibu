@@ -2,6 +2,17 @@
     "database_path": "data/tiburon_lair.db",
     "target_slug": "bitcoin",
     "target_cashtag": "$BTC",
+    "trading_mode": "swing",
+    "timeframes": {
+        "swing": {
+            "primary": "1d",
+            "secondary": "1h"
+        },
+        "intraday": {
+            "primary": "1h",
+            "secondary": "15m"
+        }
+    },
     "paper_trading_mode": false,
     "simulation_mode": true,
     "simulation_mode_config": {

@@ -62,7 +62,7 @@ class TestAdaptiveOptimizer(unittest.TestCase):
             def save_weights_side_effect(regime, weights):
                 managed_weights[regime] = weights
 
-            mock_config_instance.get_weights.side_effect = get_weights_side_effect
+            mock_config_instance.get_weights_for_regime.side_effect = get_weights_side_effect
             mock_config_instance.save_weights.side_effect = save_weights_side_effect
 
             # --- EXECUTE ---
