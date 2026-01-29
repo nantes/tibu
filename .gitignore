@@ -1,6 +1,7 @@
 pr_number.txt
 prompt_context.txt
 start.bat
+run_cycle_auto.sh
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
