@@ -59,16 +59,16 @@
     },
     "weights": {
         "Uptrend": {
-            "technical": 0.355,
-            "sentiment": 1.448,
-            "derivatives": 0.214,
-            "onchain": 0.157,
-            "volatility": 0.245,
-            "echo": 1.373,
+            "technical": 0.252,
+            "sentiment": 1.206,
+            "derivatives": 0.242,
+            "onchain": 0.104,
+            "volatility": 0.156,
+            "echo": 1.554,
             "microstructure": 3.0,
-            "ecosystem": 0.563,
-            "vision": 1.824,
-            "llm": 0.902
+            "ecosystem": 0.377,
+            "vision": 2.064,
+            "llm": 0.748
         },
         "Downtrend": {
             "technical": 1.06,

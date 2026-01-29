@@ -244,6 +244,7 @@ ollama pull llama3
 12. Resiliencia de API y Reintentos: Se implementó un decorador `retry_with_backoff` centralizado en `src/utils/decorators.py` y se aplicó a todos los fetchers (Santiment, Bybit, NewsAPI, F&G).
 13. Control de Frecuencia NewsAPI: Se implementó caché interna y un intervalo de fetch configurable para respetar el límite de 100 peticiones/día del tier gratuito.
 14. Evolución de Riesgo Dinámico: Se hizo configurable la longitud del ATR (`atr_length`) y se robusteció el cálculo de SL/TP con fallbacks ante datos inválidos.
+15. Backtest Config Awareness: El motor de backtest (`shark_tank/run_backtest.py`) ahora se sincroniza dinámicamente con `ConfigManager` para utilizar los parámetros definidos por el usuario (Longitud ATR, Periodos SMA, Umbrales de Régimen) en lugar de valores hardcoded, asegurando consistencia con el entorno de trading real y el Protocolo de Riesgo Dinámico.
 
 ### 🛠️ Technical Debt
 *   **Single-Asset Limitation:** The architecture is heavily optimized for a single `target_slug`. Scaling to 50 assets simultaneously would require a significant refactor of the `main.py` loop.
