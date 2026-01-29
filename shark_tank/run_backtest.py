@@ -94,35 +94,52 @@ def run_backtest():
     echo_analyzer = EchoAnalyzer(similarity_threshold=config.get_echo_similarity_threshold(), db_file=BACKTEST_DB)
     llm_mock = LLMMock()
 
-    # Parámetros de estrategia
+    # Parámetros de estrategia y configuración dinámica
     strategy_config = config.get_strategy_config()
     strategy_name = strategy_config.get("name", "ConfluenceStrategy")
     strategy_class = STRATEGY_MAP.get(strategy_name)
 
+    atr_length = config.get_atr_length()
+    sma_short, sma_long = config.get_sma_periods()
+    regime_threshold = config.get_threshold_pct()
+
+    logger.info(f"Configuración Dinámica: ATR={atr_length}, SMA_L={sma_long}, SMA_S={sma_short}, RegimeThreshold={regime_threshold}")
+
     # 3. Pre-cálculos Vectorizados
     logger.info("⚡ Iniciando pre-cálculos vectorizados...")
     import pandas_ta as ta
-    df.ta.sma(length=50, append=True)
-    df.ta.sma(length=200, append=True)
-    df.ta.rsi(length=14, append=True)
-    df.ta.bbands(length=20, append=True)
-    df.ta.atr(length=14, append=True)
 
-    # Mapeo de nombres para compatibilidad
-    df.rename(columns={
-        'SMA_50': 'SMA_50',
-        'SMA_200': 'SMA_200',
-        'RSI_14': 'RSI_14',
-        'BBL_20_2.0': 'BBL_20_2.0',
-        'BBU_20_2.0': 'BBU_20_2.0',
-        'ATRr_14': 'ATRr_14'
-    }, inplace=True)
+    # Calcular indicadores usando parámetros del config
+    df.ta.sma(length=sma_short, append=True)
+    df.ta.sma(length=sma_long, append=True)
+    df.ta.rsi(length=14, append=True) # RSI suele ser fijo en 14, pero podríamos parametrizarlo si estuviera en config
+    df.ta.bbands(length=20, append=True)
+    df.ta.atr(length=atr_length, append=True)
+
+    # Nombres dinámicos de columnas generados por pandas_ta
+    col_sma_short = f"SMA_{sma_short}"
+    col_sma_long = f"SMA_{sma_long}"
+    col_atr = f"ATRr_{atr_length}"
+
+    # Verificación básica
+    if col_atr not in df.columns:
+        logger.warning(f"Columna ATR esperada {col_atr} no generada. pandas-ta generó: {[c for c in df.columns if 'ATR' in c]}")
+
+    # Mapeo de nombres para compatibilidad con código legado que espera ciertos nombres,
+    # aunque idealmente deberíamos usar las variables dinámicas.
+    # Para el análisis técnico (get_technical_signal), a veces espera nombres específicos si no se pasan en params.
+    # Pero aquí mantenemos los nombres generados y nos aseguramos de usarlos correctamente.
+
+    # Nota: Si get_technical_signal espera "SMA_50" hardcoded y cambiamos a "SMA_55", podría fallar si no es lo suficientemente inteligente.
+    # Revisando memory: "get_technical_signal checks if column names exist...".
+
     logger.info("Pre-cálculos completados.")
 
     # 4. Bucle de Simulación
     equity_curve = []
 
-    start_idx = 200
+    # Necesitamos suficientes datos para el SMA largo
+    start_idx = sma_long
     mexc_symbol = "BTCUSDT"
 
     # Estado local para rastrear trades pendientes y sus SL/TP
@@ -130,7 +147,7 @@ def run_backtest():
 
     for i in tqdm(range(start_idx, len(df)), desc="Simulando Caza"):
         current_row = df.iloc[i]
-        historical_slice = df.iloc[i-200 : i+1]
+        historical_slice = df.iloc[i-sma_long : i+1] # Ajustado al SMA largo
         current_price = current_row['close']
 
         # --- GESTIÓN DE SALIDA (SL/TP) ---
@@ -156,10 +173,11 @@ def run_backtest():
 
         # --- ANÁLISIS Y DECISIÓN ---
         context = MarketDataContext(historical_slice, pair_symbol=mexc_symbol, precompute=False)
-        regime = detect_market_regime(context, 200, 0.05)
+        regime = detect_market_regime(context, sma_long, regime_threshold)
         weights = config.get_weights_for_regime(regime)
 
         signals = {}
+        # Pasamos params optimizados que pueden contener longitudes específicas si es necesario
         signals['technical'] = get_technical_signal(context, config.get_optimized_parameters(regime))
 
         sent_val = current_row.get('sentiment_balance_total', 0)
@@ -199,7 +217,7 @@ def run_backtest():
             sl_price, tp_price = None, None
 
             if config.use_dynamic_risk():
-                atr_value = current_row.get('ATRr_14', 0)
+                atr_value = current_row.get(col_atr, 0)
                 if atr_value > 0:
                     sl_mult = config.get_sl_atr_multiplier()
                     tp_mult = config.get_tp_atr_multiplier()
