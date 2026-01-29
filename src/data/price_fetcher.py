@@ -38,7 +38,8 @@ def get_price_history(symbol: str, interval: str = '1h', limit: int = 100) -> pd
         limit (int): The number of klines to fetch.
 
     Returns:
-        pd.Series: A pandas Series of close prices, or an empty Series if an error occurs.
+        pd.Series: A pandas Series of close prices with a UTC DatetimeIndex,
+                   or an empty Series if an error occurs.
     """
     logger.debug(f"Fetching historical prices for {symbol}...")
     url = f"{BINANCE_API_URL}/klines"
@@ -51,10 +52,33 @@ def get_price_history(symbol: str, interval: str = '1h', limit: int = 100) -> pd
         response = requests.get(url, params=params, timeout=15)
         response.raise_for_status()
         klines = response.json()
+
+        if not klines:
+            return pd.Series(dtype=float)
+
         # Binance klines format: [timestamp, open, high, low, close, volume, ...]
-        # We only need the close price, which is at index 4
-        close_prices = [float(k[4]) for k in klines]
-        return pd.Series(close_prices)
+        # k[0] is Open Time, k[4] is Close Price
+
+        df = pd.DataFrame(klines, columns=[
+            'open_time', 'open', 'high', 'low', 'close', 'volume',
+            'close_time', 'qav', 'num_trades', 'taker_buy_base', 'taker_buy_quote', 'ignore'
+        ])
+
+        # Convert close price to float
+        df['close'] = df['close'].astype(float)
+
+        # Convert open_time to datetime and set as index (UTC)
+        df['open_time'] = pd.to_datetime(df['open_time'], unit='ms')
+        df.set_index('open_time', inplace=True)
+
+        # Localize to UTC if not already (pd.to_datetime with unit='ms' is naive usually)
+        if df.index.tz is None:
+            df.index = df.index.tz_localize('UTC')
+        else:
+            df.index = df.index.tz_convert('UTC')
+
+        return df['close']
+
     except Exception as e:
         logger.error(f"Failed to fetch price history for {symbol}: {e}")
-        return pd.Series([])
+        return pd.Series(dtype=float)

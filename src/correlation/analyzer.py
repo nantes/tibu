@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 from src.config.manager import ConfigManager
 from src.data.price_fetcher import get_price_history
+from src.data.macro_fetcher import get_macro_history
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +20,7 @@ class EcosystemAnalyzer:
         if ecosystem_params is None:
             ecosystem_params = {}
         self.context_assets = ecosystem_params.get('context_assets', [])
+        self.macro_assets = ecosystem_params.get('macro_assets', [])
         self.correlation_threshold = ecosystem_params.get('correlation_threshold', 0.7)
         self.divergence_threshold = ecosystem_params.get('divergence_threshold', -0.5)
         self.history_limit = ecosystem_params.get('history_limit', 100)
@@ -38,8 +40,8 @@ class EcosystemAnalyzer:
         :return: 1 for correlation, -1 for divergence, 0 for neutral.
         """
         logger.debug(f"Generating ecosystem signal for {self.main_asset_symbol}...")
-        if not self.context_assets or not self.main_asset_symbol:
-            logger.warning("No context assets or main asset defined in config. Skipping ecosystem analysis.")
+        if (not self.context_assets and not self.macro_assets) or not self.main_asset_symbol:
+            logger.warning("No context/macro assets or main asset defined in config. Skipping ecosystem analysis.")
             return 0
 
         try:
@@ -49,19 +51,37 @@ class EcosystemAnalyzer:
                 return 0
 
             correlations = []
+
+            # Analyze Context Assets (Crypto)
             for asset_symbol in self.context_assets:
                 context_asset_history = get_price_history(asset_symbol, self.history_interval, self.history_limit)
                 if context_asset_history.empty:
                     logger.warning(f"Could not fetch price history for context asset {asset_symbol}. Skipping.")
                     continue
 
-                # Ensure data is of the same length for correlation
-                min_len = min(len(main_asset_history), len(context_asset_history))
-                if min_len == 0:
+                # Calculate correlation with index alignment (requires DatetimeIndex)
+                correlation = main_asset_history.corr(context_asset_history)
+
+                if not np.isnan(correlation):
+                    correlations.append(correlation)
+                    logger.debug(f"Correlation between {self.main_asset_symbol} and {asset_symbol}: {correlation:.4f}")
+
+            # Analyze Macro Assets (Stocks/DXY)
+            for asset_symbol in self.macro_assets:
+                # Use a longer period to ensure overlap, but match interval
+                macro_history = get_macro_history(asset_symbol, period='2y', interval=self.history_interval)
+                if macro_history.empty:
+                    logger.warning(f"Could not fetch macro history for {asset_symbol}. Skipping.")
                     continue
 
-                correlation = main_asset_history.tail(min_len).corr(context_asset_history.tail(min_len))
+                correlation = main_asset_history.corr(macro_history)
+
                 if not np.isnan(correlation):
+                    # Invert DXY correlation (Bullish DXY usually means Bearish Crypto)
+                    if 'DX-Y' in asset_symbol or 'DXY' in asset_symbol:
+                        logger.debug(f"Inverting correlation for {asset_symbol} (DXY Logic)")
+                        correlation *= -1
+
                     correlations.append(correlation)
                     logger.debug(f"Correlation between {self.main_asset_symbol} and {asset_symbol}: {correlation:.4f}")
 

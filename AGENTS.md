@@ -246,6 +246,7 @@ ollama pull llama3
 14. Evolución de Riesgo Dinámico: Se hizo configurable la longitud del ATR (`atr_length`) y se robusteció el cálculo de SL/TP con fallbacks ante datos inválidos.
 15. Backtest Config Awareness: El motor de backtest (`shark_tank/run_backtest.py`) ahora se sincroniza dinámicamente con `ConfigManager` para utilizar los parámetros definidos por el usuario (Longitud ATR, Periodos SMA, Umbrales de Régimen) en lugar de valores hardcoded, asegurando consistencia con el entorno de trading real y el Protocolo de Riesgo Dinámico.
 16. **Confluencia Multi-Temporal:** Se implementó `_check_timeframe_alignment` en `ConfluenceStrategy` y se actualizó el ciclo principal para obtener datos de marcos temporales secundarios (ej. 1h/15m) y vetar operaciones si la tendencia secundaria diverge.
+17. **Correlación Macro Global (DXY/SPX):** Se implementó `src/data/macro_fetcher.py` (usando `yfinance`) y se actualizó `EcosystemAnalyzer` para correlacionar criptomonedas con activos macroeconómicos. Se invierte la correlación del DXY (Dólar fuerte = Cripto débil) para integrarlo en la lógica de confluencia. Además, se robusteció `get_price_history` para utilizar `DatetimeIndex` y asegurar alineación temporal exacta.
 
 ### 🛠️ Technical Debt
 *   **Single-Asset Limitation:** The architecture is heavily optimized for a single `target_slug`. Scaling to 50 assets simultaneously would require a significant refactor of the `main.py` loop.
