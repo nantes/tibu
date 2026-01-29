@@ -12,8 +12,9 @@ logger = logging.getLogger(__name__)
 class LiquidityAnalyzer:
     """
     Analyzes order book depth to identify significant liquidity walls and generate trading signals.
+    Now includes Volume Order Imbalance (VOI) analysis to track liquidity changes over time.
     """
-    def __init__(self, std_dev_multiplier: float = 2.5, proximity_percent: float = 0.05):
+    def __init__(self, std_dev_multiplier: float = 2.5, proximity_percent: float = 0.05, voi_change_threshold: float = 0.05):
         """
         Initializes the analyzer with configurable parameters.
 
@@ -22,12 +23,15 @@ class LiquidityAnalyzer:
                                         to be considered a 'wall'.
             proximity_percent (float): The percentage range around the current price to scan
                                        for walls (e.g., 0.05 for 5%).
+            voi_change_threshold (float): The percentage change in volume required to trigger a VOI signal.
         """
         if std_dev_multiplier <= 0 or proximity_percent <= 0:
             raise ValueError("Configuration parameters must be positive.")
         self.std_dev_multiplier = std_dev_multiplier
         self.proximity_percent = proximity_percent
-        logger.info(f"LiquidityAnalyzer initialized with std_dev_multiplier={std_dev_multiplier}, proximity_percent={proximity_percent}")
+        self.voi_change_threshold = voi_change_threshold
+        self.previous_state = None
+        logger.info(f"LiquidityAnalyzer initialized with std_dev={std_dev_multiplier}, prox={proximity_percent}, voi_thresh={voi_change_threshold}")
 
     def _calculate_dynamic_threshold(self, bids: List[List[float]], asks: List[List[float]], percentile: int = 95) -> float:
         """
@@ -49,6 +53,83 @@ class LiquidityAnalyzer:
         threshold = np.percentile(volumes, percentile)
         logger.debug(f"Calculated dynamic threshold using {percentile}th percentile: {threshold:.4f}")
         return threshold
+
+    def _calculate_aggregated_volume(self, orders: List[List[float]], price_limit: float, is_bid: bool) -> float:
+        """
+        Calculates the total volume of orders up to a certain price limit.
+        """
+        total_vol = 0.0
+        for price, vol in orders:
+            if is_bid:
+                if price >= price_limit:
+                    total_vol += vol
+            else:
+                if price <= price_limit:
+                    total_vol += vol
+        return total_vol
+
+    def analyze_order_flow(self, order_book: Dict[str, List[List[float]]], current_price: float) -> int:
+        """
+        Analyzes the change in order book volume (Volume Order Imbalance) to detect accumulation or distribution.
+
+        Args:
+            order_book (Dict): The order book data.
+            current_price (float): The current market price.
+
+        Returns:
+            int: 1 for Bullish (Accumulation), -1 for Bearish (Distribution), 0 for NEUTRAL.
+        """
+        bids = order_book.get('bids', [])
+        asks = order_book.get('asks', [])
+
+        if not bids or not asks:
+            return 0
+
+        # Calculate aggregated volume within the proximity range
+        bid_limit = current_price * (1 - self.proximity_percent)
+        ask_limit = current_price * (1 + self.proximity_percent)
+
+        current_bid_vol = self._calculate_aggregated_volume(bids, bid_limit, is_bid=True)
+        current_ask_vol = self._calculate_aggregated_volume(asks, ask_limit, is_bid=False)
+
+        current_state = {
+            'bid_vol': current_bid_vol,
+            'ask_vol': current_ask_vol,
+            'price': current_price
+        }
+
+        if self.previous_state is None:
+            logger.info("Initializing VOI state. Waiting for next cycle to compare.")
+            self.previous_state = current_state
+            return 0
+
+        # Calculate Deltas
+        prev_bid_vol = self.previous_state['bid_vol']
+        prev_ask_vol = self.previous_state['ask_vol']
+        prev_price = self.previous_state['price']
+
+        # Prevent division by zero
+        bid_change_pct = (current_bid_vol - prev_bid_vol) / prev_bid_vol if prev_bid_vol > 0 else 0
+        ask_change_pct = (current_ask_vol - prev_ask_vol) / prev_ask_vol if prev_ask_vol > 0 else 0
+        price_change_pct = (current_price - prev_price) / prev_price if prev_price > 0 else 0
+
+        signal = 0
+
+        logger.info(f"VOI Analysis: BidVolΔ={bid_change_pct:.2%}, AskVolΔ={ask_change_pct:.2%}, PriceΔ={price_change_pct:.2%}")
+
+        # Logic 1: Bullish Accumulation (Bid Support Growing while Price is Flat/Down)
+        if bid_change_pct > self.voi_change_threshold and price_change_pct <= 0.001:
+            logger.info("VOI Signal: Bullish Accumulation detected (Bid Walls Growing).")
+            signal = 1
+
+        # Logic 2: Bearish Distribution (Ask Resistance Growing while Price is Flat/Up)
+        elif ask_change_pct > self.voi_change_threshold and price_change_pct >= -0.001:
+            logger.info("VOI Signal: Bearish Distribution detected (Ask Walls Growing).")
+            signal = -1
+
+        # Update state for next cycle
+        self.previous_state = current_state
+        return signal
 
     def analyze_liquidity_walls(self, order_book: Dict[str, List[List[float]]], current_price: float) -> int:
         """
@@ -144,35 +225,14 @@ if __name__ == '__main__':
         signal = analyzer.analyze_liquidity_walls(order_book, mid_price)
         logger.info(f"Generated Signal: {signal}")
 
-        # Test Case 2: Price is very close to a potential support
-        # We'll find a large bid and set the price just above it.
-        try:
-            volumes = np.array([b[1] for b in order_book['bids']])
-            if len(volumes) > 0:
-                big_bid_volume = np.percentile(volumes, 95) # Find a 95th percentile volume
-                potential_supports = [b for b in order_book['bids'] if b[1] >= big_bid_volume]
-                if potential_supports:
-                    target_support = potential_supports[0]
-                    test_price_support = target_support[0] * 1.0001 # 0.01% above the support
-                    logger.info(f"\n--- Test Case 2: Simulating price near support at {target_support[0]} ---")
-                    logger.info(f"Setting test price to {test_price_support}")
-                    signal_support = analyzer.analyze_liquidity_walls(order_book, test_price_support)
-                    logger.info(f"Generated Signal (near support): {signal_support}")
-        except IndexError:
-            logger.warning("Could not run Test Case 2 due to insufficient data.")
+        # Test Case 2: VOI Test - Increase Bid Volume
+        logger.info("\n--- Test Case 2: VOI Analysis (Increasing Bids) ---")
+        analyzer.analyze_order_flow(order_book, mid_price) # Initialize state
 
-        # Test Case 3: Price is very close to a potential resistance
-        try:
-            volumes = np.array([a[1] for a in order_book['asks']])
-            if len(volumes) > 0:
-                big_ask_volume = np.percentile(volumes, 95) # Find a 95th percentile volume
-                potential_resistances = [a for a in order_book['asks'] if a[1] >= big_ask_volume]
-                if potential_resistances:
-                    target_resistance = potential_resistances[0]
-                    test_price_resistance = target_resistance[0] * 0.9999 # 0.01% below the resistance
-                    logger.info(f"\n--- Test Case 3: Simulating price near resistance at {target_resistance[0]} ---")
-                    logger.info(f"Setting test price to {test_price_resistance}")
-                    signal_resistance = analyzer.analyze_liquidity_walls(order_book, test_price_resistance)
-                    logger.info(f"Generated Signal (near resistance): {signal_resistance}")
-        except IndexError:
-            logger.warning("Could not run Test Case 3 due to insufficient data.")
+        # Fake increase in bids
+        new_book = order_book.copy()
+        new_bids = [[b[0], b[1] * 1.2] for b in order_book['bids']] # 20% increase
+        new_book['bids'] = new_bids
+
+        signal_voi = analyzer.analyze_order_flow(new_book, mid_price) # Should be 1
+        logger.info(f"VOI Signal (Expected 1): {signal_voi}")
