@@ -1,3 +1,7 @@
+pr_number.txt
+prompt_context.txt
+start.bat
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
