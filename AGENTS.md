@@ -246,13 +246,13 @@ ollama pull llama3
 14. Evolución de Riesgo Dinámico: Se hizo configurable la longitud del ATR (`atr_length`) y se robusteció el cálculo de SL/TP con fallbacks ante datos inválidos.
 15. Backtest Config Awareness: El motor de backtest (`shark_tank/run_backtest.py`) ahora se sincroniza dinámicamente con `ConfigManager` para utilizar los parámetros definidos por el usuario (Longitud ATR, Periodos SMA, Umbrales de Régimen) en lugar de valores hardcoded, asegurando consistencia con el entorno de trading real y el Protocolo de Riesgo Dinámico.
 16. **Confluencia Multi-Temporal:** Se implementó `_check_timeframe_alignment` en `ConfluenceStrategy` y se actualizó el ciclo principal para obtener datos de marcos temporales secundarios (ej. 1h/15m) y vetar operaciones si la tendencia secundaria diverge.
+17. **VOI (Volume Order Imbalance) Implementado:** Se completó la implementación de `LiquidityAnalyzer` integrando el análisis de flujo de órdenes (VOI). `TiburonBot` ahora persiste el analizador para rastrear cambios en el volumen de ofertas/demandas a lo largo del tiempo, combinando esta señal dinámica con la detección estática de muros de liquidez.
 
 ### 🛠️ Technical Debt
 *   **Single-Asset Limitation:** The architecture is heavily optimized for a single `target_slug`. Scaling to 50 assets simultaneously would require a significant refactor of the `main.py` loop.
 *   **Error Handling:** While "armored," many API calls return neutral values on failure instead of retrying or failing gracefully, which could lead to "garbage in, neutral out."
 
 ### 🚀 Future Roadmap (Profitability Improvements)
-*   **VOI (Volume Order Imbalance):** Improve Abyssal Vision by tracking the *change* in order book volume over time (Bullish/Bearish Divergence), not just static walls. **(In Progress)**
 *   **Alternative Data ("The Satellite"):** Integrate Google Trends, Whale movements (Whale Alert API), and global macro correlations (DXY, SPX) as new senses.
 *   **LLM Sentiment:** Integrate a GPT-4o mini analyzer for News headlines to get higher quality sentiment than VADER.
 *   **Auto-Optimization:** Make `adjust_weights` more aggressive or use a Genetic Algorithm to find better regime-based parameters automatically.

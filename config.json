@@ -105,6 +105,11 @@
         "history_limit": 100,
         "history_interval": "1h"
     },
+    "microstructure": {
+        "std_dev_multiplier": 2.5,
+        "proximity_percent": 0.05,
+        "voi_change_threshold": 0.05
+    },
     "volatility_min_threshold_pct": 0.5,
     "volatility_max_threshold_pct": 5.0,
     "atr_length": 14,
