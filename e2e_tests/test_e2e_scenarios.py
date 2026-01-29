@@ -64,6 +64,8 @@ class TestE2EScenarios(unittest.TestCase):
         mock_cm_instance = self.mocks['ConfigManager'].return_value
         mock_cm_instance.get_target_slug.return_value = self.mock_config['target_slug']
         mock_cm_instance.get_full_cycle_interval.return_value = self.mock_config['cycle_interval_seconds']
+        mock_cm_instance.get_trading_mode.return_value = 'swing'
+        mock_cm_instance.get_timeframes.return_value = {'primary': '1d', 'secondary': '1h'}
         mock_cm_instance.is_simulation_mode.return_value = False
         mock_cm_instance.is_light_cycle_enabled.return_value = False
         mock_cm_instance.get_weights_for_regime.return_value = {
@@ -87,6 +89,10 @@ class TestE2EScenarios(unittest.TestCase):
             "weights": {"newsapi": 0.5, "stocktwits": 0.5},
             "frenzy_threshold": 3.0, "extreme_threshold": 0.5, "baseline_window": 200,
             "newsapi": {"query": "bitcoin"}, "stocktwits": {"limit": 30}
+        }
+        mock_cm_instance.get_microstructure_config.return_value = {
+            'std_dev_multiplier': 2.5,
+            'proximity_percent': 0.05
         }
         mock_cm_instance.config = {
             'liquidity_std_dev_multiplier': 2.5,
