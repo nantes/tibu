@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 from src.config.manager import ConfigManager
 from src.data.price_fetcher import get_price_history
+from src.data.macro_fetcher import get_macro_history
 
 logger = logging.getLogger(__name__)
 
@@ -50,18 +51,38 @@ class EcosystemAnalyzer:
 
             correlations = []
             for asset_symbol in self.context_assets:
-                context_asset_history = get_price_history(asset_symbol, self.history_interval, self.history_limit)
+                # Detect if asset is macro (starts with ^ or is DX-Y.NYB)
+                is_macro = asset_symbol.startswith('^') or 'DX-Y' in asset_symbol
+
+                if is_macro:
+                    # Fetch macro history
+                    context_asset_history = get_macro_history(asset_symbol, period='1mo', interval=self.history_interval)
+                else:
+                    context_asset_history = get_price_history(asset_symbol, self.history_interval, self.history_limit)
+
                 if context_asset_history.empty:
                     logger.warning(f"Could not fetch price history for context asset {asset_symbol}. Skipping.")
                     continue
 
-                # Ensure data is of the same length for correlation
-                min_len = min(len(main_asset_history), len(context_asset_history))
-                if min_len == 0:
+                # Align timeframes using intersection of DatetimeIndex (handles 24/7 vs M-F differences correctly)
+                common_index = main_asset_history.index.intersection(context_asset_history.index)
+
+                if common_index.empty:
+                    logger.warning(f"No overlapping timestamps found between {self.main_asset_symbol} and {asset_symbol}.")
                     continue
 
-                correlation = main_asset_history.tail(min_len).corr(context_asset_history.tail(min_len))
+                # Calculate correlation on overlapping data
+                correlation = main_asset_history.loc[common_index].corr(context_asset_history.loc[common_index])
+
                 if not np.isnan(correlation):
+                    # Inversion Logic for DXY
+                    if 'DX-Y' in asset_symbol:
+                        # Invert correlation:
+                        # Normal state: DXY Up -> Crypto Down (Neg Corr). Inverted -> Positive Score (Bullish environment).
+                        # Anomalous state: DXY Up -> Crypto Up (Pos Corr). Inverted -> Negative Score (Risk OFF/Chaos).
+                        logger.debug(f"Inverting correlation for {asset_symbol}. Raw: {correlation:.4f}")
+                        correlation = -correlation
+
                     correlations.append(correlation)
                     logger.debug(f"Correlation between {self.main_asset_symbol} and {asset_symbol}: {correlation:.4f}")
 

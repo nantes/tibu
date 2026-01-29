@@ -247,13 +247,14 @@ ollama pull llama3
 15. Backtest Config Awareness: El motor de backtest (`shark_tank/run_backtest.py`) ahora se sincroniza dinámicamente con `ConfigManager` para utilizar los parámetros definidos por el usuario (Longitud ATR, Periodos SMA, Umbrales de Régimen) en lugar de valores hardcoded, asegurando consistencia con el entorno de trading real y el Protocolo de Riesgo Dinámico.
 16. **Confluencia Multi-Temporal:** Se implementó `_check_timeframe_alignment` en `ConfluenceStrategy` y se actualizó el ciclo principal para obtener datos de marcos temporales secundarios (ej. 1h/15m) y vetar operaciones si la tendencia secundaria diverge.
 17. **VOI (Volume Order Imbalance) Implementado:** Se completó la implementación de `LiquidityAnalyzer` integrando el análisis de flujo de órdenes (VOI). `TiburonBot` ahora persiste el analizador para rastrear cambios en el volumen de ofertas/demandas a lo largo del tiempo, combinando esta señal dinámica con la detección estática de muros de liquidez.
+18. **Global Macro Integration:** Se integró `src/data/macro_fetcher.py` (vía `yfinance`) y se actualizó `EcosystemAnalyzer` para correlacionar criptoactivos con SPX y DXY, aplicando lógica de inversión para el dólar (correlación negativa = bullish). Se mejoró la alineación de timestamps entre mercados 24/7 y tradicionales.
 
 ### 🛠️ Technical Debt
 *   **Single-Asset Limitation:** The architecture is heavily optimized for a single `target_slug`. Scaling to 50 assets simultaneously would require a significant refactor of the `main.py` loop.
 *   **Error Handling:** While "armored," many API calls return neutral values on failure instead of retrying or failing gracefully, which could lead to "garbage in, neutral out."
 
 ### 🚀 Future Roadmap (Profitability Improvements)
-*   **Alternative Data ("The Satellite"):** Integrate Google Trends, Whale movements (Whale Alert API), and global macro correlations (DXY, SPX) as new senses.
+*   **Alternative Data ("The Satellite"):** Integrate Google Trends and Whale movements (Whale Alert API) as new senses.
 *   **LLM Sentiment:** Integrate a GPT-4o mini analyzer for News headlines to get higher quality sentiment than VADER.
 *   **Auto-Optimization:** Make `adjust_weights` more aggressive or use a Genetic Algorithm to find better regime-based parameters automatically.
 

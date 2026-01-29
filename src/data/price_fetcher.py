@@ -53,8 +53,12 @@ def get_price_history(symbol: str, interval: str = '1h', limit: int = 100) -> pd
         klines = response.json()
         # Binance klines format: [timestamp, open, high, low, close, volume, ...]
         # We only need the close price, which is at index 4
+        # timestamp is at index 0 (Open Time) in milliseconds
+
+        timestamps = [pd.to_datetime(k[0], unit='ms', utc=True) for k in klines]
         close_prices = [float(k[4]) for k in klines]
-        return pd.Series(close_prices)
+
+        return pd.Series(close_prices, index=timestamps)
     except Exception as e:
         logger.error(f"Failed to fetch price history for {symbol}: {e}")
         return pd.Series([])
