@@ -19,6 +19,7 @@ class TestTiburonBotInitialization(unittest.TestCase):
             'std_dev_multiplier': 2.5,
             'proximity_percent': 0.05
         }
+        mock_config_instance.get_target_slugs.return_value = ['bitcoin']
         mock_config_manager.return_value = mock_config_instance
 
         # Act & Assert: Should initialize without raising an exception

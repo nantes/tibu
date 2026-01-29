@@ -25,32 +25,40 @@ class EcosystemAnalyzer:
         self.history_limit = ecosystem_params.get('history_limit', 100)
         self.history_interval = ecosystem_params.get('history_interval', '1h')
 
-        # Get main asset symbol from config
-        self.main_asset_slug = self.config.get_target_slug()
-        asset_mapping = self.config.get_symbol_mapping()
-        # Assuming 'mexc' as the primary exchange for symbol mapping, this could be made configurable
-        self.main_asset_symbol = asset_mapping.get(self.main_asset_slug, {}).get('mexc')
+        # Get asset mapping from config
+        self.asset_mapping = self.config.get_symbol_mapping()
 
 
-    def generate_signal(self) -> int:
+    def generate_signal(self, target_slug: str = None) -> int:
         """
         Generates the ecosystem signal (+1, -1, 0) based on correlation.
 
+        :param target_slug: The slug of the asset to analyze (e.g. 'bitcoin').
         :return: 1 for correlation, -1 for divergence, 0 for neutral.
         """
-        logger.debug(f"Generating ecosystem signal for {self.main_asset_symbol}...")
-        if not self.context_assets or not self.main_asset_symbol:
-            logger.warning("No context assets or main asset defined in config. Skipping ecosystem analysis.")
+        # Backward compatibility
+        if not target_slug:
+            target_slug = self.config.get_target_slug()
+
+        main_asset_symbol = self.asset_mapping.get(target_slug, {}).get('mexc')
+
+        logger.debug(f"Generating ecosystem signal for {main_asset_symbol}...")
+        if not self.context_assets or not main_asset_symbol:
+            logger.warning("No context assets or main asset defined. Skipping ecosystem analysis.")
             return 0
 
         try:
-            main_asset_history = get_price_history(self.main_asset_symbol, self.history_interval, self.history_limit)
+            main_asset_history = get_price_history(main_asset_symbol, self.history_interval, self.history_limit)
             if main_asset_history.empty:
-                logger.error(f"Could not fetch price history for main asset {self.main_asset_symbol}.")
+                logger.error(f"Could not fetch price history for main asset {main_asset_symbol}.")
                 return 0
 
             correlations = []
             for asset_symbol in self.context_assets:
+                # Avoid self-correlation
+                if asset_symbol == main_asset_symbol:
+                    continue
+
                 # Detect if asset is macro (starts with ^ or is DX-Y.NYB)
                 is_macro = asset_symbol.startswith('^') or 'DX-Y' in asset_symbol
 
@@ -68,7 +76,7 @@ class EcosystemAnalyzer:
                 common_index = main_asset_history.index.intersection(context_asset_history.index)
 
                 if common_index.empty:
-                    logger.warning(f"No overlapping timestamps found between {self.main_asset_symbol} and {asset_symbol}.")
+                    logger.warning(f"No overlapping timestamps found between {main_asset_symbol} and {asset_symbol}.")
                     continue
 
                 # Calculate correlation on overlapping data
@@ -84,7 +92,7 @@ class EcosystemAnalyzer:
                         correlation = -correlation
 
                     correlations.append(correlation)
-                    logger.debug(f"Correlation between {self.main_asset_symbol} and {asset_symbol}: {correlation:.4f}")
+                    logger.debug(f"Correlation between {main_asset_symbol} and {asset_symbol}: {correlation:.4f}")
 
             if not correlations:
                 logger.warning("No valid correlations could be calculated.")

@@ -81,13 +81,14 @@ class PositionManager:
 
         return None
 
-def check_and_update_trades(current_price: float, config_manager: ConfigManager):
+def check_and_update_trades(current_price: float, config_manager: ConfigManager, symbol: str = None):
     """
     Checks pending trades from the database, determines their outcome based on PnL,
     and updates the database. This function replaces the old CSV-based logic.
 
     :param current_price: The current market price of the asset being traded.
     :param config_manager: The configuration manager instance.
+    :param symbol: Optional symbol to filter trades (e.g. 'BTCUSDT').
     """
     logger.debug(f"Executing {__name__}.check_and_update_trades...")
     stop_loss_pct = config_manager.get_stop_loss_pct()
@@ -104,11 +105,15 @@ def check_and_update_trades(current_price: float, config_manager: ConfigManager)
             cursor = conn.cursor()
 
             # Fetch all pending trades
-            cursor.execute("SELECT * FROM trade_log WHERE outcome = 'PENDING'")
+            if symbol:
+                cursor.execute("SELECT * FROM trade_log WHERE outcome = 'PENDING' AND symbol = ?", (symbol,))
+            else:
+                cursor.execute("SELECT * FROM trade_log WHERE outcome = 'PENDING'")
+
             pending_trades = cursor.fetchall()
 
             if not pending_trades:
-                logger.debug("No pending trades found to check.")
+                logger.debug(f"No pending trades found to check for symbol: {symbol or 'ALL'}.")
                 logger.debug(f"{__name__}.check_and_update_trades completed.")
                 return
 
