@@ -5,13 +5,27 @@ Este archivo es la memoria persistente del agente. LEER al inicio, ESCRIBIR al f
 ---
 
 ## Próxima Iteración Pendiente
-- Roadmap: Multi-Model LLM Support (Failover).
+- Roadmap: Advanced LLM Reasoning Chains.
 
 ---
 
 ## Historial de Iteraciones
 
-## Última Iteración: 2026-02-10
+## Última Iteración: 2026-02-11
+### Tarea elegida: Multi-Model LLM Support (Roadmap)
+### Razón de elección: Aumentar la flexibilidad y resiliencia del "Cerebro Profundo" permitiendo el uso de modelos en la nube (OpenAI) cuando los locales no son suficientes o para comparar razonamientos.
+### Cambios realizados:
+- `src/signals/llm_analysis.py`: Refactorizado para usar patrón Strategy con `LLMProvider`, `OllamaProvider`, `OpenAIProvider`.
+- `config.json`: Añadida configuración para `provider` ("ollama", "openai"), `openai` (api_key, model) y `ollama` (base_url, model).
+- `tests/signals/test_llm_analysis.py`: Actualizados tests para verificar la delegación al proveedor correcto y el manejo de respuestas de ambas APIs.
+### Problemas encontrados:
+- `requests` no estaba instalado en el entorno de `pytest`, se resolvió instalando `pytest` y `requests` en el mismo entorno.
+- `pytest` inicialmente usaba una versión de python diferente a la del entorno activo, se forzó el uso de `python3 -m pytest`.
+### Ideas para próximas iteraciones:
+- Implementar proveedores para Anthropic y Google Gemini.
+- Implementar "Chain of Thought" donde múltiples modelos debaten antes de emitir una señal.
+
+## Iteración Anterior: 2026-02-10
 ### Tarea elegida: Dashboard de Control (Roadmap)
 ### Razón de elección: Proporcionar una interfaz visual para monitorear el estado del bot, KPIs y datos de mercado en tiempo real, facilitando la observabilidad.
 ### Cambios realizados:
