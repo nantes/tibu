@@ -20,6 +20,8 @@
     },
     "mexc_recv_window": 5000,
     "sensory_health_threshold": 0.5,
+    "circuit_breaker_failure_threshold": 0.3,
+    "circuit_breaker_cooldown_seconds": 300,
     "llm": {
         "model": "llama3",
         "enabled": true

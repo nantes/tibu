@@ -7,13 +7,29 @@ Este archivo es la memoria persistente del agente. LEER al inicio, ESCRIBIR al f
 ## Próxima Iteración Pendiente
 - Roadmap: Datos Alternativos (Google Trends).
 - Roadmap: LLM Sentiment.
-- Roadmap: Circuit Breaker global.
+- Roadmap: Auto-Optimization (Genetic Algorithms).
 
 ---
 
 ## Historial de Iteraciones
 
-## Última Iteración: 2026-01-30
+## Última Iteración: 2026-01-31
+### Tarea elegida: Global Circuit Breaker (System Stability)
+### Razón de elección: Proteger el sistema contra fallos masivos de API o datos en un entorno multi-activo (Prioridad Estabilidad sobre Features).
+### Cambios realizados:
+- `config.json`: Añadidos parámetros `circuit_breaker_failure_threshold` (0.3) y `circuit_breaker_cooldown_seconds` (300).
+- `src/config/manager.py`: Implementados getters para la nueva configuración.
+- `src/main.py`:
+    - `_run_analysis_cycle` ahora devuelve `bool` (False si falla chequeo de salud o datos críticos).
+    - `run` implementa lógica de conteo de fallos. Si `tasa_fallos >= umbral`, aborta el ciclo y duerme por el tiempo de enfriamiento.
+- `tests/test_circuit_breaker.py`: Creado test exhaustivo mockeando el bucle y verificando la interrupción por fallos.
+### Problemas encontrados:
+- Los tests fallaban inicialmente por falta de dependencias (`pandas`) y módulos dummy (`mexc_fetcher`, `macro_fetcher`) que no estaban presentes en el entorno. Se reinstalaron dependencias y se recrearon los archivos dummy.
+- El test de circuit breaker requería simular `time.sleep` lanzando `SystemExit` para romper el bucle infinito de `run`, lo cual funcionó correctamente para verificar la lógica.
+### Ideas para próximas iteraciones:
+- Implementar notificaciones externas (Telegram/Discord) cuando se active el Circuit Breaker.
+
+## Iteración Anterior: 2026-01-30
 ### Tarea elegida: Santiment Batch Fetching (Performance Scaling)
 ### Razón de elección: Resolver la latencia de red en arquitectura multi-activo, prioritaria tras la implementación de la base multi-activo.
 ### Cambios realizados:
