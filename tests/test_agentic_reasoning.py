@@ -12,6 +12,7 @@ def mock_config_manager():
 @pytest.fixture
 def mock_llm_provider():
     provider = MagicMock(spec=LLMProvider)
+    provider.model = "mock-model"
     return provider
 
 @pytest.fixture
@@ -140,8 +141,13 @@ def test_multi_model_debate(mock_config_manager, mock_os_path_exists):
 
         # Instantiate instances
         anthropic_instance = MockAnthropic.return_value
+        anthropic_instance.model = "claude-3-opus"
+
         openai_instance = MockOpenAI.return_value
+        openai_instance.model = "gpt-4"
+
         ollama_instance = MockOllama.return_value
+        ollama_instance.model = "llama3"
 
         # Mock generate responses
         anthropic_instance.generate.return_value = {"risk_level": 8, "major_concerns": [], "bearish_scenarios": "Panic"}

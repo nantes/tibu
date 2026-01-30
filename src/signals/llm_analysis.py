@@ -3,6 +3,7 @@ import json
 import os
 import requests
 import re
+import time
 from abc import ABC, abstractmethod
 import anthropic
 from google import genai
@@ -451,31 +452,70 @@ class LLMAnalyzer:
         """
         Executes a multi-agent reasoning chain (Risk -> Opportunity -> Synthesis).
         """
+        trace = []
         try:
             # Step 1: Risk Analysis
             risk_provider = self._get_provider_for_role("risk_analyst")
             risk_prompt = self._generate_risk_analysis_prompt(context_data)
+
+            start_time = time.time()
             risk_analysis = self._call_llm(risk_prompt, provider=risk_provider)
+            duration_ms = int((time.time() - start_time) * 1000)
+
+            trace.append({
+                "role": "risk_analyst",
+                "provider": risk_provider.__class__.__name__,
+                "model": risk_provider.model,
+                "output": risk_analysis,
+                "execution_time_ms": duration_ms
+            })
             logger.info(f"Agentic Risk Level: {risk_analysis.get('risk_level')}/10")
 
             # Step 2: Opportunity Analysis
             growth_provider = self._get_provider_for_role("growth_analyst")
             opp_prompt = self._generate_opportunity_analysis_prompt(context_data)
+
+            start_time = time.time()
             opportunity_analysis = self._call_llm(opp_prompt, provider=growth_provider)
+            duration_ms = int((time.time() - start_time) * 1000)
+
+            trace.append({
+                "role": "growth_analyst",
+                "provider": growth_provider.__class__.__name__,
+                "model": growth_provider.model,
+                "output": opportunity_analysis,
+                "execution_time_ms": duration_ms
+            })
             logger.info(f"Agentic Opportunity Level: {opportunity_analysis.get('opportunity_level')}/10")
 
             # Step 3: Synthesis
             portfolio_provider = self._get_provider_for_role("portfolio_manager")
             synthesis_prompt = self._generate_synthesis_prompt(risk_analysis, opportunity_analysis, context_data)
+
+            start_time = time.time()
             final_decision = self._call_llm(synthesis_prompt, provider=portfolio_provider)
+            duration_ms = int((time.time() - start_time) * 1000)
+
+            trace.append({
+                "role": "portfolio_manager",
+                "provider": portfolio_provider.__class__.__name__,
+                "model": portfolio_provider.model,
+                "output": final_decision,
+                "execution_time_ms": duration_ms
+            })
 
             logger.info(f"Agentic Final Decision: {final_decision.get('decision')} (Conf: {final_decision.get('confidence')})")
+
+            final_decision['trace'] = trace
             return final_decision
 
         except Exception as e:
             logger.error(f"Error in Reasoning Chain execution: {e}", exc_info=True)
             # Fallback to simple mode if chain fails
-            return self._call_llm(self._generate_prompt(context_data))
+            result = self._call_llm(self._generate_prompt(context_data))
+            # Just return empty trace on failure fallback
+            result['trace'] = []
+            return result
 
     def get_llm_signal(self, context_data: dict) -> dict:
         """
@@ -486,7 +526,19 @@ class LLMAnalyzer:
             return self.execute_reasoning_chain(context_data)
         else:
             prompt = self._generate_prompt(context_data)
-            return self._call_llm(prompt)
+
+            start_time = time.time()
+            result = self._call_llm(prompt)
+            duration_ms = int((time.time() - start_time) * 1000)
+
+            result['trace'] = [{
+                "role": "simple_analyst",
+                "provider": self.provider.__class__.__name__,
+                "model": self.provider.model,
+                "output": result.copy(),
+                "execution_time_ms": duration_ms
+            }]
+            return result
 
     def _call_llm(self, prompt: str, provider: LLMProvider = None) -> dict:
         """
