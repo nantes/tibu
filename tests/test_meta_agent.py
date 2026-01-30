@@ -21,7 +21,8 @@ class TestMetaAgent(unittest.TestCase):
                 outcome TEXT,
                 timestamp TEXT,
                 entry_price REAL,
-                pnl_percent REAL
+                pnl_percent REAL,
+                market_regime TEXT
             )
         """)
         self.cursor.execute("""
@@ -308,6 +309,38 @@ class TestMetaAgent(unittest.TestCase):
 
         # Drawdown should be approx -0.01
         self.assertAlmostEqual(row_e['max_drawdown'], -0.01, places=4)
+
+    @patch('src.learning.meta_agent.GeneticOptimizer')
+    @patch('src.learning.meta_agent.sqlite3.connect')
+    def test_optimize_strategy_updates_weights(self, mock_connect, mock_optimizer_cls):
+        mock_connect.return_value.__enter__.return_value = self.conn
+
+        # Setup Mock Optimizer
+        mock_optimizer_instance = mock_optimizer_cls.return_value
+        # Return different weights to trigger save
+        mock_optimizer_instance.optimize.return_value = {"technical": 2.0}
+
+        # Setup Mock Config Manager
+        self.mock_config_manager.get_weights_for_regime.return_value = {"technical": 1.0}
+
+        # Insert enough trades for a regime
+        now = datetime.now(timezone.utc)
+        for i in range(6): # > 5
+            sid = f"session_strat_{i}"
+            self.cursor.execute(
+                "INSERT INTO trade_log (session_id, outcome, timestamp, market_regime) VALUES (?, ?, ?, ?)",
+                (sid, "WIN", now.isoformat(), "Uptrend")
+            )
+        self.conn.commit()
+
+        agent = MetaAgent(config_manager=self.mock_config_manager)
+        agent.optimize_strategy()
+
+        # Check if optimize was called
+        mock_optimizer_instance.optimize.assert_called()
+
+        # Check if save_weights was called
+        self.mock_config_manager.save_weights.assert_called_with("Uptrend", {"technical": 2.0})
 
 if __name__ == '__main__':
     unittest.main()
