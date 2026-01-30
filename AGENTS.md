@@ -260,12 +260,13 @@ ollama pull llama3
 28. **Cleanup of Deprecated Scripts:** Se eliminaron los scripts obsoletos `run_backtest.py` y `optimize.py` del directorio raíz, así como datos de prueba antiguos (`bitcoin_2y.csv`). Se actualizó `.gitignore` para excluir artefactos de scripts de automatización (`.branches_before`, etc.), reduciendo la deuda técnica y la confusión en el desarrollo.
 29. **The Satellite Sense (Google Trends):** Se integró `src/signals/satellite.py` utilizando `pytrends`. Este "sentido" monitoriza el interés de búsqueda global (Google Trends) como indicador contrarian (FOMO extremo = Señal Bajista). Se configuró un intervalo de 4 horas para evitar límites de tasa y se integró en el bucle principal y la configuración de pesos.
 30. **Real MEXC & Macro Fetchers:** Se implementaron `src/data/mexc_fetcher.py` (vía `requests`) y `src/data/macro_fetcher.py` (vía `yfinance`) con lógica real, eliminando las implementaciones dummy. Incluyen manejo de errores robusto, reintentos (`retry_with_backoff`) y normalización de DataFrames (UTC index). Se añadieron tests unitarios exhaustivos en `tests/data/`.
+31. **Whale Alert Integration:** Se integró el sentido `whale_alert` utilizando la API de Whale Alert. Este analizador detecta grandes flujos netos de transacciones hacia/desde exchanges (Inflow = Bearish, Outflow = Bullish). Incluye `WhaleAlertFetcher` con reintentos y configuración de pesos en `config.json`.
 
 ### 🛠️ Technical Debt
 *   *None identified at this moment.*
 
 ### 🚀 Future Roadmap (Profitability Improvements)
-*   **Whale Alert Integration:** Integrate specific Whale Alert API for more granular whale movements (beyond Santiment).
+*   **External Notifications:** Implement notifications (Telegram/Discord) for critical events like Circuit Breaker activation or Trade execution.
 
 ---
 

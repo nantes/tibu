@@ -264,6 +264,14 @@ class ConfigManager:
         """Recupera la configuración para el Cerebro Profundo (LLM)."""
         return self._get_config_value("llm", {"model": "llama3", "enabled": True})
 
+    def get_whale_alert_config(self) -> dict:
+        """Recupera la configuración para la integración de Whale Alert."""
+        return self._get_config_value("whale_alert", {
+            "enabled": True,
+            "min_value_usd": 500000,
+            "fetch_interval_seconds": 3600
+        })
+
     def get_optimized_parameters(self, regime: str) -> dict:
         """Recupera los parámetros optimizados para un régimen específico."""
         optimized = self._get_config_value("optimized_parameters", {})
