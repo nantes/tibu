@@ -1,22 +1,28 @@
-## Migrate price_fetcher to MEXC
+## Implement Advanced LLM Reasoning Chains (Agentic Mode)
 
 ### 🎯 Objetivo
-Eliminar la dependencia de la API de Binance en `price_fetcher.py` y consolidar la obtención de datos de precios utilizando la API de MEXC (vía `mexc_fetcher.py`). Esto asegura que los datos utilizados para el análisis sean consistentes con los del exchange de ejecución, reduciendo riesgos de discrepancia de precios.
+Mejorar la capacidad de razonamiento y precisión de las señales del "Cerebro Profundo" (LLM) mediante la implementación de una cadena de pensamiento multi-agente. En lugar de una sola consulta, el sistema ahora puede simular un debate entre un Gestor de Riesgos (Paranoico), un Analista de Crecimiento (Agresivo) y un Gestor de Portafolio (Sintetizador).
 
 ### 📝 Cambios Realizados
-- `src/data/mexc_fetcher.py`: Se añadió la función `get_ticker_price(symbol)` con soporte de reintentos (`@retry_with_backoff`) para obtener el precio actual.
-- `src/data/price_fetcher.py`: Se refactorizó completamente para eliminar `requests` y la URL de Binance. Ahora importa y delega en `get_mexc_candles` y `get_ticker_price` de `mexc_fetcher`. Mantiene la interfaz original (`get_live_price` devuelve `float`, `get_price_history` devuelve `pd.Series`).
-- `tests/data/test_mexc_fetcher.py`: Se actualizaron los tests para incluir pruebas unitarias de `get_ticker_price`.
-- `tests/data/test_price_fetcher.py`: Se creó un nuevo archivo de tests para verificar que `price_fetcher` delega correctamente las llamadas y formatea los datos como se espera.
+- `src/signals/llm_analysis.py`:
+  - Se implementó el método `execute_reasoning_chain` que orquesta la ejecución secuencial de 3 prompts especializados.
+  - Se añadieron métodos para generar prompts específicos para cada "agente".
+  - Se actualizó `get_llm_signal` para despachar al modo simple o agéntico según la configuración.
+- `config.json`:
+  - Se añadió la clave `"reasoning_mode": "simple"` (default) para permitir cambiar entre modos sin romper configuraciones existentes.
+- `tests/test_agentic_reasoning.py`:
+  - Se creó un nuevo archivo de pruebas para verificar el flujo de ejecución de múltiples pasos y el manejo de fallos (fallback).
 
 ### 🧪 Testing
-- Se ejecutaron los tests unitarios con `python -m unittest tests/data/test_mexc_fetcher.py tests/data/test_price_fetcher.py`.
-- Resultado: `Ran 11 tests in 0.023s OK`.
+- Se ejecutaron pruebas unitarias (`pytest tests/test_agentic_reasoning.py`) verificando:
+  - La llamada secuencial a los 3 agentes (Riesgo, Oportunidad, Síntesis).
+  - La correcta extracción y paso de información entre etapas.
+  - El fallback a modo simple en caso de error en la cadena.
+- Se verificó que las pruebas existentes (`tests/test_new_llm_providers.py`) siguen pasando.
 
 ### ⚠️ Notas
-- `get_price_history` mantiene el valor por defecto `interval='1h'`, el cual es mapeado internamente por `mexc_fetcher` a `'60m'` (formato de MEXC).
-- Se requiere `pandas` instalado en el entorno (añadido via `pip install -r requirements.txt`).
+- El modo "agentic" triplica el número de llamadas al LLM por análisis. Se recomienda usar modelos rápidos/baratos (ej. Haiku, Flash, o Ollama local) o reservar para ciclos de alta confianza.
+- Por defecto está desactivado (`simple` mode) para preservar estabilidad y costes.
 
 ### 🔗 Relacionado con
-- Technical Debt: Consolidación de proveedores de datos.
-- Roadmap: Estabilidad y consistencia de ejecución.
+- Roadmap: Advanced LLM Reasoning Chains
