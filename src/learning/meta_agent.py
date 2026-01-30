@@ -1,0 +1,160 @@
+import sqlite3
+import pandas as pd
+import logging
+from datetime import datetime, timedelta, timezone
+from src.config.manager import ConfigManager
+
+logger = logging.getLogger(__name__)
+
+class MetaAgent:
+    """
+    The Meta-Agent acts as the "Manager of Managers".
+    It analyzes the performance of different LLM providers/models in specific roles
+    (Risk Analyst, Growth Analyst, Portfolio Manager) and dynamically reassigns them
+    to optimize the collective intelligence of the system.
+    """
+    def __init__(self, config_manager: ConfigManager = None):
+        self.config_manager = config_manager or ConfigManager()
+        self.db_path = self.config_manager.get_database_path()
+
+    def evaluate_performance(self, lookback_days: int = 30) -> pd.DataFrame:
+        """
+        Analyzes the database to calculate performance metrics for each (Role, Provider, Model) tuple.
+        Returns a DataFrame with columns: [role, provider, model, total_trades, win_rate, profit_factor]
+        """
+        logger.info(f"Meta-Agent: Evaluating agent performance (Last {lookback_days} days)...")
+
+        cutoff_date = (datetime.now(timezone.utc) - timedelta(days=lookback_days)).isoformat()
+
+        query = """
+        SELECT
+            l.role,
+            l.provider,
+            l.model,
+            t.outcome,
+            t.entry_price
+        FROM trade_log t
+        JOIN llm_analysis_logs l ON t.session_id = l.session_id
+        WHERE t.timestamp >= ?
+          AND t.outcome IN ('WIN', 'LOSS')
+        """
+
+        try:
+            with sqlite3.connect(self.db_path) as conn:
+                # We fetch the raw data first
+                df = pd.read_sql_query(query, conn, params=(cutoff_date,))
+
+            if df.empty:
+                logger.warning("Meta-Agent: No completed trades found with linked LLM sessions.")
+                return pd.DataFrame()
+
+            # Group by Role, Provider, Model
+            results = []
+            grouped = df.groupby(['role', 'provider', 'model'])
+
+            for (role, provider, model), group in grouped:
+                total_trades = len(group)
+                wins = len(group[group['outcome'] == 'WIN'])
+                losses = len(group[group['outcome'] == 'LOSS'])
+                win_rate = (wins / total_trades) if total_trades > 0 else 0.0
+
+                # Simple score: Win Rate weighted by log of volume to favor robustness
+                score = win_rate  # Keep it simple for now
+
+                results.append({
+                    "role": role,
+                    "provider": provider,
+                    "model": model,
+                    "total_trades": total_trades,
+                    "wins": wins,
+                    "losses": losses,
+                    "win_rate": win_rate,
+                    "score": score
+                })
+
+            results_df = pd.DataFrame(results)
+            logger.info(f"Meta-Agent: Performance evaluation complete. Analyzed {len(df)} trade-agent interactions.")
+            return results_df.sort_values(by=["role", "score"], ascending=[True, False])
+
+        except Exception as e:
+            logger.error(f"Meta-Agent: Error evaluating performance: {e}", exc_info=True)
+            return pd.DataFrame()
+
+    def optimize_roles(self):
+        """
+        Compares current configuration with performance data and applies changes if significant improvements are found.
+        """
+        logger.info("Meta-Agent: Starting Role Optimization Protocol...")
+
+        performance_df = self.evaluate_performance()
+        if performance_df.empty:
+            logger.info("Meta-Agent: Insufficient data to optimize roles.")
+            return
+
+        current_llm_config = self.config_manager.get_llm_config()
+        current_roles = current_llm_config.get("agent_roles", {})
+
+        # We need a fallback/default provider from main config if role not specified
+        default_provider = current_llm_config.get("provider", "ollama")
+        default_model = current_llm_config.get("model", "llama3")
+
+        roles_to_optimize = ["risk_analyst", "growth_analyst", "portfolio_manager"]
+        new_roles_config = current_roles.copy()
+        changes_made = False
+
+        min_trades_threshold = 5 # Minimum trades to consider a model valid for promotion
+        win_rate_improvement_threshold = 0.05 # 5% improvement needed to switch
+
+        for role in roles_to_optimize:
+            role_df = performance_df[performance_df['role'] == role]
+            if role_df.empty:
+                continue
+
+            # Identify the current model for this role
+            current_role_config = current_roles.get(role, {"provider": default_provider, "model": default_model})
+            current_provider = current_role_config.get("provider")
+            current_model = current_role_config.get("model")
+
+            # Get current model's stats
+            current_stats = role_df[
+                (role_df['provider'] == current_provider) &
+                (role_df['model'] == current_model)
+            ]
+
+            current_win_rate = current_stats.iloc[0]['win_rate'] if not current_stats.empty else 0.0
+
+            # Find best performing model for this role
+            # Filter for minimum robustness
+            valid_candidates = role_df[role_df['total_trades'] >= min_trades_threshold]
+
+            if valid_candidates.empty:
+                logger.debug(f"Meta-Agent: No candidates with enough trades (>={min_trades_threshold}) for {role}.")
+                continue
+
+            best_candidate = valid_candidates.iloc[0] # Already sorted by score desc
+            best_win_rate = best_candidate['win_rate']
+
+            logger.info(f"Meta-Agent Analysis for {role}: Current ({current_model}) WR: {current_win_rate:.2%} | Best ({best_candidate['model']}) WR: {best_win_rate:.2%}")
+
+            if best_win_rate > (current_win_rate + win_rate_improvement_threshold):
+                if best_candidate['model'] != current_model:
+                    logger.info(f"🚀 Meta-Agent: PROMOTION! Switching {role} from {current_model} to {best_candidate['model']} (WR +{best_win_rate - current_win_rate:.2%})")
+
+                    new_roles_config[role] = {
+                        "provider": best_candidate['provider'],
+                        "model": best_candidate['model']
+                    }
+                    changes_made = True
+            else:
+                logger.debug(f"Meta-Agent: {role} is optimal or improvement not significant.")
+
+        if changes_made:
+            self.config_manager.save_llm_roles(new_roles_config)
+            logger.info("Meta-Agent: Optimization complete. Config updated.")
+        else:
+            logger.info("Meta-Agent: No changes required. System is stable.")
+
+if __name__ == "__main__":
+    # Test run
+    agent = MetaAgent()
+    print(agent.evaluate_performance())

@@ -52,6 +52,7 @@ from src.broker.mexc_client import MexcBroker
 from src.risk.position_sizer import calculate_position_size
 from src.broker.position_manager import check_and_update_trades
 from src.learning.optimizer import adjust_weights
+from src.learning.meta_agent import MetaAgent
 from src.trade_recorder.recorder import record_trade
 from src.trade_recorder.performance_analyzer import analyze_performance
 from src.market_regime.detector import detect_market_regime
@@ -151,6 +152,10 @@ class TiburonBot:
         logger.info("Iniciando PerformanceMonitor...")
         self.performance_monitor = PerformanceMonitor()
         logger.info("PerformanceMonitor listo.")
+
+        logger.info("Iniciando Meta-Agent (Gestor de Roles)...")
+        self.meta_agent = MetaAgent(config_manager=self.config_manager)
+        logger.info("Meta-Agent listo.")
 
         logger.info("Iniciando Sistema de Notificaciones (Telegram)...")
         telegram_config = self.config_manager.get_telegram_config()
@@ -522,7 +527,7 @@ class TiburonBot:
         logger.info(f"--- TIBURON-01 FINAL DECISION: {final_decision} ---")
 
         if final_decision in ['LONG', 'SHORT']:
-            self._execute_trade(final_decision, market_context.price_df, signals, current_regime, target_slug)
+            self._execute_trade(final_decision, market_context.price_df, signals, current_regime, target_slug, session_id)
 
         current_price = market_context.get_current_price()
         if current_price:
@@ -536,7 +541,7 @@ class TiburonBot:
         logger.debug(f"TiburonBot._run_analysis_cycle for {target_slug} completed successfully.")
         return True
 
-    def _execute_trade(self, final_decision, price_df, signals, current_regime, target_slug):
+    def _execute_trade(self, final_decision, price_df, signals, current_regime, target_slug, session_id=None):
         logger.debug(f"Decision is {final_decision} for {target_slug}. Preparing to execute trade.")
         entry_price = price_df['close'].iloc[-1] if not price_df.empty else None
         if not entry_price:
@@ -640,7 +645,7 @@ class TiburonBot:
             else:
                 logger.info(f"PAPER TRADING MODE: Would place {side} order for {quantity} of {mexc_symbol}.")
 
-            record_trade(final_decision, 'PENDING', entry_price, quantity, signals, market_regime=current_regime, symbol=mexc_symbol)
+            record_trade(final_decision, 'PENDING', entry_price, quantity, signals, market_regime=current_regime, symbol=mexc_symbol, session_id=session_id)
 
             # Notify Trade Execution (After Persistence)
             prefix = "🦈 **TIBURÓN ATTACK** 🦈" if self.broker else "📝 **TIBURÓN PAPER TRADE** 📝"
@@ -755,6 +760,7 @@ class TiburonBot:
                         # Run global tasks after all assets are processed (only if circuit breaker didn't trigger)
                         analyze_performance()
                         adjust_weights()
+                        self.meta_agent.optimize_roles()
 
                         cycle_duration = self.performance_monitor.stop_timer("full_cycle")
                         self.performance_monitor.log_performance("Full Cycle", cycle_duration)

@@ -5,7 +5,7 @@ from src.database.manager import DB_FILE
 
 logger = logging.getLogger(__name__)
 
-def record_trade(decision: str, outcome: str, entry_price: float, quantity: float, signals_dict: dict, market_regime: str, symbol: str = None, db_file: str = None) -> int:
+def record_trade(decision: str, outcome: str, entry_price: float, quantity: float, signals_dict: dict, market_regime: str, symbol: str = None, session_id: str = None, db_file: str = None) -> int:
     """
     Records a trade decision and its outcome to the database using a dictionary of signals.
 
@@ -17,6 +17,7 @@ def record_trade(decision: str, outcome: str, entry_price: float, quantity: floa
     :param signals_dict: The dictionary of signals from all layers (e.g., {'technical': 0.8, 'sentiment': -0.5}).
     :param market_regime: The detected market regime at the time of the trade.
     :param symbol: The symbol/slug of the asset traded.
+    :param session_id: The UUID of the analysis session that generated this trade (for LLM correlation).
     :return: The ID of the newly recorded trade.
     """
     logger.debug(f"Executing {__name__}.record_trade...")
@@ -33,6 +34,10 @@ def record_trade(decision: str, outcome: str, entry_price: float, quantity: floa
     if symbol:
         columns_to_insert.append('symbol')
         values_to_insert.append(symbol)
+
+    if session_id:
+        columns_to_insert.append('session_id')
+        values_to_insert.append(session_id)
 
     # Purifica los valores de las señales para asegurar la compatibilidad con la base de datos.
     # Convierte cualquier tipo numérico (ej. numpy.float64) o diccionarios de señales a un float estándar de Python.
