@@ -12,7 +12,23 @@ Este archivo es la memoria persistente del agente. LEER al inicio, ESCRIBIR al f
 
 ## Historial de Iteraciones
 
-## Última Iteración: 2026-02-01
+## Última Iteración: 2026-02-02
+### Tarea elegida: Performance Scaling (Monitoring)
+### Razón de elección: Medir el impacto de las optimizaciones recientes (Batch Fetching) y asegurar la escalabilidad del sistema mediante monitoreo de recursos (CPU/RAM).
+### Cambios realizados:
+- `requirements.txt`: Añadido `psutil`.
+- `src/utils/performance_monitor.py`: Nueva clase `PerformanceMonitor` para tracking de tiempo y recursos.
+- `src/main.py`: Integrado el monitor en `_run_analysis_cycle` (por activo) y en el ciclo principal `run`.
+- `tests/test_performance_monitor.py`: Tests unitarios para el nuevo módulo.
+- `src/data/mexc_fetcher.py` & `src/data/macro_fetcher.py`: Restaurados archivos dummy para pruebas de integración.
+### Problemas encontrados:
+- `psutil` no estaba instalado en el entorno de pruebas `pytest` inicialmente, requirió instalación explícita y reinstalación de `pytest` en el mismo environment.
+- Falta de archivos dummy (`mexc_fetcher`, `macro_fetcher`) bloqueaba `test_main.py`. Se restauraron.
+### Ideas para próximas iteraciones:
+- Crear un Dashboard visual (ej. Streamlit) que consuma los logs de rendimiento.
+- Alertar si el uso de RAM excede un umbral crítico.
+
+## Iteración Anterior: 2026-02-01
 ### Tarea elegida: Genetic Algorithm Optimization (Auto-Optimization)
 ### Razón de elección: Mejorar la capacidad del bot para aprender de sus errores y optimizar los pesos de la estrategia automáticamente, superando la heurística simple anterior.
 ### Cambios realizados:
