@@ -1,5 +1,22 @@
 # Memoria de Iteraciones
 
+## Última Iteración: 2025-05-27
+### Tarea elegida: Backtest Engine Modularization
+### Razón de elección: El script de backtest (`shark_tank/run_backtest.py`) dependía de módulos eliminados (`src.learning.optimizer`) y no permitía ejecución programática. Era necesario refactorizarlo para habilitar la futura optimización de estrategias adaptativas.
+### Cambios realizados:
+- `src/backtesting/engine.py`: Se creó el módulo `BacktestEngine` encapsulando la lógica de simulación.
+- `src/backtesting/engine.py`: Se implementó `BacktestConfigManager` para permitir inyección de parámetros (ej. `db_path` temporal, overrides de estrategia).
+- `shark_tank/run_backtest.py`: Se refactorizó para usar el nuevo motor.
+### Problemas encontrados:
+- Falta de dependencias (`pandas`, `pandas_ta`, etc.) en el entorno, resuelto instalando `requirements.txt`.
+- Referencias rotas a `src.learning.optimizer`, resuelto integrando `MetaAgent` con configuración condicional.
+### Ideas para próximas iteraciones:
+- Implementar "Adaptive Strategy Selection" integrando `BacktestEngine` en `MetaAgent.optimize_strategy` para evolucionar parámetros de indicadores (`rsi_len`) además de pesos.
+- Añadir pruebas unitarias completas para `src/backtesting/`.
+
+---
+# Memoria de Iteraciones
+
 ## Última Iteración: 2025-05-26
 ### Tarea elegida: Synchronize Genetic Optimizer with Live Strategy Config
 ### Razón de elección: Se detectó una discrepancia crítica entre los valores hardcoded en `GeneticOptimizer` (umbral 0.7) y la configuración real (umbral 0.1), lo que invalidaba la optimización de la estrategia.

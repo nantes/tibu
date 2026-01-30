@@ -1,0 +1,295 @@
+import pandas as pd
+import numpy as np
+import logging
+import os
+import sqlite3
+import sys
+from datetime import datetime
+from tqdm import tqdm
+import pandas_ta as ta
+
+# Import components
+from src.config.manager import ConfigManager
+from src.config.logger import setup_logger
+from src.data.context import MarketDataContext
+from src.strategies import STRATEGY_MAP
+from src.signals.technical import get_technical_signal
+from src.signals.vision import get_vision_signal
+from src.signals.fear_greed import get_fear_greed_signal
+from src.volatility.analyzer import get_normalized_atr, get_volatility_signal
+from src.market_regime.detector import detect_market_regime
+from src.broker.simulation_broker import SimulationBroker
+from src.risk.position_sizer import calculate_position_size
+from src.trade_recorder.recorder import record_trade, update_trade_outcome
+from src.database.manager import initialize_database
+from src.signals.echo import EchoAnalyzer
+from src.learning.meta_agent import MetaAgent
+
+# We need to patch globals for the modules that rely on them
+import src.database.manager
+import src.signals.echo
+import src.trade_recorder.recorder
+import src.broker.position_manager
+
+logger = logging.getLogger(__name__)
+
+class LLMMock:
+    def get_llm_signal(self, context):
+        tech = context.get('technical_signal', 0)
+        sent = context.get('sentiment_score', 0)
+        if tech > 0 and sent > 0: return {"decision": "LONG", "confidence": 0.8}
+        if tech < 0 and sent < 0: return {"decision": "SHORT", "confidence": 0.8}
+        return {"decision": "NEUTRAL", "confidence": 1.0}
+
+class BacktestConfigManager(ConfigManager):
+    """
+    A wrapper around ConfigManager to override specific values for backtesting.
+    Since ConfigManager is a singleton, we use this wrapper to intercept calls.
+    """
+    def __init__(self, db_path: str):
+        # We do not call super().__init__ because ConfigManager is a singleton
+        # and we just want to wrap the instance logic.
+        self._real_config = ConfigManager()
+        self._db_path = db_path
+        self._overrides = {}
+
+    def set_override(self, key, value):
+        self._overrides[key] = value
+
+    def get_database_path(self) -> str:
+        return self._db_path
+
+    def get_optimized_parameters(self, regime: str) -> dict:
+        # Check for overrides
+        if "optimized_parameters" in self._overrides:
+            return self._overrides["optimized_parameters"].get(regime, {})
+        return self._real_config.get_optimized_parameters(regime)
+
+    def __getattr__(self, name):
+        # Delegate everything else to the real ConfigManager
+        return getattr(self._real_config, name)
+
+class BacktestEngine:
+    def __init__(self, data_path: str, db_path: str = "data/backtest_lair.db"):
+        self.data_path = data_path
+        self.db_path = db_path
+        self.logger = logging.getLogger(__name__)
+        self._setup_environment()
+
+        # Initialize Config Wrapper
+        self.config = BacktestConfigManager(self.db_path)
+
+    def _setup_environment(self):
+        """Prepares the backtest environment (DB, logging)."""
+        if not os.path.exists("data"):
+            os.makedirs("data")
+
+        if os.path.exists(self.db_path):
+            os.remove(self.db_path)
+
+        # Patch global DB paths
+        src.database.manager.DB_FILE = self.db_path
+        src.signals.echo.DB_FILE = self.db_path
+        src.trade_recorder.recorder.DB_FILE = self.db_path
+        src.broker.position_manager.DB_FILE = self.db_path
+
+        initialize_database(self.db_path)
+
+        # Silenciar logs ruidosos
+        logging.getLogger('src.data.context').setLevel(logging.WARNING)
+        logging.getLogger('src.signals').setLevel(logging.WARNING)
+
+    def run(self, strategy_params_overrides: dict = None, learning_enabled: bool = False):
+        """
+        Runs the backtest simulation.
+
+        :param strategy_params_overrides: Optional dict to override optimized parameters per regime.
+        :param learning_enabled: Whether to enable MetaAgent learning (slow).
+        """
+        if not os.path.exists(self.data_path):
+            self.logger.critical(f"Master data file not found: {self.data_path}")
+            return None
+
+        # Apply overrides if any
+        if strategy_params_overrides:
+            self.config.set_override("optimized_parameters", strategy_params_overrides)
+
+        df = pd.read_csv(self.data_path, index_col=0, parse_dates=True)
+        # Ensure index is datetime
+        df.index = pd.to_datetime(df.index)
+        self.logger.info(f"Historical ocean loaded: {len(df)} candles.")
+
+        # Reset wallet
+        wallet_file = self.config.get_simulation_wallet_path()
+        if os.path.exists(wallet_file):
+            os.remove(wallet_file)
+
+        broker = SimulationBroker()
+        echo_analyzer = EchoAnalyzer(similarity_threshold=self.config.get_echo_similarity_threshold(), db_file=self.db_path)
+        llm_mock = LLMMock()
+
+        # Initialize MetaAgent with our config wrapper
+        meta_agent = MetaAgent(config_manager=self.config) if learning_enabled else None
+
+        # Strategy Setup
+        strategy_config = self.config.get_strategy_config()
+        strategy_name = strategy_config.get("name", "ConfluenceStrategy")
+        strategy_class = STRATEGY_MAP.get(strategy_name)
+
+        atr_length = self.config.get_atr_length()
+        sma_short, sma_long = self.config.get_sma_periods()
+        regime_threshold = self.config.get_threshold_pct()
+
+        # Vectorized Pre-calculation
+        self.logger.info("⚡ Starting vectorized pre-calculations...")
+        df.ta.sma(length=sma_short, append=True)
+        df.ta.sma(length=sma_long, append=True)
+        df.ta.rsi(length=14, append=True)
+        df.ta.bbands(length=20, append=True)
+        df.ta.atr(length=atr_length, append=True)
+
+        col_atr = f"ATRr_{atr_length}"
+        if col_atr not in df.columns:
+             # Fallback logic if naming differs
+             col_atr = next((c for c in df.columns if 'ATR' in c), None)
+
+        self.logger.info("Pre-calculations complete.")
+
+        equity_curve = []
+        start_idx = sma_long
+        mexc_symbol = "BTCUSDT"
+        active_trades = {}
+
+        for i in tqdm(range(start_idx, len(df)), desc="Simulating Hunt"):
+            current_row = df.iloc[i]
+            # Use iloc for slicing to avoid ambiguity with duplicate indices if any
+            historical_slice = df.iloc[i-sma_long : i+1]
+            current_price = current_row['close']
+
+            # --- EXIT MANAGEMENT ---
+            for tid in list(active_trades.keys()):
+                trade = active_trades[tid]
+                exit_triggered = False
+                outcome = None
+
+                if trade['side'] == 'LONG':
+                    if current_price >= trade['tp']: exit_triggered, outcome = True, 'WIN'
+                    elif current_price <= trade['sl']: exit_triggered, outcome = True, 'LOSS'
+                else: # SHORT
+                    if current_price <= trade['tp']: exit_triggered, outcome = True, 'WIN'
+                    elif current_price >= trade['sl']: exit_triggered, outcome = True, 'LOSS'
+
+                if exit_triggered:
+                    exit_side = 'SELL' if trade['side'] == 'LONG' else 'BUY'
+                    broker.place_order(mexc_symbol, exit_side, "MARKET", trade['quantity'], current_price)
+                    update_trade_outcome(tid, outcome, db_file=self.db_path)
+                    echo_analyzer.refresh_cache()
+                    del active_trades[tid]
+
+            # --- ANALYSIS ---
+            context = MarketDataContext(historical_slice, pair_symbol=mexc_symbol, precompute=False)
+            regime = detect_market_regime(context, sma_long, regime_threshold)
+            weights = self.config.get_weights_for_regime(regime)
+
+            signals = {}
+            # Use our config wrapper which might have overrides
+            params = self.config.get_optimized_parameters(regime)
+            signals['technical'] = get_technical_signal(context, params)
+
+            sent_val = current_row.get('sentiment_balance_total', 0)
+            signals['sentiment'] = {
+                'fused_score': sent_val,
+                'signal': 1 if sent_val > 0.5 else (-1 if sent_val < -0.5 else 0),
+                'frenzy_mode_active': abs(sent_val) > 2.0
+            }
+
+            # Simple mocks for onchain/derivatives if not in CSV, or take from CSV
+            signals['onchain'] = 1 if current_row.get('exchange_inflow', 0) < current_row.get('exchange_outflow', 0) else -1
+            signals['derivatives'] = 1 if current_row.get('funding_rates_aggregated', 0) < 0 else 0
+
+            natr = get_normalized_atr(context)
+            signals['volatility'] = get_volatility_signal(natr, 0.5, 5.0)
+            signals['vision'] = get_vision_signal(context)
+            signals['llm'] = 1 if llm_mock.get_llm_signal({"technical_signal": signals['technical'], "sentiment_score": sent_val})['decision'] == 'LONG' else 0
+            signals['fear_greed'] = get_fear_greed_signal(current_row.get('fear_greed', 50))
+
+            # Ecosystem
+            btc_change = (current_row['close'] / df.iloc[i-1]['close']) - 1 if i > 0 else 0
+            eth_change = (current_row['ethereum_close'] / df.iloc[i-1]['ethereum_close']) - 1 if i > 0 else 0
+            signals['ecosystem'] = 1 if (btc_change > 0 and eth_change > 0) else (0 if btc_change * eth_change >= 0 else -1)
+            signals['microstructure'] = 0
+
+            strategy_instance = strategy_class(
+                weights=weights,
+                echo_analyzer=echo_analyzer,
+                ecosystem_analyzer=None,
+                **strategy_config.get("params", {})
+            )
+            final_decision = strategy_instance.analyze(signals)
+
+            # --- ENTRY ---
+            if final_decision in ['LONG', 'SHORT'] and not active_trades:
+                sl_price, tp_price = None, None
+
+                if self.config.use_dynamic_risk():
+                    atr_value = current_row.get(col_atr, 0) if col_atr else 0
+                    if atr_value > 0:
+                        sl_mult = self.config.get_sl_atr_multiplier()
+                        tp_mult = self.config.get_tp_atr_multiplier()
+                        if final_decision == 'LONG':
+                            sl_price = current_price - (atr_value * sl_mult)
+                            tp_price = current_price + (atr_value * tp_mult)
+                        else:
+                            sl_price = current_price + (atr_value * sl_mult)
+                            tp_price = current_price - (atr_value * tp_mult)
+
+                if not sl_price:
+                    sl_pct = self.config.get_stop_loss_pct()
+                    tp_pct = self.config.get_take_profit_pct()
+                    sl_price = current_price * (1 - sl_pct) if final_decision == 'LONG' else current_price * (1 + sl_pct)
+                    tp_price = current_price * (1 + tp_pct) if final_decision == 'LONG' else current_price * (1 - tp_pct)
+
+                quantity = calculate_position_size(broker.get_usdt_balance(), self.config.get_risk_pct(), current_price, sl_price, mexc_symbol)
+
+                if quantity > 0:
+                    side = "BUY" if final_decision == "LONG" else "SELL"
+                    order = broker.place_order(mexc_symbol, side, "MARKET", quantity, current_price)
+                    if order and order.get('status') == 'FILLED':
+                        tid = record_trade(final_decision, 'PENDING', current_price, quantity, signals, regime, db_file=self.db_path)
+                        active_trades[tid] = {'sl': sl_price, 'tp': tp_price, 'side': final_decision, 'quantity': quantity}
+
+            # --- LEARNING ---
+            if learning_enabled and meta_agent and i % 100 == 0:
+                # We use a larger interval for MetaAgent as it is heavier
+                meta_agent.optimize_strategy()
+                echo_analyzer.refresh_cache()
+
+            # --- TRACKING ---
+            total_equity = broker.get_usdt_balance()
+            wallet = broker._read_wallet()
+            for asset, qty in wallet.get('assets', {}).items():
+                total_equity += qty * current_price
+            equity_curve.append(total_equity)
+
+        # --- REPORTING ---
+        final_balance = equity_curve[-1] if equity_curve else 10000.0
+        initial_balance = 10000.0
+        total_return = ((final_balance / initial_balance) - 1) * 100
+
+        peak = pd.Series(equity_curve).expanding().max()
+        drawdown = (pd.Series(equity_curve) - peak) / peak
+        max_dd = drawdown.min() * 100
+
+        with sqlite3.connect(self.db_path) as conn:
+            res = pd.read_sql_query("SELECT outcome FROM trade_log WHERE outcome != 'PENDING'", conn)
+            wr = (len(res[res['outcome'] == 'WIN']) / len(res)) * 100 if not res.empty else 0
+            num_trades = len(res)
+
+        return {
+            "total_return": total_return,
+            "max_drawdown": max_dd,
+            "win_rate": wr,
+            "num_trades": num_trades,
+            "final_balance": final_balance,
+            "equity_curve": equity_curve
+        }
