@@ -252,6 +252,14 @@ class ConfigManager:
         """Recupera el umbral de salud sensorial mínima para operar."""
         return self._get_config_value("sensory_health_threshold", 0.5)
 
+    def get_circuit_breaker_failure_threshold(self) -> float:
+        """Recupera el porcentaje máximo de fallos permitidos antes de abortar el ciclo."""
+        return self._get_config_value("circuit_breaker_failure_threshold", 0.3)
+
+    def get_circuit_breaker_cooldown(self) -> int:
+        """Recupera el tiempo de espera (en segundos) tras activar el Circuit Breaker."""
+        return self._get_config_value("circuit_breaker_cooldown_seconds", 300)
+
     def get_llm_config(self) -> dict:
         """Recupera la configuración para el Cerebro Profundo (LLM)."""
         return self._get_config_value("llm", {"model": "llama3", "enabled": True})

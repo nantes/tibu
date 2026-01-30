@@ -197,9 +197,11 @@ class TiburonBot:
         logger.info("--- Ciclo ligero completado. El depredador sigue acechando. ---")
         logger.debug("TiburonBot.run_light_cycle completed successfully.")
 
-    def _run_analysis_cycle(self, target_slug: str, pre_fetched_data: dict = None):
+    def _run_analysis_cycle(self, target_slug: str, pre_fetched_data: dict = None) -> bool:
         """
         Runs a single, complete analysis and trading cycle for a specific asset.
+        Returns:
+            bool: True if analysis completed successfully (or was benignly skipped), False if a critical failure occurred.
         """
         logger.debug(f"Executing TiburonBot._run_analysis_cycle for {target_slug}...")
         logger.info(f"--- Analyzing Asset: {target_slug} ---")
@@ -239,7 +241,7 @@ class TiburonBot:
         mexc_symbol = self.config_manager.get_mexc_symbol(target_slug)
         if not mexc_symbol:
             logger.error(f"No MEXC symbol mapping found for slug {target_slug}. Skipping trade.")
-            return
+            return False
 
         trading_mode = self.config_manager.get_trading_mode()
         timeframes = self.config_manager.get_timeframes()
@@ -269,7 +271,7 @@ class TiburonBot:
 
         if primary_df.empty:
             logger.critical("Primary Price data is empty. Skipping cycle.")
-            return
+            return False
 
         logger.debug("Creating market context...")
         market_context = MarketDataContext(
@@ -296,7 +298,7 @@ class TiburonBot:
 
         if not strategy_class:
             logger.critical(f"Strategy '{strategy_name}' not found in STRATEGY_MAP. Aborting.")
-            return
+            return False
 
         strategy_params['weights'] = regime_weights
         strategy_params['echo_analyzer'] = self.echo_analyzer
@@ -415,7 +417,7 @@ class TiburonBot:
 
         if health_score < health_threshold:
             logger.warning(f"⛔ SENSORY HEALTH CRITICAL ({health_score:.2f} < {health_threshold}). Aborting hunt for {target_slug} to prevent zombie trading.")
-            return
+            return False
 
         # Pass market_context to analyze for multi-timeframe checks
         final_decision = engine.analyze(signals, market_context=market_context)
@@ -432,6 +434,7 @@ class TiburonBot:
 
         # Removed global tasks from per-asset loop: analyze_performance() and adjust_weights()
         logger.debug(f"TiburonBot._run_analysis_cycle for {target_slug} completed successfully.")
+        return True
 
     def _execute_trade(self, final_decision, price_df, signals, current_regime, target_slug):
         logger.debug(f"Decision is {final_decision} for {target_slug}. Preparing to execute trade.")
@@ -587,10 +590,37 @@ class TiburonBot:
                         logger.info("Fetching batch metrics for all targets...")
                         batch_data = get_batch_metrics(target_slugs)
 
-                        for slug in target_slugs:
-                             self._run_analysis_cycle(slug, pre_fetched_data=batch_data.get(slug))
+                        failure_count = 0
+                        total_assets = len(target_slugs)
 
-                        # Run global tasks after all assets are processed
+                        for slug in target_slugs:
+                             try:
+                                 success = self._run_analysis_cycle(slug, pre_fetched_data=batch_data.get(slug))
+                                 if not success:
+                                     failure_count += 1
+                             except Exception as e:
+                                 logger.error(f"Unexpected error analyzing {slug}: {e}", exc_info=True)
+                                 failure_count += 1
+
+                        # --- CIRCUIT BREAKER GLOBAL ---
+                        if total_assets > 0:
+                            failure_rate = failure_count / total_assets
+                            failure_threshold = self.config_manager.get_circuit_breaker_failure_threshold()
+
+                            if failure_rate >= failure_threshold:
+                                cooldown = self.config_manager.get_circuit_breaker_cooldown()
+                                logger.critical(
+                                    f"🔥 CIRCUIT BREAKER TRIGGERED! Failure Rate: {failure_rate:.2%} (Threshold: {failure_threshold:.2%}). "
+                                    f"Aborting cycle and cooling down for {cooldown}s."
+                                )
+                                with self.state_lock:
+                                    self.status = "CIRCUIT BREAKER (ENFRIAMIENTO)"
+                                    # Set next full cycle to now + cooldown
+                                    self.next_full_cycle_timestamp = time.time() + cooldown
+                                    # Skip the standard interval update and global tasks to prevent bad data pollution
+                                continue
+
+                        # Run global tasks after all assets are processed (only if circuit breaker didn't trigger)
                         analyze_performance()
                         adjust_weights()
 
