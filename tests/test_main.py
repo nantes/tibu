@@ -13,7 +13,9 @@ class TestTiburonBotInitialization(unittest.TestCase):
     @patch('src.main.EchoAnalyzer')
     @patch('src.main.SatelliteAnalyzer')
     @patch('src.main.WhaleAlertAnalyzer')
-    def test_successful_initialization(self, mock_whale, mock_satellite, mock_echo, mock_sentiment, mock_db, mock_broker, mock_config_manager, mock_dotenv, mock_logger):
+    @patch('src.main.TelegramBot')
+    @patch('src.main.DiscordBot')
+    def test_successful_initialization(self, mock_discord, mock_telegram, mock_whale, mock_satellite, mock_echo, mock_sentiment, mock_db, mock_broker, mock_config_manager, mock_dotenv, mock_logger):
         """Test that TiburonBot initializes successfully."""
         # Arrange
         mock_config_instance = MagicMock()
@@ -27,6 +29,15 @@ class TestTiburonBotInitialization(unittest.TestCase):
             'enabled': True,
             'min_value_usd': 500000,
             'fetch_interval_seconds': 3600
+        }
+        mock_config_instance.get_telegram_config.return_value = {
+            'enabled': True,
+            'bot_token': 'fake',
+            'chat_id': 'fake'
+        }
+        mock_config_instance.get_discord_config.return_value = {
+            'enabled': True,
+            'webhook_url': 'fake'
         }
         mock_config_manager.return_value = mock_config_instance
 
