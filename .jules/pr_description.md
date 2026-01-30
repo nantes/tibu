@@ -1,21 +1,26 @@
-## Multi-Model LLM Support: Ollama & OpenAI
+## Implement Anthropic (Claude) and Gemini Support
 
 ### 🎯 Objetivo
-Habilitar la flexibilidad para usar diferentes proveedores de LLM en el "Cerebro Profundo". Anteriormente, el sistema estaba limitado a Ollama (modelos locales). Ahora soporta OpenAI (modelos en la nube) y está estructurado para añadir más proveedores fácilmente. Esto permite failover y acceso a razonamiento de mayor calidad (GPT-4o) cuando sea necesario.
+Ampliar las capacidades del "Cerebro Profundo" (`LLMAnalyzer`) integrando soporte nativo para Anthropic (Claude 3 Opus/Sonnet) y Google Gemini (1.5 Pro). Esto permite al usuario elegir entre una gama más amplia de modelos de IA para el análisis de mercado.
 
 ### 📝 Cambios Realizados
-- `src/signals/llm_analysis.py`: Refactorización completa implementando el patrón Strategy con la clase abstracta `LLMProvider` y las implementaciones `OllamaProvider` y `OpenAIProvider`.
-- `config.json`: Actualización de la sección `llm` para incluir configuración de proveedores (`provider`, `openai`, `ollama`).
-- `tests/signals/test_llm_analysis.py`: Reescrritura de tests para validar la lógica de selección de proveedores y el manejo correcto de respuestas de ambas APIs.
+- `src/signals/llm_analysis.py`:
+    - Implementada clase `AnthropicProvider` usando el SDK oficial de Anthropic.
+    - Implementada clase `GeminiProvider` usando `google-generativeai`.
+    - Actualizada la lógica de inicialización en `LLMAnalyzer` para reconocer los nuevos proveedores.
+- `config.json`: Añadidas plantillas de configuración para `anthropic` y `gemini`.
+- `requirements.txt`: Añadidas dependencias `anthropic` y `google-generativeai`.
 
 ### 🧪 Testing
-- **Unit Tests:** Ejecutado `python3 -m pytest tests/signals/test_llm_analysis.py` (6 tests passing).
-- **Verificación de Integración:** Revisión manual de `src/main.py` para asegurar compatibilidad con la nueva inicialización de `LLMAnalyzer`.
-- **Pre-commit:** Código verificado y aprobado.
+- Se creó `tests/test_new_llm_providers.py` para verificar:
+    - Inicialización correcta de proveedores basada en config.
+    - Llamadas a API simuladas (Mocking) para Anthropic y Gemini.
+    - Extracción correcta de JSON de las respuestas (incluyendo fallback para Markdown).
+    - Manejo de errores y fallbacks (ej. Gemini regex fallback).
 
 ### ⚠️ Notas
-- Requiere definir `OPENAI_API_KEY` en `.env` si se configura `provider: "openai"`.
-- Mantiene compatibilidad hacia atrás: si no se especifica `provider`, usa "ollama" por defecto.
+- Se detectó una advertencia de deprecación en `google-generativeai`. Se ha añadido al Technical Debt en `AGENTS.md` para futura migración a `google.genai`.
 
 ### 🔗 Relacionado con
-- Roadmap: Multi-Model LLM Support
+- Technical Debt: Google GenAI Deprecation
+- Roadmap: Support for Anthropic/Gemini (Completado)

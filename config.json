@@ -41,6 +41,14 @@
             "api_key": "env:OPENAI_API_KEY",
             "model": "gpt-4o"
         },
+        "anthropic": {
+            "api_key": "env:ANTHROPIC_API_KEY",
+            "model": "claude-3-opus-20240229"
+        },
+        "gemini": {
+            "api_key": "env:GEMINI_API_KEY",
+            "model": "gemini-1.5-pro-latest"
+        },
         "ollama": {
             "base_url": "http://localhost:11434/api/generate",
             "model": "llama3"

@@ -4,6 +4,8 @@ import os
 import requests
 import re
 from abc import ABC, abstractmethod
+import anthropic
+import google.generativeai as genai
 from src.config.manager import ConfigManager
 from src.utils.decorators import retry_with_backoff
 
@@ -115,6 +117,80 @@ class OpenAIProvider(LLMProvider):
             logger.error(f"Error decoding OpenAI JSON response: {e}")
             raise
 
+class AnthropicProvider(LLMProvider):
+    def __init__(self, api_key: str, model: str):
+        self.api_key = api_key
+        self.model = model
+        if not self.api_key:
+            raise ValueError("Anthropic API Key is missing.")
+        self.client = anthropic.Anthropic(api_key=api_key)
+
+    @retry_with_backoff(retries=2, backoff_in_seconds=1)
+    def generate(self, prompt: str) -> dict:
+        try:
+            message = self.client.messages.create(
+                model=self.model,
+                max_tokens=1024,
+                messages=[
+                    {"role": "user", "content": prompt}
+                ]
+            )
+            content = message.content[0].text
+
+            # Extract JSON
+            json_match = re.search(r'```json\s*(.*?)\s*```', content, re.DOTALL)
+            if json_match:
+                content = json_match.group(1)
+            else:
+                 # Clean up potential markdown if no code block
+                content = content.strip()
+                if content.startswith('```') and content.endswith('```'):
+                     content = content[3:-3].strip()
+                     if content.startswith('json'):
+                         content = content[4:].strip()
+
+            return json.loads(content)
+
+        except Exception as e:
+            logger.error(f"Anthropic API error: {e}")
+            raise
+
+class GeminiProvider(LLMProvider):
+    def __init__(self, api_key: str, model: str):
+        self.api_key = api_key
+        self.model = model
+        if not self.api_key:
+            raise ValueError("Gemini API Key is missing.")
+        genai.configure(api_key=api_key)
+        self.model_instance = genai.GenerativeModel(model)
+
+    @retry_with_backoff(retries=2, backoff_in_seconds=1)
+    def generate(self, prompt: str) -> dict:
+        try:
+            # Attempt to use JSON mode via generation config
+            response = self.model_instance.generate_content(
+                prompt,
+                generation_config=genai.types.GenerationConfig(
+                    response_mime_type="application/json"
+                )
+            )
+            content = response.text
+            return json.loads(content)
+
+        except Exception as e:
+            logger.warning(f"Gemini API error (first attempt): {e}. Retrying with regex extraction.")
+            # Fallback for models not supporting strict JSON mode or other issues
+            try:
+                response = self.model_instance.generate_content(prompt)
+                content = response.text
+                json_match = re.search(r'```json\s*(.*?)\s*```', content, re.DOTALL)
+                if json_match:
+                    content = json_match.group(1)
+                return json.loads(content)
+            except Exception as e2:
+                 logger.error(f"Gemini API error (final): {e2}")
+                 raise
+
 
 class LLMAnalyzer:
     """
@@ -143,6 +219,18 @@ class LLMAnalyzer:
             # Model in specific config overrides general model
             model = openai_config.get("model", self.model)
             return OpenAIProvider(api_key=api_key, model=model)
+
+        elif self.provider_type == "anthropic":
+            anthropic_config = config.get("anthropic", {})
+            api_key = os.getenv("ANTHROPIC_API_KEY") or anthropic_config.get("api_key")
+            model = anthropic_config.get("model", "claude-3-opus-20240229")
+            return AnthropicProvider(api_key=api_key, model=model)
+
+        elif self.provider_type == "gemini":
+            gemini_config = config.get("gemini", {})
+            api_key = os.getenv("GEMINI_API_KEY") or gemini_config.get("api_key")
+            model = gemini_config.get("model", "gemini-1.5-pro-latest")
+            return GeminiProvider(api_key=api_key, model=model)
 
         elif self.provider_type == "ollama":
             ollama_config = config.get("ollama", {})
