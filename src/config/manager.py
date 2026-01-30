@@ -77,6 +77,22 @@ class ConfigManager:
     def get_assets_to_analyze(self) -> list:
         return self._get_config_value("assets_to_analyze", ["bitcoin"])
 
+    def get_target_slugs(self) -> list:
+        """
+        Recupera la lista de slugs de activos objetivo.
+        Soporta 'target_slugs' (lista) o 'target_slug' (string único) para compatibilidad.
+        """
+        slugs = self._get_config_value("target_slugs")
+        if slugs and isinstance(slugs, list):
+            return slugs
+
+        # Fallback to single slug
+        single_slug = self.get_target_slug()
+        if single_slug:
+            return [single_slug]
+
+        return []
+
     def get_echo_similarity_threshold(self) -> float:
         """Recupera el umbral de similitud para el EchoAnalyzer."""
         return self._get_config_value("echo_similarity_threshold", 0.8)

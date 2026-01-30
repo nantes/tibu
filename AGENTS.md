@@ -249,9 +249,10 @@ ollama pull llama3
 17. **VOI (Volume Order Imbalance) Implementado:** Se completó la implementación de `LiquidityAnalyzer` integrando el análisis de flujo de órdenes (VOI). `TiburonBot` ahora persiste el analizador para rastrear cambios en el volumen de ofertas/demandas a lo largo del tiempo, combinando esta señal dinámica con la detección estática de muros de liquidez.
 18. **Global Macro Integration:** Se integró `src/data/macro_fetcher.py` (vía `yfinance`) y se actualizó `EcosystemAnalyzer` para correlacionar criptoactivos con SPX y DXY, aplicando lógica de inversión para el dólar (correlación negativa = bullish). Se mejoró la alineación de timestamps entre mercados 24/7 y tradicionales.
 19. **Whale Sense Integration (Amplificador):** Se integraron las métricas de `whale_transaction_count_100k_usd` y `1m_usd` desde Santiment. Se modificó `src/data_fetcher.py` para obtenerlas eficientemente y `src/database/manager.py` para persistirlas (con migración automática). `src/signals/onchain.py` ahora implementa un "Amplificador de Ballenas": si la actividad de ballenas es anómala (Z-score > 2.0), se reduce el umbral de señal de flujo neto de 1.5 a 0.8, permitiendo detectar movimientos fuertes antes.
+20. **Arquitectura Multi-Activo (Fundación):** Se refactorizó `TiburonBot` (main loop), `ConfigManager`, y la base de datos para soportar múltiples activos simultáneamente. `LiquidityAnalyzer` ahora gestiona estado por activo. `EcosystemAnalyzer` es dinámico. Se añadió la columna `symbol` a `trade_log` para aislar historiales de operaciones.
 
 ### 🛠️ Technical Debt
-*   **Single-Asset Limitation:** The architecture is heavily optimized for a single `target_slug`. Scaling to 50 assets simultaneously would require a significant refactor of the `main.py` loop.
+*   **Performance Scaling:** Although the multi-asset architecture is in place, running 50+ assets simultaneously might hit API rate limits or CPU bottlenecks. Future optimization for large-scale deployment is needed.
 *   **Error Handling:** While "armored," many API calls return neutral values on failure instead of retrying or failing gracefully, which could lead to "garbage in, neutral out."
 
 ### 🚀 Future Roadmap (Profitability Improvements)
