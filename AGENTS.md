@@ -258,12 +258,13 @@ ollama pull llama3
 26. **Performance Monitoring (Scaling):** Se implementó `src/utils/performance_monitor.py` y se integró en el bucle principal. Ahora se monitorean tiempos de ejecución por activo y uso de CPU/Memoria del sistema, permitiendo evaluar la escalabilidad con más de 50 activos.
 27. **LLM Sentiment Integration:** Se robusteció la integración con Ollama (Cerebro Profundo) en `src/signals/llm_analysis.py` implementando reintentos (`retry_with_backoff`) y parsing de JSON resistente a bloques Markdown. Se añadieron pruebas unitarias e integración con `SentimentAnalyzer` para refinar el sentimiento de noticias usando modelos locales (ej. Llama 3).
 28. **Cleanup of Deprecated Scripts:** Se eliminaron los scripts obsoletos `run_backtest.py` y `optimize.py` del directorio raíz, así como datos de prueba antiguos (`bitcoin_2y.csv`). Se actualizó `.gitignore` para excluir artefactos de scripts de automatización (`.branches_before`, etc.), reduciendo la deuda técnica y la confusión en el desarrollo.
+29. **The Satellite Sense (Google Trends):** Se integró `src/signals/satellite.py` utilizando `pytrends`. Este "sentido" monitoriza el interés de búsqueda global (Google Trends) como indicador contrarian (FOMO extremo = Señal Bajista). Se configuró un intervalo de 4 horas para evitar límites de tasa y se integró en el bucle principal y la configuración de pesos.
 
 ### 🛠️ Technical Debt
-*   (Empty)
+*   **Dummy Fetchers:** `src/data/mexc_fetcher.py` y `src/data/macro_fetcher.py` son implementaciones dummy. Deben ser implementadas con lógica real o eliminadas si ya no son necesarias.
 
 ### 🚀 Future Roadmap (Profitability Improvements)
-*   **Alternative Data ("The Satellite"):** Integrate Google Trends and Whale movements (Whale Alert API) as new senses.
+*   **Whale Alert Integration:** Integrate specific Whale Alert API for more granular whale movements (beyond Santiment).
 
 ---
 

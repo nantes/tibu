@@ -15,3 +15,5 @@ pytest-mock
 requests
 yfinance
 psutil
+pytrends
+lxml

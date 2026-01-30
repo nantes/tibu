@@ -71,7 +71,8 @@
             "microstructure": 3.0,
             "ecosystem": 0.377,
             "vision": 2.064,
-            "llm": 0.748
+            "llm": 0.748,
+            "satellite": 0.1
         },
         "Downtrend": {
             "technical": 1.06,
@@ -83,7 +84,8 @@
             "microstructure": 1.908,
             "ecosystem": 1.06,
             "vision": 1.272,
-            "llm": 1.59
+            "llm": 1.59,
+            "satellite": 0.1
         },
         "Sideways": {
             "technical": 0.811,
@@ -95,8 +97,13 @@
             "microstructure": 2.111,
             "ecosystem": 1.171,
             "vision": 1.171,
-            "llm": 0.974
+            "llm": 0.974,
+            "satellite": 0.1
         }
+    },
+    "satellite": {
+        "fetch_interval_seconds": 14400,
+        "z_score_threshold": 2.0
     },
     "ecosystem": {
         "context_assets": [

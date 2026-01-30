@@ -11,7 +11,8 @@ class TestTiburonBotInitialization(unittest.TestCase):
     @patch('src.main.initialize_database')
     @patch('src.main.SentimentAnalyzer')
     @patch('src.main.EchoAnalyzer')
-    def test_successful_initialization(self, mock_echo, mock_sentiment, mock_db, mock_broker, mock_config_manager, mock_dotenv, mock_logger):
+    @patch('src.main.SatelliteAnalyzer')
+    def test_successful_initialization(self, mock_satellite, mock_echo, mock_sentiment, mock_db, mock_broker, mock_config_manager, mock_dotenv, mock_logger):
         """Test that TiburonBot initializes successfully."""
         # Arrange
         mock_config_instance = MagicMock()

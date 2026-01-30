@@ -131,3 +131,20 @@ Este archivo es la memoria persistente del agente. LEER al inicio, ESCRIBIR al f
 - La migración de base de datos requería verificar cuidadosamente la existencia de columnas.
 ### Ideas para próximas iteraciones:
 - Batch fetching para Santiment/Prices cuando hay múltiples activos para reducir latencia.
+
+## Última Iteración: 2026-01-30
+### Tarea elegida: Alternative Data ("The Satellite") - Google Trends
+### Razón de elección: Roadmap item. Añadir una capa de datos alternativos para detectar FOMO retail (topes de mercado) mediante volumen de búsqueda.
+### Cambios realizados:
+- Dependencias: Añadidos `pytrends` y `lxml`.
+- `src/signals/satellite.py`: Implementado `SatelliteAnalyzer` con caching (4h) y lógica de Z-score (High Interest = Bearish).
+- `config.json`: Añadida configuración `satellite` y pesos (0.1) en todos los regímenes.
+- `src/main.py`: Integración del nuevo sentido en el bucle principal.
+- `tests/signals/test_satellite.py`: Tests unitarios para el analizador.
+- `src/data/mexc_fetcher.py` & `src/data/macro_fetcher.py`: Recreados archivos dummy para permitir ejecución de tests.
+### Problemas encontrados:
+- `retry_with_backoff` usa `backoff_in_seconds`, no `delay`. Se corrigió en `satellite.py`.
+- Archivos dummy en `src/data` faltaban, causando fallos de importación en `tests/test_main.py`. Se restauraron.
+### Ideas para próximas iteraciones:
+- Persistir la caché de Google Trends en disco (SQLite) para sobrevivir reinicios.
+- Refinar la lógica de señal: ¿Rising interest from low base is bullish? Actualmente es puramente contrarian (High = Bearish).
