@@ -1,5 +1,23 @@
 # Memoria de Iteraciones
 
+## Última Iteración: 2026-01-30
+### Tarea elegida: Backtest Unit Tests
+### Razón de elección: Resolver la deuda técnica prioritaria marcada en la iteración anterior para asegurar la estabilidad del motor de backtest antes de construir nuevas features sobre él.
+### Cambios realizados:
+- `tests/backtesting/test_engine.py`: Creado test suite para `BacktestEngine` y `BacktestConfigManager`.
+- `src/strategies/confluence.py`: Corregido bug `AttributeError` al acceder a configuración de sentimiento, descubierto por los nuevos tests.
+- `tests/learning/test_optimizer.py`: Eliminado (obsoleto).
+- `tests/test_system_integrity.py`: Eliminado (obsoleto).
+### Problemas encontrados:
+- Los tests revelaron que `ConfluenceStrategy` intentaba usar `ConfigManager().get_config_value()`, método que no existe (es privado `_get_config_value`). Se corrigió usando el getter público `get_sentiment_config()`.
+- Se encontraron tests rotos que referenciaban módulos eliminados (`src.learning.optimizer`). Se procedió a eliminarlos.
+### Ideas para próximas iteraciones:
+- Continuar con la limpieza de tests legacy (`test_main.py` timeouts).
+- Implementar "Adaptive Strategy Selection".
+
+---
+# Memoria de Iteraciones
+
 ## Última Iteración: 2025-05-27
 ### Tarea elegida: Backtest Engine Modularization
 ### Razón de elección: El script de backtest (`shark_tank/run_backtest.py`) dependía de módulos eliminados (`src.learning.optimizer`) y no permitía ejecución programática. Era necesario refactorizarlo para habilitar la futura optimización de estrategias adaptativas.

@@ -123,7 +123,7 @@ class ConfluenceStrategy(BaseStrategy):
 
         if isinstance(sentiment_data, dict) and sentiment_data.get('frenzy_mode_active', False):
             config = ConfigManager()
-            frenzy_multiplier = config.get_config_value("sentiment", {}).get("frenzy_multiplier", 1.5)
+            frenzy_multiplier = config.get_sentiment_config().get("frenzy_multiplier", 1.5)
             original_weight = local_weights.get('sentiment', 0)
             amplified_weight = original_weight * frenzy_multiplier
             local_weights['sentiment'] = amplified_weight
