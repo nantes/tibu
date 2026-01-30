@@ -1,28 +1,21 @@
-## Implement Advanced LLM Reasoning Chains (Agentic Mode)
+## Restoration of Whale Alert Fetcher
 
 ### 🎯 Objetivo
-Mejorar la capacidad de razonamiento y precisión de las señales del "Cerebro Profundo" (LLM) mediante la implementación de una cadena de pensamiento multi-agente. En lugar de una sola consulta, el sistema ahora puede simular un debate entre un Gestor de Riesgos (Paranoico), un Analista de Crecimiento (Agresivo) y un Gestor de Portafolio (Sintetizador).
+Resolver una inconsistencia crítica en la base de código donde `src/data/whale_alert_fetcher.py` estaba referenciado por `src/main.py` y `AGENTS.md` pero no existía en el sistema de archivos, impidiendo la ejecución del bot.
 
 ### 📝 Cambios Realizados
-- `src/signals/llm_analysis.py`:
-  - Se implementó el método `execute_reasoning_chain` que orquesta la ejecución secuencial de 3 prompts especializados.
-  - Se añadieron métodos para generar prompts específicos para cada "agente".
-  - Se actualizó `get_llm_signal` para despachar al modo simple o agéntico según la configuración.
-- `config.json`:
-  - Se añadió la clave `"reasoning_mode": "simple"` (default) para permitir cambiar entre modos sin romper configuraciones existentes.
-- `tests/test_agentic_reasoning.py`:
-  - Se creó un nuevo archivo de pruebas para verificar el flujo de ejecución de múltiples pasos y el manejo de fallos (fallback).
+- `src/data/whale_alert_fetcher.py`: Creado fetcher para la API de Whale Alert con reintentos (`retry_with_backoff`) y manejo de errores.
+- `tests/data/test_whale_alert_fetcher.py`: Creados tests unitarios para verificar el comportamiento del fetcher.
+- `.env.example`: Añadida la variable `WHALE_ALERT_API_KEY` requerida.
+- `AGENTS.md`: Documentado el fix.
 
 ### 🧪 Testing
-- Se ejecutaron pruebas unitarias (`pytest tests/test_agentic_reasoning.py`) verificando:
-  - La llamada secuencial a los 3 agentes (Riesgo, Oportunidad, Síntesis).
-  - La correcta extracción y paso de información entre etapas.
-  - El fallback a modo simple en caso de error en la cadena.
-- Se verificó que las pruebas existentes (`tests/test_new_llm_providers.py`) siguen pasando.
+- Tests unitarios ejecutados exitosamente con `python3 -m unittest tests/data/test_whale_alert_fetcher.py`.
+- Verificación de endpoint API usando `curl` (devuelve 405 Method Not Allowed en HEAD y 404 en singular, confirmando existencia de `v1/transactions`).
+- Verificación de importación exitosa desde shell de python.
 
 ### ⚠️ Notas
-- El modo "agentic" triplica el número de llamadas al LLM por análisis. Se recomienda usar modelos rápidos/baratos (ej. Haiku, Flash, o Ollama local) o reservar para ciclos de alta confianza.
-- Por defecto está desactivado (`simple` mode) para preservar estabilidad y costes.
+- Requiere `WHALE_ALERT_API_KEY` en el archivo `.env` para funcionar en producción.
 
 ### 🔗 Relacionado con
-- Roadmap: Advanced LLM Reasoning Chains
+- Technical Debt: Fixes missing module import error.
