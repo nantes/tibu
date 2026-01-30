@@ -253,6 +253,7 @@ ollama pull llama3
 21. **Sensory Health Check (Garbage In Protection):** Se implementó un protocolo de salud sensorial en `TiburonBot`. Si el porcentaje de sensores activos (Precio, Sentimiento, Derivados, Onchain, Microestructura, F&G) cae por debajo del umbral configurado (`sensory_health_threshold`), la caza se aborta para prevenir operaciones con datos incompletos.
 22. **Estabilidad de Entorno:** Se restauraron implementaciones dummy para `mexc_fetcher` y `macro_fetcher` que causaban errores de importación en pruebas, asegurando la integridad del CI/CD.
 23. **Santiment Batch Fetching (Performance):** Implementación de `get_batch_metrics` con queries GraphQL combinadas y alias dinámicos para descargar métricas de múltiples activos (chunks de 5) en una sola petición, reduciendo drásticamente la latencia en entornos multi-activo.
+24. **Global Circuit Breaker (Systemic Defense):** Implementación de un mecanismo de "Circuit Breaker" en el bucle principal. Si la tasa de fallos de análisis de activos supera el umbral configurado (ej. 30%), el bot aborta el ciclo completo y entra en modo de enfriamiento, protegiendo contra fallos sistémicos de API o datos.
 
 ### 🛠️ Technical Debt
 *   **Performance Scaling:** Monitor CPU usage for 50+ assets analysis (API limit solved).
