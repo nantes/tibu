@@ -1,6 +1,22 @@
 # Memoria de Iteraciones
 
 ## Última Iteración: [CURRENT_DATE]
+### Tarea elegida: Advanced LLM Reasoning Chains (Agentic Mode)
+### Razón de elección: Cumplir con un item del Roadmap para mejorar la capacidad de análisis y toma de decisiones del bot mediante razonamiento avanzado (Chain of Thought).
+### Cambios realizados:
+- `src/signals/llm_analysis.py`: Implementado `execute_reasoning_chain` y métodos de generación de prompts para 3 agentes (Riesgo, Oportunidad, Síntesis). Actualizado `__init__` y `get_llm_signal` para soportar `reasoning_mode`.
+- `config.json`: Añadido parámetro `reasoning_mode` (default: "simple") para activar el modo agéntico.
+- `tests/test_agentic_reasoning.py`: Creado test unitario para verificar la lógica de la cadena de razonamiento y el fallback.
+### Problemas encontrados:
+- Los tests fallaban inicialmente porque `_call_llm` usaba un archivo mock estático si existía. Se solucionó haciendo mock de `os.path.exists` en el test.
+- El fallback de `execute_reasoning_chain` no se activaba fácilmente con mocks de `provider.generate` porque `_call_llm` captura excepciones. Se ajustó el test para simular fallos en la generación de prompts.
+### Ideas para próximas iteraciones:
+- Implementar "Multi-Model Agent Debate" para asignar diferentes modelos a cada paso de la cadena.
+
+---
+# Memoria de Iteraciones
+
+## Última Iteración: [CURRENT_DATE]
 ### Tarea elegida: Restoration of Missing Data Fetchers
 ### Razón de elección: Resolver discrepancia crítica entre documentación/código y realidad (archivos faltantes) que causaba errores en `EcosystemAnalyzer`.
 ### Cambios realizados:

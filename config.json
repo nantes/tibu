@@ -35,6 +35,7 @@
     },
     "llm": {
         "enabled": true,
+        "reasoning_mode": "simple",
         "provider": "ollama",
         "model": "llama3",
         "openai": {
