@@ -1,5 +1,22 @@
 # Memoria de Iteraciones
 
+## Última Iteración: 2026-02-06
+### Tarea elegida: Legacy Test Cleanup (TiburonBot & Circuit Breaker)
+### Razón de elección: Resolver la deuda técnica marcada en AGENTS.md. `test_main.py` era muy básico y no cubría el bucle principal, y `test_circuit_breaker.py` fallaba por timeouts debido a un mocking incorrecto.
+### Cambios realizados:
+- `tests/test_main.py`: Reescrito completamente para usar `unittest.mock` de forma exhaustiva, cubriendo inicialización, ciclos ligeros, ciclos de análisis completos (señales, broker), salud sensorial y comandos.
+- `tests/test_circuit_breaker.py`: Corregido el timeout usando `side_effect` en `wake_event.wait`.
+- `src/main.py`: Corregido bug `OverflowError` en el logging del heartbeat cuando el ciclo ligero está desactivado (tiempo infinito).
+### Problemas encontrados:
+- `test_circuit_breaker.py` fallaba con timeout porque el mock de `time.sleep` no afectaba a `wake_event.wait`. Se solucionó mockeando `wake_event.wait`.
+- `tests/test_main.py` falló inicialmente porque el mock del Broker no devolvía un `orderId` válido, impidiendo la llamada a SL/TP. Se corrigió configurando el valor de retorno del mock.
+- `OverflowError` en `src/main.py` descubierto por los tests al usar tiempos infinitos mockeados.
+### Ideas para próximas iteraciones:
+- Revisar `tests/test_data_fetcher.py` y otros tests de datos para asegurar que reflejan la migración a MEXC.
+
+---
+# Memoria de Iteraciones
+
 ## Última Iteración: 2026-01-30
 ### Tarea elegida: Backtest Unit Tests
 ### Razón de elección: Resolver la deuda técnica prioritaria marcada en la iteración anterior para asegurar la estabilidad del motor de backtest antes de construir nuevas features sobre él.

@@ -75,22 +75,19 @@ class TestCircuitBreaker(unittest.TestCase):
         self.bot._run_analysis_cycle = MagicMock(side_effect=[False, False, True, True])
 
         # Mock time.time to control flow
-        # 1. First call: setup (start loop)
-        # 2. Second call: inside loop (now >= timestamp) -> Return a time > timestamp
-        # 3. Third call: inside circuit breaker sleep logic? No, mocked sleep handles it.
-        # Let's just make time.time() always return a large number so `now >= self.next_full_cycle_timestamp` is True
         start_time = 1000000
         mock_time.time.return_value = start_time
         self.bot.next_full_cycle_timestamp = start_time - 1
-
-        # Mock sleep to raise SystemExit when called with cooldown, to break infinite loop
-        def sleep_side_effect(seconds):
-            if seconds == 999: # The cooldown value
-                raise SystemExit("Circuit Breaker Sleep Triggered")
-            return None
-
-        mock_time.sleep.side_effect = sleep_side_effect
         mock_time.ctime.return_value = "TestTime"
+
+        # Mock wake_event.wait to simulate the "cooldown" wait and break the loop
+        def wait_side_effect(timeout=None):
+            if timeout is not None and timeout >= 999:
+                 raise SystemExit("Circuit Breaker Sleep Triggered")
+            return False
+
+        # We need to patch the instance's wake_event.wait because it's already initialized in setUp
+        self.bot.wake_event.wait = MagicMock(side_effect=wait_side_effect)
 
         # Act
         with self.assertRaises(SystemExit) as cm:
