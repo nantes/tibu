@@ -268,6 +268,7 @@ ollama pull llama3
 35. **Multi-Model LLM Support (Flexibility):** Se refactorizó `src/signals/llm_analysis.py` implementando el patrón Strategy con `LLMProvider`. Ahora soporta **OpenAI** (GPT-4o, etc.) además de **Ollama** (Llama 3), configurable vía `config.json`. Esto permite usar modelos más potentes en la nube o modelos locales según disponibilidad y preferencia.
 36. **Anthropic & Gemini Integration:** Se extendió `src/signals/llm_analysis.py` con `AnthropicProvider` (Claude) y `GeminiProvider` (Google), completando el soporte para las principales IAs generativas. Se añadieron las dependencias correspondientes y pruebas unitarias con mocking.
 37. **Google GenAI Migration:** Se migró la integración de Gemini de la librería obsoleta `google.generativeai` a la nueva `google-genai` SDK (v1.0+), eliminando advertencias de deprecación y asegurando compatibilidad futura.
+38. **Restoration of Missing Data Fetchers:** Se reimplementaron `src/data/macro_fetcher.py` y `src/data/mexc_fetcher.py` que estaban ausentes a pesar de estar documentados. Se corrigió el `.gitignore` que ignoraba incorrectamente `src/data/` y se añadieron pruebas unitarias en `tests/data/`.
 
 ### 🛠️ Technical Debt
 *   **Ninguna deuda técnica crítica identificada actualmente.**
