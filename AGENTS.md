@@ -283,8 +283,10 @@ ollama pull llama3
 50. **Synchronized Genetic Optimizer Config:** Se corrigió un desajuste crítico donde `GeneticOptimizer` usaba umbrales hardcoded (0.7) en lugar de la configuración real de la estrategia (0.1). Ahora `MetaAgent` inyecta dinámicamente `confluence_threshold` y `fng_aggression_factor` al optimizador, asegurando que la evolución de pesos sea coherente con la ejecución en vivo.
 51. **Backtest Engine Modularization:** Se refactorizó `shark_tank/run_backtest.py` convirtiéndolo en un módulo reutilizable `src/backtesting/engine.py` con la clase `BacktestEngine`. Se implementó `BacktestConfigManager` para permitir la inyección de parámetros y overrides de configuración (ej. `db_path`). Esto repara la funcionalidad de backtest que estaba rota por referencias obsoletas a `optimizer.py` y habilita la futura implementación de "Adaptive Strategy Selection" permitiendo al MetaAgent ejecutar simulaciones programáticas.
 
+52. **Backtest Unit Tests:** Se creó `tests/backtesting/test_engine.py` cubriendo `BacktestEngine` y `BacktestConfigManager`. Esto permitió detectar y corregir un bug en `ConfluenceStrategy` (`AttributeError` en `ConfigManager`), mejorando la estabilidad del sistema. Se eliminaron tests obsoletos (`test_optimizer.py`, `test_system_integrity.py`).
+
 ### 🛠️ Technical Debt
-*   **Backtest Unit Tests:** El nuevo módulo `src/backtesting/` carece de pruebas unitarias dedicadas en `tests/`. Aunque el script de integración funciona, se recomiendan tests aislados.
+*   **Legacy Test Cleanup:** Revisar y actualizar otros tests antiguos que puedan estar fallando por cambios arquitectónicos recientes (ej. `test_main.py`).
 
 ### 🚀 Future Roadmap (Profitability Improvements)
 *   **Adaptive Strategy Selection:** Implementar lógica para que el Meta-Agent también pueda sugerir cambios en la estrategia general (ej. cambiar pesos de indicadores) basado en el régimen de mercado detectado y el rendimiento histórico.

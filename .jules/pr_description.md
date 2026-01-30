@@ -1,22 +1,21 @@
-## Backtest Engine Modularization (Architecture Refactor)
+## Backtest Engine Unit Tests & Confluence Bug Fix
 
 ### 🎯 Objetivo
-Transformar el script monolítico de backtesting (`shark_tank/run_backtest.py`) en un módulo reutilizable y programático (`src/backtesting/engine.py`). Esto es un requisito previo crítico para el Roadmap item "Adaptive Strategy Selection", permitiendo que el `MetaAgent` ejecute simulaciones con diferentes parámetros para evolucionar la estrategia automáticamente. Además, se repara la funcionalidad de backtest que dependía del módulo eliminado `src.learning.optimizer`.
+Asegurar la estabilidad del módulo de backtesting (`src/backtesting/`) mediante la adición de pruebas unitarias, y resolver deuda técnica relacionada con pruebas obsoletas y bugs ocultos.
 
 ### 📝 Cambios Realizados
-- `src/backtesting/engine.py`: Nueva clase `BacktestEngine` que encapsula el ciclo de simulación.
-- `src/backtesting/engine.py`: Implementación de `BacktestConfigManager` (wrapper) para permitir la inyección de parámetros y overrides en tiempo de ejecución sin alterar el singleton `ConfigManager`.
-- `shark_tank/run_backtest.py`: Refactorización completa para utilizar el nuevo motor.
-- `AGENTS.md`: Actualización de documentación y registro de cambios.
+- `tests/backtesting/test_engine.py`: Se creó un nuevo conjunto de pruebas para `BacktestEngine` y `BacktestConfigManager`, verificando la inicialización del entorno, la carga de datos y la ejecución de simulaciones.
+- `src/strategies/confluence.py`: Se corrigió un error crítico donde se intentaba acceder a un método inexistente (`get_config_value`) de `ConfigManager`. Se reemplazó por el método correcto `get_sentiment_config()`.
+- `tests/learning/test_optimizer.py` y `tests/test_system_integrity.py`: Se eliminaron estos archivos ya que probaban código (`src.learning.optimizer`) que fue eliminado en iteraciones anteriores.
 
 ### 🧪 Testing
-- Se ejecutó `python3 shark_tank/run_backtest.py` verificando que la simulación se completa exitosamente y genera métricas de rendimiento (Retorno: 5.72%, Trades: 20).
-- Se verificó que el motor maneja correctamente la falta de datos históricos y genera logs apropiados.
+- Se ejecutó `python3 -m pytest tests/backtesting/test_engine.py` con éxito (6/6 pasados).
+- Se ejecutó `python3 -m pytest tests/test_meta_agent.py` con éxito (6/6 pasados).
+- Se verificó que la corrección en `confluence.py` permite que la simulación de backtest (y por ende el modo live) se ejecute sin errores de atributo.
 
 ### ⚠️ Notas
-- Se habilitó condicionalmente el aprendizaje del `MetaAgent` dentro del backtest para replicar la funcionalidad original.
-- Se instalaron las dependencias faltantes (`pandas`, `pandas-ta`, etc.) requeridas para el funcionamiento del módulo.
+- Se requiere instalar las dependencias de `requirements.txt` (específicamente `pytest`, `pandas`, `pandas-ta`) para ejecutar las pruebas.
 
 ### 🔗 Relacionado con
-- Technical Debt: Backtest Refactoring
-- Roadmap: Adaptive Strategy Selection
+- Technical Debt: Backtest Unit Tests (Completado)
+- Technical Debt: Legacy Test Cleanup (Iniciado)
