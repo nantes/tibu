@@ -45,6 +45,7 @@ def _create_tables(conn):
         CREATE TABLE IF NOT EXISTS trade_log (
             trade_id INTEGER PRIMARY KEY AUTOINCREMENT,
             timestamp TEXT NOT NULL,
+            symbol TEXT,
             decision TEXT NOT NULL,
             outcome TEXT,
             entry_price REAL,
@@ -86,7 +87,7 @@ def _create_tables(conn):
     """)
     # --- MIGRACIÓN DE COLUMNAS (Para DBs existentes) ---
     for table, columns in {
-        "trade_log": ["echo", "ecosystem", "vision", "llm"],
+        "trade_log": ["echo", "ecosystem", "vision", "llm", "symbol"],
         "trade_signatures": ["echo_signal", "ecosystem_signal", "vision_signal", "llm_signal"],
         "market_data": ["whale_tx_100k", "whale_tx_1m"]
     }.items():

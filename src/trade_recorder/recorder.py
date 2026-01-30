@@ -5,7 +5,7 @@ from src.database.manager import DB_FILE
 
 logger = logging.getLogger(__name__)
 
-def record_trade(decision: str, outcome: str, entry_price: float, quantity: float, signals_dict: dict, market_regime: str, db_file: str = None) -> int:
+def record_trade(decision: str, outcome: str, entry_price: float, quantity: float, signals_dict: dict, market_regime: str, symbol: str = None, db_file: str = None) -> int:
     """
     Records a trade decision and its outcome to the database using a dictionary of signals.
 
@@ -16,6 +16,7 @@ def record_trade(decision: str, outcome: str, entry_price: float, quantity: floa
     :param quantity: The quantity of the asset traded.
     :param signals_dict: The dictionary of signals from all layers (e.g., {'technical': 0.8, 'sentiment': -0.5}).
     :param market_regime: The detected market regime at the time of the trade.
+    :param symbol: The symbol/slug of the asset traded.
     :return: The ID of the newly recorded trade.
     """
     logger.debug(f"Executing {__name__}.record_trade...")
@@ -28,6 +29,10 @@ def record_trade(decision: str, outcome: str, entry_price: float, quantity: floa
     # This dynamically builds the query based on the signals present in the dictionary
     columns_to_insert = ['timestamp', 'decision', 'outcome', 'entry_price', 'quantity', 'market_regime']
     values_to_insert = [timestamp, decision, outcome, entry_price, quantity, market_regime]
+
+    if symbol:
+        columns_to_insert.append('symbol')
+        values_to_insert.append(symbol)
 
     # Purifica los valores de las señales para asegurar la compatibilidad con la base de datos.
     # Convierte cualquier tipo numérico (ej. numpy.float64) o diccionarios de señales a un float estándar de Python.

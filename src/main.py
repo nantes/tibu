@@ -112,14 +112,19 @@ class TiburonBot:
         self.ecosystem_analyzer = EcosystemAnalyzer()
         logger.info("EcosystemAnalyzer listo.")
 
-        logger.info("Iniciando LiquidityAnalyzer (Abyssal Vision)...")
+        logger.info("Iniciando LiquidityAnalyzers (Abyssal Vision) para múltiples activos...")
         micro_config = self.config_manager.get_microstructure_config()
-        self.liquidity_analyzer = LiquidityAnalyzer(
-            std_dev_multiplier=micro_config.get('std_dev_multiplier', 2.5),
-            proximity_percent=micro_config.get('proximity_percent', 0.05),
-            voi_change_threshold=micro_config.get('voi_change_threshold', 0.05)
-        )
-        logger.info("LiquidityAnalyzer listo.")
+        self.liquidity_analyzers = {}
+        target_slugs = self.config_manager.get_target_slugs()
+
+        for slug in target_slugs:
+            logger.info(f"  - Inicializando LiquidityAnalyzer para {slug}...")
+            self.liquidity_analyzers[slug] = LiquidityAnalyzer(
+                std_dev_multiplier=micro_config.get('std_dev_multiplier', 2.5),
+                proximity_percent=micro_config.get('proximity_percent', 0.05),
+                voi_change_threshold=micro_config.get('voi_change_threshold', 0.05)
+            )
+        logger.info(f"LiquidityAnalyzers listos para {len(self.liquidity_analyzers)} activos.")
 
         self.state_lock = threading.Lock()
         self.status = "INICIALIZANDO"
@@ -152,51 +157,51 @@ class TiburonBot:
 
     def run_light_cycle(self):
         """
-        Runs a light cycle, fetching only the latest price data to keep the context fresh.
+        Runs a light cycle for all target assets, fetching only the latest price data to keep the context fresh.
         """
         logger.debug("Executing TiburonBot.run_light_cycle...")
-        target_slug = self.config_manager.get_target_slug()
+        target_slugs = self.config_manager.get_target_slugs()
 
-        logger.debug(f"Fetching latest OHLCV for {target_slug}...")
-        latest_ohlcv = get_latest_ohlcv(slug=target_slug)
+        for target_slug in target_slugs:
+            logger.debug(f"Fetching latest OHLCV for {target_slug}...")
+            latest_ohlcv = get_latest_ohlcv(slug=target_slug)
 
-        if not latest_ohlcv:
-            logger.warning("Could not fetch latest OHLCV data for light cycle. Skipping.")
-            return
+            if not latest_ohlcv:
+                logger.warning(f"Could not fetch latest OHLCV data for {target_slug} in light cycle. Skipping.")
+                continue
 
-        price_df = pd.DataFrame(latest_ohlcv)
-        if price_df.empty:
-            logger.warning("Latest OHLCV data is empty. Skipping light cycle.")
-            return
+            price_df = pd.DataFrame(latest_ohlcv)
+            if price_df.empty:
+                logger.warning(f"Latest OHLCV data for {target_slug} is empty. Skipping light cycle.")
+                continue
 
-        logger.debug("Updating market context with latest data...")
-        mexc_symbol = self.config_manager.get_mexc_symbol(target_slug)
-        if not mexc_symbol:
-            logger.error(f"No MEXC symbol mapping found for slug {target_slug} in light cycle. Skipping.")
-            return
+            logger.debug(f"Updating market context for {target_slug}...")
+            mexc_symbol = self.config_manager.get_mexc_symbol(target_slug)
+            if not mexc_symbol:
+                logger.error(f"No MEXC symbol mapping found for slug {target_slug} in light cycle. Skipping.")
+                continue
 
-        # Bolt Optimization: Skip indicator precomputation in light cycle
-        _ = MarketDataContext(price_df, pair_symbol=mexc_symbol, precompute=False, atr_length=self.config_manager.get_atr_length())
+            # Bolt Optimization: Skip indicator precomputation in light cycle
+            _ = MarketDataContext(price_df, pair_symbol=mexc_symbol, precompute=False, atr_length=self.config_manager.get_atr_length())
 
-        # Bolt Optimization: Persist the latest price to the database
-        try:
-            latest_price = price_df['close'].iloc[-1]
-            # Convert Santiment datetime string to unix timestamp
-            latest_timestamp = int(pd.to_datetime(price_df['datetime'].iloc[-1]).timestamp())
-            update_latest_price(latest_timestamp, mexc_symbol, latest_price)
-            logger.info(f"⚡ Bolt: Price {latest_price} for {mexc_symbol} persisted to DB during Light Cycle.")
-        except Exception as e:
-            logger.error(f"Error persisting price in light cycle: {e}")
+            # Bolt Optimization: Persist the latest price to the database
+            try:
+                latest_price = price_df['close'].iloc[-1]
+                # Convert Santiment datetime string to unix timestamp
+                latest_timestamp = int(pd.to_datetime(price_df['datetime'].iloc[-1]).timestamp())
+                update_latest_price(latest_timestamp, mexc_symbol, latest_price)
+                logger.info(f"⚡ Bolt: Price {latest_price} for {mexc_symbol} persisted to DB during Light Cycle.")
+            except Exception as e:
+                logger.error(f"Error persisting price in light cycle for {target_slug}: {e}")
 
         logger.info("--- Ciclo ligero completado. El depredador sigue acechando. ---")
         logger.debug("TiburonBot.run_light_cycle completed successfully.")
 
-    def _run_analysis_cycle(self):
+    def _run_analysis_cycle(self, target_slug: str):
         """
-        Runs a single, complete analysis and trading cycle.
+        Runs a single, complete analysis and trading cycle for a specific asset.
         """
-        logger.debug("Executing TiburonBot._run_analysis_cycle...")
-        target_slug = self.config_manager.get_target_slug()
+        logger.debug(f"Executing TiburonBot._run_analysis_cycle for {target_slug}...")
         logger.info(f"--- Analyzing Asset: {target_slug} ---")
 
         logger.debug("Fetching all metrics...")
@@ -325,11 +330,16 @@ class TiburonBot:
         normalized_atr = get_normalized_atr(market_context)
         signals['volatility'] = get_volatility_signal(normalized_atr, min_volatility, max_volatility)
         
-        # Pass the persisted liquidity analyzer instance to the signal generator
-        signals['microstructure'] = get_microstructure_signal(market_context, self.liquidity_analyzer)
+        # Pass the persisted liquidity analyzer instance (for this asset) to the signal generator
+        analyzer_instance = self.liquidity_analyzers.get(target_slug)
+        if analyzer_instance:
+             signals['microstructure'] = get_microstructure_signal(market_context, analyzer_instance)
+        else:
+             logger.warning(f"No LiquidityAnalyzer found for {target_slug}. Skipping microstructure.")
+             signals['microstructure'] = 0
 
         # Generate Ecosystem Signal (now including Macro Assets)
-        signals['ecosystem'] = self.ecosystem_analyzer.generate_signal()
+        signals['ecosystem'] = self.ecosystem_analyzer.generate_signal(target_slug)
 
         # --- NUEVOS SENTIDOS: VISIÓN Y CEREBRO PROFUNDO ---
         signals['vision'] = get_vision_signal(market_context)
@@ -368,19 +378,19 @@ class TiburonBot:
         logger.info(f"--- TIBURON-01 FINAL DECISION: {final_decision} ---")
 
         if final_decision in ['LONG', 'SHORT']:
-            self._execute_trade(final_decision, market_context.price_df, signals, current_regime)
+            self._execute_trade(final_decision, market_context.price_df, signals, current_regime, target_slug)
 
         current_price = market_context.get_current_price()
         if current_price:
-            check_and_update_trades(current_price, self.config_manager)
+            # Pass symbol to filter checks
+            check_and_update_trades(current_price, self.config_manager, symbol=mexc_symbol)
             self.echo_analyzer.refresh_cache()
 
-        analyze_performance()
-        adjust_weights()
-        logger.debug("TiburonBot._run_analysis_cycle completed successfully.")
+        # Removed global tasks from per-asset loop: analyze_performance() and adjust_weights()
+        logger.debug(f"TiburonBot._run_analysis_cycle for {target_slug} completed successfully.")
 
-    def _execute_trade(self, final_decision, price_df, signals, current_regime):
-        logger.debug(f"Decision is {final_decision}. Preparing to execute trade.")
+    def _execute_trade(self, final_decision, price_df, signals, current_regime, target_slug):
+        logger.debug(f"Decision is {final_decision} for {target_slug}. Preparing to execute trade.")
         entry_price = price_df['close'].iloc[-1] if not price_df.empty else None
         if not entry_price:
             logger.error("Could not determine entry price, skipping trade execution.")
@@ -424,7 +434,7 @@ class TiburonBot:
                 if stop_loss_pct: stop_loss_price = entry_price * (1 + stop_loss_pct)
                 if take_profit_pct: take_profit_price = entry_price * (1 - take_profit_pct)
 
-        target_slug = self.config_manager.get_target_slug()
+        # target_slug passed as argument
         mexc_symbol = self.config_manager.get_mexc_symbol(target_slug)
         if not mexc_symbol:
             logger.error(f"No MEXC symbol mapping found for slug {target_slug}. Skipping trade.")
@@ -482,7 +492,7 @@ class TiburonBot:
             else:
                 logger.info(f"PAPER TRADING MODE: Would place {side} order for {quantity} of {mexc_symbol}.")
 
-            record_trade(final_decision, 'PENDING', entry_price, quantity, signals, market_regime=current_regime)
+            record_trade(final_decision, 'PENDING', entry_price, quantity, signals, market_regime=current_regime, symbol=mexc_symbol)
         else:
             logger.info("Skipping trade due to zero quantity.")
 
@@ -526,7 +536,15 @@ class TiburonBot:
                         with self.state_lock:
                             self.status = "CAZANDO (CICLO COMPLETO)"
                         logger.info(f"--- TIBURON-01: STARTING NEW ANALYSIS CYCLE ({time.ctime()}) ---")
-                        self._run_analysis_cycle()
+
+                        target_slugs = self.config_manager.get_target_slugs()
+                        for slug in target_slugs:
+                             self._run_analysis_cycle(slug)
+
+                        # Run global tasks after all assets are processed
+                        analyze_performance()
+                        adjust_weights()
+
                         with self.state_lock:
                             self.next_full_cycle_timestamp = time.time() + full_interval
                         logger.info(f"--- FULL CYCLE COMPLETE. ---")
