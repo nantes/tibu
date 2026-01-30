@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch, MagicMock
 import pandas as pd
-from src.data.mexc_fetcher import get_mexc_candles
+from src.data.mexc_fetcher import get_mexc_candles, get_ticker_price
 
 class TestMexcFetcher(unittest.TestCase):
 
@@ -79,3 +79,34 @@ class TestMexcFetcher(unittest.TestCase):
         result = get_mexc_candles('FAIL')
 
         self.assertTrue(result.empty)
+
+    @patch('src.data.mexc_fetcher.requests.get')
+    def test_get_ticker_price_success(self, mock_get):
+        """Test successful MEXC ticker price fetch."""
+        mock_response = MagicMock()
+        mock_response.raise_for_status.return_value = None
+        mock_response.json.return_value = { "symbol": "BTCUSDT", "price": "60000.00" }
+        mock_get.return_value = mock_response
+
+        price = get_ticker_price('BTCUSDT')
+
+        self.assertEqual(price, 60000.0)
+        mock_get.assert_called_once()
+
+    @patch('src.data.mexc_fetcher.requests.get')
+    def test_get_ticker_price_failure(self, mock_get):
+        """Test failure cases for ticker price."""
+        mock_response = MagicMock()
+        mock_response.raise_for_status.return_value = None
+        mock_response.json.return_value = {} # Empty dict
+        mock_get.return_value = mock_response
+
+        price = get_ticker_price('BTCUSDT')
+        self.assertEqual(price, 0.0)
+
+    @patch('src.data.mexc_fetcher.requests.get')
+    def test_get_ticker_price_exception(self, mock_get):
+        """Test exception handling for ticker price."""
+        mock_get.side_effect = Exception("Network Error")
+        price = get_ticker_price('BTCUSDT')
+        self.assertEqual(price, 0.0)
