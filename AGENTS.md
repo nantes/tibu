@@ -273,12 +273,13 @@ ollama pull llama3
 40. **Advanced LLM Reasoning Chains (Agentic Mode):** Se implementó una cadena de razonamiento multi-agente en `LLMAnalyzer`. Ahora soporta un modo "agentic" (configurable en `config.json`) donde tres agentes especializados (Gestor de Riesgo, Analista de Crecimiento y Gestor de Portafolio) debaten secuencialmente para generar una señal final más robusta y fundamentada.
 41. **Restoration of Whale Alert Fetcher:** Se reimplementó `src/data/whale_alert_fetcher.py` que estaba ausente a pesar de estar referenciado en `main.py` y `AGENTS.md`. Incluye manejo de API key desde `.env` y lógica de reintentos robusta. Se añadieron tests unitarios en `tests/data/test_whale_alert_fetcher.py` y se actualizó `.env.example`.
 42. **Multi-Model Agent Debate:** Implementada la capacidad de asignar proveedores de LLM específicos (OpenAI, Anthropic, Ollama, Gemini) a cada rol de la cadena de razonamiento (Riesgo, Crecimiento, Portafolio) vía `config.json`, permitiendo un debate real entre modelos especializados.
+43. **LLM Agent Performance Logging:** Se implementó `llm_analysis_logs` en la base de datos y la lógica de registro en `LLMAnalyzer` y `TiburonBot`. Ahora se guarda una traza completa de cada razonamiento de agente (Risk, Growth, Portfolio), incluyendo el proveedor, modelo, input/output y tiempo de ejecución, sentando las bases para la "Evolución Dinámica de Roles".
 
 ### 🛠️ Technical Debt
 *   **Ninguna deuda técnica crítica identificada actualmente.**
 
 ### 🚀 Future Roadmap (Profitability Improvements)
-*   **Dynamic Role Evolution:** Implementar un meta-agente que pueda modificar la asignación de roles en tiempo real basándose en el rendimiento pasado de los modelos en cada tarea.
+*   **Dynamic Role Evolution (Meta-Agent):** Implementar un sistema que analice `llm_analysis_logs` para evaluar qué modelo funciona mejor en qué rol (Risk/Growth/Portfolio) y reasigne dinámicamente los roles en `config.json`.
 
 ---
 

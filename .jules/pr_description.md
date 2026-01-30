@@ -1,25 +1,24 @@
-## Multi-Model Agent Debate (Singularity Protocol Enhancement)
+## feat: implement comprehensive LLM Agent Performance Logging
 
 ### 🎯 Objetivo
-Habilitar la capacidad de "Multi-Model Agent Debate" en el `LLMAnalyzer` (Cerebro Profundo). Esto permite asignar diferentes proveedores de IA (ej. Claude 3 Opus para Riesgo, GPT-4o para Crecimiento, Llama 3 para Síntesis) a cada paso de la cadena de razonamiento agéntico, maximizando las fortalezas específicas de cada modelo y reduciendo el sesgo de un solo proveedor.
+Implementar un sistema de registro detallado para las decisiones tomadas por los agentes LLM ("Cerebro Profundo"). Esto es fundamental para habilitar la futura "Evolución Dinámica de Roles", permitiendo medir qué modelos (OpenAI, Anthropic, Ollama) funcionan mejor en qué roles (Risk, Growth, Portfolio).
 
 ### 📝 Cambios Realizados
+- `src/database/manager.py`:
+  - Creada tabla `llm_analysis_logs` para almacenar trazas de ejecución.
+  - Añadida función `save_llm_analysis_log`.
 - `src/signals/llm_analysis.py`:
-    - Refactorizada la clase `LLMAnalyzer` para soportar múltiples instancias de proveedores.
-    - Añadido método `_get_provider_for_role(role)` que busca la configuración específica en `agent_roles`.
-    - Actualizado `execute_reasoning_chain` para invocar dinámicamente al proveedor correcto para `risk_analyst`, `growth_analyst` y `portfolio_manager`.
-    - Mejorado `_initialize_provider` para manejar correctamente los modelos por defecto específicos de cada proveedor (restaurando comportamiento previo para Anthropic/OpenAI/Gemini).
-    - Eliminado comentarios internos no profesionales.
-- `config.json`: Añadida sección `agent_roles` dentro del bloque `llm` como plantilla.
-- `tests/test_agentic_reasoning.py`: Añadido test `test_multi_model_debate` que verifica con mocks que cada paso de la cadena utiliza el proveedor configurado correcto.
+  - Refactorizado `execute_reasoning_chain` para capturar metadatos (proveedor, modelo, tiempo de ejecución) de cada paso.
+  - Ahora devuelve una estructura enriquecida con `trace`.
+- `src/main.py`:
+  - Integrado el guardado de logs en el ciclo de análisis principal.
+  - Generación de `session_id` único por ciclo.
+- `tests/test_agentic_reasoning.py`:
+  - Actualizados tests unitarios para soportar la nueva lógica y mocks.
 
 ### 🧪 Testing
-- Ejecutado `python3 -m pytest tests/test_agentic_reasoning.py` exitosamente (4 tests pasados).
-- Verificado que el sistema utiliza defaults sensatos si no se especifica una configuración de roles.
-
-### ⚠️ Notas
-- Si se utiliza `agent_roles` en `config.json`, asegúrese de tener las API KEYS correspondientes en el `.env`.
-- El sistema hace fallback a `ollama` (o el proveedor principal) si un rol no tiene configuración específica.
+- **Unit Testing:** `pytest tests/test_agentic_reasoning.py` pasó exitosamente (tras corregir mocks).
+- **Integration Testing:** Se ejecutó un script `verify_db_logging.py` que simuló un ciclo de análisis, guardó el log en una DB de prueba y verificó la integridad de los datos JSON almacenados.
 
 ### 🔗 Relacionado con
-- Roadmap: Multi-Model Agent Debate
+- Roadmap: **Dynamic Role Evolution** (Step 1: Measurement)
