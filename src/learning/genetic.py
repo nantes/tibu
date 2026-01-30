@@ -10,13 +10,15 @@ class GeneticOptimizer:
     """
     Implements a Genetic Algorithm to optimize strategy weights based on historical trade performance.
     """
-    def __init__(self, population_size=20, generations=10, mutation_rate=0.1, crossover_rate=0.5, elite_size=2, mutation_range=0.5):
+    def __init__(self, population_size=20, generations=10, mutation_rate=0.1, crossover_rate=0.5, elite_size=2, mutation_range=0.5, confluence_threshold=0.7, fng_aggression_factor=0.1):
         self.population_size = population_size
         self.generations = generations
         self.mutation_rate = mutation_rate
         self.crossover_rate = crossover_rate
         self.elite_size = elite_size
         self.mutation_range = mutation_range
+        self.confluence_threshold = confluence_threshold
+        self.fng_aggression_factor = fng_aggression_factor
         # Layers that contribute to the directional score
         self.directional_layers = ['technical', 'sentiment', 'derivatives', 'onchain', 'echo', 'microstructure', 'vision', 'llm']
         # Volatility and Ecosystem act as filters/vetoes, but Ecosystem can also be a directional signal if configured.
@@ -128,7 +130,7 @@ class GeneticOptimizer:
         losses = 0
 
         # Base threshold from ConfluenceStrategy default
-        base_threshold = 0.7
+        base_threshold = self.confluence_threshold
 
         for _, row in trades_df.iterrows():
             # Extract signals
@@ -181,8 +183,7 @@ class GeneticOptimizer:
 
                         # F&G Adjustment
                         fng_val = row.get('fear_greed', 0)
-                        # We don't have aggression factor easily here, assume default 0.1
-                        aggression = 0.1
+                        aggression = self.fng_aggression_factor
                         adj_threshold = base_threshold
                         if pd.notna(fng_val):
                             if fng_val == 1:
