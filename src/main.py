@@ -56,6 +56,7 @@ from src.trade_recorder.performance_analyzer import analyze_performance
 from src.market_regime.detector import detect_market_regime
 from src.utils.performance_monitor import PerformanceMonitor
 from src.notification.telegram_bot import TelegramBot
+from src.notification.discord_bot import DiscordBot
 
 # Setup logger for this module
 # Logger setup must happen AFTER loading .env in case of log level config
@@ -158,6 +159,13 @@ class TiburonBot:
             enabled=telegram_config.get("enabled", False)
         )
 
+        logger.info("Iniciando Sistema de Notificaciones (Discord)...")
+        discord_config = self.config_manager.get_discord_config()
+        self.discord_bot = DiscordBot(
+            webhook_url=discord_config.get("webhook_url"),
+            enabled=discord_config.get("enabled", False)
+        )
+
         self.state_lock = threading.Lock()
         self.status = "INICIALIZANDO"
         self.next_full_cycle_timestamp = time.time()
@@ -186,6 +194,13 @@ class TiburonBot:
             except Exception as e:
                 logger.error(f"Error in heartbeat thread: {e}", exc_info=True)
                 time.sleep(10)
+
+    def _send_notification(self, message: str):
+        """Sends notification to all enabled channels."""
+        if self.telegram_bot:
+            self.telegram_bot.send_message(message)
+        if self.discord_bot:
+            self.discord_bot.send_message(message)
 
     def run_light_cycle(self):
         """
@@ -591,7 +606,7 @@ class TiburonBot:
                   f"Entry: {entry_price:.4f}\n" \
                   f"Size: {quantity}\n" \
                   f"Regime: {current_regime}"
-            self.telegram_bot.send_message(msg)
+            self._send_notification(msg)
         else:
             logger.info("Skipping trade due to zero quantity.")
 
@@ -672,7 +687,7 @@ class TiburonBot:
                                       f"Failure Rate: {failure_rate:.2%}\n" \
                                       f"Threshold: {failure_threshold:.2%}\n" \
                                       f"System is cooling down for {cooldown}s."
-                                self.telegram_bot.send_message(msg)
+                                self._send_notification(msg)
 
                                 with self.state_lock:
                                     self.status = "CIRCUIT BREAKER (ENFRIAMIENTO)"
@@ -703,7 +718,7 @@ class TiburonBot:
                     with self.state_lock:
                         self.status = "ERROR CRÍTICO"
                     logger.critical(f"FATAL ERROR occurred during analysis cycle: {e}", exc_info=True)
-                    self.telegram_bot.send_message(f"💀 **CRITICAL SYSTEM FAILURE** 💀\n\nError: {str(e)}")
+                    self._send_notification(f"💀 **CRITICAL SYSTEM FAILURE** 💀\n\nError: {str(e)}")
                     time.sleep(60)
         finally:
             with self.state_lock:

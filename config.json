@@ -27,6 +27,10 @@
             "enabled": false,
             "bot_token": "",
             "chat_id": ""
+        },
+        "discord": {
+            "enabled": false,
+            "webhook_url": ""
         }
     },
     "llm": {

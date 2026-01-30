@@ -273,6 +273,14 @@ class ConfigManager:
             "chat_id": ""
         })
 
+    def get_discord_config(self) -> dict:
+        """Recupera la configuración específica de Discord."""
+        notifications = self.get_notifications_config()
+        return notifications.get("discord", {
+            "enabled": False,
+            "webhook_url": ""
+        })
+
     def get_llm_config(self) -> dict:
         """Recupera la configuración para el Cerebro Profundo (LLM)."""
         return self._get_config_value("llm", {"model": "llama3", "enabled": True})
