@@ -89,3 +89,39 @@ def get_mexc_candles(symbol: str, interval: str = '60m', limit: int = 100) -> pd
     except Exception as e:
         logger.error(f"Error fetching MEXC candles for {symbol}: {e}")
         return pd.DataFrame()
+
+@retry_with_backoff(retries=3, backoff_in_seconds=2)
+def get_ticker_price(symbol: str) -> float:
+    """
+    Fetches the latest price for a given symbol from MEXC public API.
+
+    Args:
+        symbol (str): The trading symbol (e.g., 'BTCUSDT').
+
+    Returns:
+        float: The latest price, or 0.0 if an error occurs.
+    """
+    logger.debug(f"Fetching MEXC ticker price for {symbol}...")
+    uri = "/api/v3/ticker/price"
+    url = f"{BASE_URL}{uri}"
+    params = {'symbol': symbol}
+
+    try:
+        response = requests.get(url, params=params, timeout=10)
+        response.raise_for_status()
+        data = response.json()
+
+        # MEXC /api/v3/ticker/price with symbol param returns:
+        # { "symbol": "BTCUSDT", "price": "60000.00" }
+
+        if isinstance(data, dict) and 'price' in data:
+            price = float(data['price'])
+            logger.debug(f"MEXC price for {symbol}: {price}")
+            return price
+        else:
+             logger.error(f"Unexpected price format from MEXC for {symbol}: {data}")
+             return 0.0
+
+    except Exception as e:
+        logger.error(f"Error fetching MEXC price for {symbol}: {e}")
+        return 0.0

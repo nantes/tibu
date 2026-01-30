@@ -269,6 +269,7 @@ ollama pull llama3
 36. **Anthropic & Gemini Integration:** Se extendió `src/signals/llm_analysis.py` con `AnthropicProvider` (Claude) y `GeminiProvider` (Google), completando el soporte para las principales IAs generativas. Se añadieron las dependencias correspondientes y pruebas unitarias con mocking.
 37. **Google GenAI Migration:** Se migró la integración de Gemini de la librería obsoleta `google.generativeai` a la nueva `google-genai` SDK (v1.0+), eliminando advertencias de deprecación y asegurando compatibilidad futura.
 38. **Restoration of Missing Data Fetchers:** Se reimplementaron `src/data/macro_fetcher.py` y `src/data/mexc_fetcher.py` que estaban ausentes a pesar de estar documentados. Se corrigió el `.gitignore` que ignoraba incorrectamente `src/data/` y se añadieron pruebas unitarias en `tests/data/`.
+39. **Migrate price_fetcher to MEXC:** `src/data/price_fetcher.py` fue refactorizado para utilizar `src/data/mexc_fetcher.py`, eliminando la dependencia de la API de Binance. Esto consolida la obtención de precios en la plataforma de ejecución (MEXC), garantizando mayor consistencia entre señales y ejecución. Se añadió `get_ticker_price` a `mexc_fetcher` y se actualizaron los tests.
 
 ### 🛠️ Technical Debt
 *   **Ninguna deuda técnica crítica identificada actualmente.**
