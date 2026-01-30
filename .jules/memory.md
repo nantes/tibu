@@ -1,5 +1,20 @@
 # Memoria de Iteraciones
 
+## Última Iteración: 2024-05-24
+### Tarea elegida: Meta-Agent Risk Scoring (Drawdown Penalty)
+### Razón de elección: Incorporar la métrica de Drawdown (calculada en la iteración anterior) en la fórmula de puntuación del Meta-Agent para priorizar modelos más seguros.
+### Cambios realizados:
+- `src/learning/meta_agent.py`: Se actualizó `evaluate_performance` para incluir un factor de riesgo (`1 + max_drawdown`) en el cálculo del `score`. Se actualizó `optimize_roles` para usar `score` en lugar de `win_rate` para decidir promociones.
+- `tests/test_meta_agent.py`: Se añadió `test_optimize_roles_prefers_lower_drawdown` para verificar que se prefiere un modelo con menor drawdown incluso si tiene un win rate ligeramente inferior.
+### Problemas encontrados:
+- Falta de dependencias (`pandas`, etc.) en el entorno de pruebas, resuelto instalando `requirements.txt`.
+### Ideas para próximas iteraciones:
+- Visualizar el Drawdown y el Score ajustado por riesgo en el Dashboard.
+- Implementar "Adaptive Strategy Selection" sugerido en el Roadmap.
+
+---
+# Memoria de Iteraciones
+
 ## Última Iteración: 2024-05-23
 ### Tarea elegida: Meta-Agent Risk Metrics (Drawdown)
 ### Razón de elección: Mejorar la evaluación de los agentes del Meta-Agent incluyendo métricas de riesgo (Drawdown) además del Win Rate, tal como se sugirió en la memoria anterior.
