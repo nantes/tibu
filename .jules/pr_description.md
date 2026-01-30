@@ -1,27 +1,29 @@
-## Implementación de PerformanceMonitor (System Scaling)
+## LLM Sentiment Integration (Ollama)
 
 ### 🎯 Objetivo
-Habilitar la observabilidad del rendimiento del sistema para asegurar su escalabilidad en entornos multi-activo (>50 activos). Se implementa un monitor de recursos (CPU/RAM) y tiempos de ejecución que permite detectar cuellos de botella y fugas de memoria.
+Mejorar la capacidad del bot para analizar el sentimiento del mercado integrando modelos LLM locales (Ollama) para analizar titulares de noticias, superando la precisión de VADER y reduciendo costos de API. Se asegura que la integración sea robusta ante fallos de red y respuestas malformadas.
 
 ### 📝 Cambios Realizados
-- `src/utils/performance_monitor.py`: Nueva clase `PerformanceMonitor` basada en `psutil` para capturar uso de CPU y memoria del proceso actual, así como timers de ejecución.
-- `src/main.py`: Integración del monitor en el bucle principal.
-    - Se mide el tiempo de ejecución del ciclo completo (`full_cycle`).
-    - Se mide el tiempo de análisis individual por activo (`analysis_{slug}`).
-    - Se loguea el uso de recursos al finalizar cada tarea.
-- `requirements.txt`: Añadida dependencia `psutil`.
-- `tests/test_performance_monitor.py`: Tests unitarios para verificar el monitor.
-- `src/data/mexc_fetcher.py` & `src/data/macro_fetcher.py`: Restaurados archivos dummy necesarios para la integridad de los tests.
+- `src/signals/llm_analysis.py`:
+    - Implementado decorador `@retry_with_backoff` para llamadas a Ollama con reintentos exponenciales.
+    - Añadida lógica de limpieza de respuestas JSON (regex) para manejar bloques Markdown (` ```json `) que los LLMs suelen incluir.
+    - Manejo de excepciones específico para timeouts y errores de decodificación JSON.
+- `tests/signals/test_llm_analysis.py`:
+    - Nueva suite de pruebas unitarias para `LLMAnalyzer` cubriendo:
+        - Respuestas JSON limpias.
+        - Respuestas envueltas en Markdown.
+        - Fallos de red (retries y fallback).
+        - JSON malformado.
+- `tests/sentiment/test_analyzer.py`:
+    - Añadido test de integración `test_llm_sentiment_integration` para verificar que `SentimentAnalyzer` delega el análisis al LLM cuando está configurado.
 
 ### 🧪 Testing
-- Se ejecutó `pytest tests/test_performance_monitor.py` confirmando que la clase captura métricas y maneja timers correctamente.
-- Se ejecutó `pytest tests/test_main.py` para asegurar que la integración en el bucle principal no rompe la inicialización ni el flujo lógico.
-- Se verificó la instalación de `psutil` en el entorno.
+- Ejecución exitosa de `python3 -m pytest tests/signals/test_llm_analysis.py` validando la robustez del cliente LLM.
+- Ejecución exitosa de `python3 -m pytest tests/sentiment/test_analyzer.py` validando la integración en el flujo de sentimiento.
 
 ### ⚠️ Notas
-- Requiere `psutil` (instalado vía `pip install -r requirements.txt`).
-- La primera llamada a `cpu_percent` puede devolver 0.0 (comportamiento esperado de la librería), por lo que se "pre-calienta" en el `__init__`.
+- Requiere un servidor Ollama corriendo en `http://localhost:11434` para funcionar en producción (el código usa mocks o fallbacks si no está disponible).
+- Configurable mediante `config.json` (sección `llm` y `sentiment.llm_sentiment_enabled`).
 
 ### 🔗 Relacionado con
-- Technical Debt: Performance Scaling
-- Roadmap: Scalability
+- Roadmap: LLM Sentiment Integration.

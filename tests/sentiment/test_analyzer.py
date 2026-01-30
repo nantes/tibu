@@ -120,5 +120,40 @@ class TestModularSentimentAnalyzer(unittest.TestCase):
         self.assertEqual(result['signal'], 0)
         self.assertFalse(result['frenzy_mode_active'])
 
+    def test_llm_sentiment_integration(self):
+        # Arrange
+        mock_config_instance = self.MockConfigManager.return_value
+        mock_config_instance.get_sentiment_config.return_value = {
+            "sources": ["newsapi"],
+            "llm_sentiment_enabled": True,
+            "fusion_weights": {"newsapi": 1.0},
+            "newsapi": {"query": "{asset_name}"}
+        }
+        mock_config_instance.get_sentiment_fusion_weights.return_value = {"newsapi": 1.0}
+
+        # Mock Fetcher
+        mock_news_fetcher = MagicMock()
+        mock_news_fetcher.get_sentiment_score.return_value = {'score': 0.5, 'headlines': ['News 1']}
+
+        def import_side_effect(module_path):
+            if 'newsapi' in module_path:
+                return mock_news_fetcher
+            return MagicMock()
+        self.mock_import_module.side_effect = import_side_effect
+
+        # Mock LLM Analyzer
+        mock_llm_analyzer = MagicMock()
+        mock_llm_analyzer.analyze_sentiment.return_value = {'score': 0.9}
+
+        analyzer = SentimentAnalyzer(llm_analyzer=mock_llm_analyzer)
+
+        # Act
+        result = analyzer.get_fused_sentiment(asset_slug="bitcoin")
+
+        # Assert
+        # Should use LLM score (0.9) instead of fetcher score (0.5)
+        self.assertEqual(result['fused_score'], 0.9)
+        mock_llm_analyzer.analyze_sentiment.assert_called_once()
+
 if __name__ == '__main__':
     unittest.main()
