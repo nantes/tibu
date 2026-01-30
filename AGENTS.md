@@ -264,12 +264,13 @@ ollama pull llama3
 31. **Whale Alert Integration:** Se integró el sentido `whale_alert` utilizando la API de Whale Alert. Este analizador detecta grandes flujos netos de transacciones hacia/desde exchanges (Inflow = Bearish, Outflow = Bullish). Incluye `WhaleAlertFetcher` con reintentos y configuración de pesos en `config.json`.
 32. **Telegram Notifications (Observability):** Se implementó un sistema de notificaciones vía Telegram (`src/notification/telegram_bot.py`). Notifica eventos críticos: Ejecución de operaciones (Real/Paper), activación del Circuit Breaker y Fallos Críticos del sistema. Se utiliza `threading` para enviar mensajes de forma asíncrona (non-blocking) y se reintenta automáticamente en caso de fallo de red.
 33. **Discord Notifications (Observability):** Se implementó soporte para notificaciones vía Discord Webhooks (`src/notification/discord_bot.py`). Complementa el sistema de notificaciones permitiendo enviar alertas a canales de Discord. Funciona en paralelo con Telegram y utiliza `threading` para no bloquear el ciclo principal.
+34. **Dashboard de Control (Observability):** Se implementó una interfaz web basada en Streamlit (`src/dashboard/app.py`) para visualizar métricas, historial de operaciones, curva de equidad simulada y datos de mercado. Incluye script `run_dashboard.sh` para fácil lanzamiento.
 
 ### 🛠️ Technical Debt
 *   *None identified at this moment.*
 
 ### 🚀 Future Roadmap (Profitability Improvements)
-*   **Dashboard de Control:** Crear una interfaz web (Streamlit/FastAPI) para visualizar métricas y logs en tiempo real.
+*   **Multi-Model LLM Support:** Implementar arquitectura agnóstica de API para soporte de múltiples proveedores (Ollama, OpenAI, Gemini, Qwen), permitiendo failover y selección dinámica de modelo.
 
 ---
 

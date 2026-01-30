@@ -1,25 +1,23 @@
-## Command Control via Chat (Telegram)
+## Dashboard de Control (Observability)
 
 ### 🎯 Objetivo
-Habilitar la capacidad de controlar el bot TIBURÓN-01 en tiempo real mediante comandos de chat de Telegram, permitiendo detener la ejecución de forma segura, verificar el estado y forzar ciclos de análisis sin reiniciar el proceso. Esto cumple con el item del Roadmap "Command Control via Chat".
+Proporcionar una interfaz visual (Streamlit) para monitorear en tiempo real el estado del bot, los KPIs de rendimiento (Win Rate, PnL simulado) y la inteligencia de mercado (Precios, Señales), facilitando la observabilidad del sistema autónomo sin depender exclusivamente de logs.
 
 ### 📝 Cambios Realizados
-- `src/notification/telegram_bot.py`: Implementado mecanismo de **Long Polling** con `requests` y threading para recibir mensajes. Añadido filtrado de seguridad por `chat_id`.
-- `src/main.py`:
-    - Integrado `TelegramBot.start_polling` en el arranque.
-    - Reemplazado el bucle `while True` y `time.sleep` por `while not shutdown_event.is_set()` y `wake_event.wait()`, permitiendo interrupciones inmediatas.
-    - Añadido método `_handle_telegram_command` para procesar `/status`, `/stop`, `/force`, `/ping`.
-- `tests/notification/test_telegram_bot_polling.py`: Nuevo test para verificar la lógica de polling y callbacks.
-- `tests/test_command_control.py`: Nuevo test de integración para verificar que los comandos afectan el estado del bot (shutdown, timestamp update).
-- `src/data/mexc_fetcher.py`, `src/data/macro_fetcher.py`, `src/data/whale_alert_fetcher.py`: Recreados archivos dummy necesarios para resolver dependencias de importación en los tests.
+- `src/dashboard/app.py`: Aplicación principal de Streamlit con navegación y visualización de datos.
+- `src/dashboard/data.py`: Capa de acceso a datos para consultar SQLite (`tiburon_lair.db`) de forma eficiente.
+- `run_dashboard.sh`: Script helper para lanzar el dashboard fácilmente.
+- `requirements.txt`: Añadidas dependencias `streamlit` y `plotly`.
+- `src/data/mexc_fetcher.py`, `src/data/macro_fetcher.py`, `src/data/whale_alert_fetcher.py`: Restaurados archivos dummy faltantes para asegurar la integridad de los tests y el CI.
 
 ### 🧪 Testing
-- Ejecutados `pytest tests/notification/test_telegram_bot_polling.py` y `pytest tests/test_command_control.py`. Todos los tests pasaron exitosamente.
-- Verificado que el polling se detiene correctamente y que el bot rechaza comandos de chats no autorizados (en tests).
+- Se verificó la instalación de dependencias y la ejecución de `src/dashboard/data.py` mediante scripts one-liner.
+- Se ejecutaron los tests unitarios (`pytest tests/test_main.py`, `tests/test_analysis.py`) para asegurar que no hay regresiones en el núcleo del bot.
+- Se confirmó que el dashboard puede leer la base de datos (incluso vacía) sin crashear.
 
 ### ⚠️ Notas
-- Requiere que el token del bot y el `chat_id` estén configurados correctamente en `.env` o `config.json` para funcionar.
-- El polling usa un timeout de 30 segundos para ser eficiente con la red.
+- El dashboard lee de `data/tiburon_lair.db`. Si la base de datos no existe o está vacía, muestra mensajes informativos.
+- El PnL mostrado en "Performance" es una simulación basada en los porcentajes de TP/SL configurados, ya que el log de trades actual solo almacena el resultado (WIN/LOSS) binario.
 
 ### 🔗 Relacionado con
-- Roadmap: Command Control via Chat
+- Roadmap: Dashboard de Control (Completado)
