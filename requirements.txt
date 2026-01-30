@@ -17,3 +17,5 @@ yfinance
 psutil
 pytrends
 lxml
+anthropic
+google-generativeai
