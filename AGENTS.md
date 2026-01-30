@@ -284,9 +284,10 @@ ollama pull llama3
 51. **Backtest Engine Modularization:** Se refactorizó `shark_tank/run_backtest.py` convirtiéndolo en un módulo reutilizable `src/backtesting/engine.py` con la clase `BacktestEngine`. Se implementó `BacktestConfigManager` para permitir la inyección de parámetros y overrides de configuración (ej. `db_path`). Esto repara la funcionalidad de backtest que estaba rota por referencias obsoletas a `optimizer.py` y habilita la futura implementación de "Adaptive Strategy Selection" permitiendo al MetaAgent ejecutar simulaciones programáticas.
 
 52. **Backtest Unit Tests:** Se creó `tests/backtesting/test_engine.py` cubriendo `BacktestEngine` y `BacktestConfigManager`. Esto permitió detectar y corregir un bug en `ConfluenceStrategy` (`AttributeError` en `ConfigManager`), mejorando la estabilidad del sistema. Se eliminaron tests obsoletos (`test_optimizer.py`, `test_system_integrity.py`).
+53. **Legacy Test Cleanup (TiburonBot & Circuit Breaker):** Se reescribió completamente `tests/test_main.py` para proporcionar una cobertura exhaustiva del bucle principal de `TiburonBot`, incluyendo inicialización, ciclos ligeros, ciclos de análisis completos (mocking de fetchers, señales y ejecución) y comandos de Telegram. Se corrigió `tests/test_circuit_breaker.py` que sufría de timeouts debido a un mocking incorrecto de `wake_event`. Además, se solucionó un `OverflowError` en el logging de `main.py` causado por tiempos infinitos en ciclos ligeros desactivados.
 
 ### 🛠️ Technical Debt
-*   **Legacy Test Cleanup:** Revisar y actualizar otros tests antiguos que puedan estar fallando por cambios arquitectónicos recientes (ej. `test_main.py`).
+*   **Legacy Data Fetcher Tests:** Revisar `tests/test_data_fetcher.py` y otros tests de datos para asegurar que reflejan la migración a MEXC y la eliminación de Binance, ya que algunos todavía usan mocks genéricos o antiguos.
 
 ### 🚀 Future Roadmap (Profitability Improvements)
 *   **Adaptive Strategy Selection:** Implementar lógica para que el Meta-Agent también pueda sugerir cambios en la estrategia general (ej. cambiar pesos de indicadores) basado en el régimen de mercado detectado y el rendimiento histórico.

@@ -193,7 +193,9 @@ class TiburonBot:
                         status_line = "Cacería en curso."
                     else:
                         full_cycle_min = round(time_to_full / 60)
-                        light_cycle_min = round(time_to_light / 60)
+                        light_cycle_min = "N/A"
+                        if time_to_light != float('inf'):
+                             light_cycle_min = round(time_to_light / 60)
                         status_line = f"Próximo ciclo completo en: {full_cycle_min} minutos. Próximo ciclo ligero en: {light_cycle_min} minutos."
                     logger.info(f"(heartbeat) - STATE: {self.status}. {status_line}")
 
