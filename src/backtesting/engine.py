@@ -84,7 +84,11 @@ class BacktestEngine:
 
     def _load_data(self):
         if not os.path.exists(self.data_path):
-            self.logger.critical(f"Master data file not found: {self.data_path}")
+            self.logger.warning(f"Master data file not found: {self.data_path}. Attempting to generate from DB...")
+            self._generate_data_from_db()
+
+        if not os.path.exists(self.data_path):
+            self.logger.critical(f"Failed to load or generate master data file: {self.data_path}")
             return
 
         try:
@@ -94,6 +98,103 @@ class BacktestEngine:
             self.logger.info(f"Historical ocean loaded: {len(self.df)} candles.")
         except Exception as e:
             self.logger.error(f"Error loading data from {self.data_path}: {e}")
+
+    def _generate_data_from_db(self):
+        """
+        Generates the master ocean CSV from the main database if it doesn't exist.
+        """
+        self.logger.info("Generating master data from database...")
+
+        # We need the real ConfigManager to get the source DB path
+        # BacktestConfigManager wraps it, but let's use the singleton directly
+        # to ensure we get the system-wide configuration
+        real_config = ConfigManager()
+        source_db_path = real_config.get_database_path()
+
+        if not os.path.exists(source_db_path):
+            self.logger.critical(f"Source database not found at {source_db_path}. Cannot generate data.")
+            return
+
+        try:
+            with sqlite3.connect(source_db_path) as conn:
+                # Determine target symbol
+                # Ideally this should be configurable, but backtest engine
+                # often runs for a specific asset.
+                target_slug = real_config.get_target_slug() or "bitcoin"
+                # Map to MEXC symbol
+                mexc_symbol = real_config.get_mexc_symbol(target_slug)
+
+                # Check if this symbol exists in DB
+                check_query = "SELECT COUNT(*) FROM market_data WHERE symbol = ?"
+                count = conn.execute(check_query, (mexc_symbol,)).fetchone()[0]
+
+                if count == 0:
+                    # Fallback: check what symbols ARE available
+                    available = pd.read_sql_query("SELECT DISTINCT symbol FROM market_data", conn)
+                    if not available.empty:
+                        mexc_symbol = available.iloc[0]['symbol']
+                        self.logger.warning(f"Target {target_slug} not found in DB. Fallback to first available: {mexc_symbol}")
+                    else:
+                        self.logger.error("No symbols found in market_data.")
+                        return
+
+                self.logger.info(f"Extracting data for {mexc_symbol} from {source_db_path}...")
+
+                query = "SELECT * FROM market_data WHERE symbol = ? ORDER BY timestamp ASC"
+                df = pd.read_sql_query(query, conn, params=(mexc_symbol,))
+
+                if df.empty:
+                    self.logger.error(f"No data found for {mexc_symbol}.")
+                    return
+
+                # Process DataFrame
+                df['datetime'] = pd.to_datetime(df['timestamp'], unit='s')
+                df.set_index('datetime', inplace=True)
+
+                # Calculate fused sentiment
+                weights = real_config.get_sentiment_fusion_weights()
+                s_w = weights.get('santiment', 0.5)
+                v_w = weights.get('vader', 0.5)
+
+                # Handle missing columns gracefully
+                if 'sentiment_santiment' not in df.columns: df['sentiment_santiment'] = 0
+                if 'sentiment_vader' not in df.columns: df['sentiment_vader'] = 0
+
+                df['sentiment_balance_total'] = (df['sentiment_santiment'].fillna(0) * s_w) + (df['sentiment_vader'].fillna(0) * v_w)
+
+                # Map columns expected by BacktestEngine
+                if 'funding_rate' in df.columns:
+                    df['funding_rates_aggregated'] = df['funding_rate']
+                else:
+                    df['funding_rates_aggregated'] = 0
+
+                # Default Fear & Greed if missing
+                if 'fear_greed' not in df.columns:
+                    df['fear_greed'] = 50
+
+                # Ecosystem: ethereum_close
+                eth_symbol = "ETHUSDT"
+                if mexc_symbol != eth_symbol:
+                     eth_df = pd.read_sql_query("SELECT timestamp, close FROM market_data WHERE symbol = ?", conn, params=(eth_symbol,))
+                     if not eth_df.empty:
+                         eth_df['datetime'] = pd.to_datetime(eth_df['timestamp'], unit='s')
+                         eth_df.set_index('datetime', inplace=True)
+                         eth_df = eth_df.rename(columns={'close': 'ethereum_close'})
+                         # Merge/Join
+                         df = df.join(eth_df['ethereum_close'], how='left')
+                         # Forward fill ETH price
+                         df['ethereum_close'] = df['ethereum_close'].ffill()
+
+                if 'ethereum_close' not in df.columns:
+                     df['ethereum_close'] = df['close'] # Neutralize ecosystem signal
+
+                # Save to CSV
+                os.makedirs(os.path.dirname(self.data_path), exist_ok=True)
+                df.to_csv(self.data_path)
+                self.logger.info(f"Generated {self.data_path} with {len(df)} rows.")
+
+        except Exception as e:
+            self.logger.error(f"Error generating data from DB: {e}", exc_info=True)
 
     def _setup_environment(self):
         """Prepares the backtest environment (DB, logging)."""

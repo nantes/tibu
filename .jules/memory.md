@@ -16,3 +16,14 @@
 - Automatizar la generación de `data/master_ocean.csv` desde la base de datos para que el optimizador siempre tenga datos frescos.
 
 ---
+
+## Última Iteración: 2026-02-07
+### Tarea elegida: Backtest Data Self-Healing
+### Razón de elección: Resolver la deuda técnica crítica donde el motor de backtest fallaba si `data/master_ocean.csv` no existía, impidiendo la optimización de estrategias.
+### Cambios realizados:
+- `src/backtesting/engine.py`: Implementado el método `_generate_data_from_db`. Si el CSV de datos no se encuentra, el motor se conecta automáticamente a la base de datos principal (`data/tiburon_lair.db`), extrae el historial de precios y métricas (mapeando columnas y calculando sentimiento fusionado), y regenera el archivo CSV.
+- `tests/verify_data_generation.py`: Script de verificación temporal creado y ejecutado exitosamente para confirmar la generación de datos.
+### Problemas encontrados:
+- Falta de persistencia histórica del índice Fear & Greed en la base de datos, lo que obligó a usar un valor por defecto (50) en los datos regenerados. Se documentó como nueva deuda técnica.
+### Ideas para próximas iteraciones:
+- Añadir tabla o columna para historizar Fear & Greed y mejorar la fidelidad del backtest.
