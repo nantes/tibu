@@ -1,5 +1,22 @@
 # Memoria de Iteraciones
 
+## Última Iteración: 2026-01-30
+### Tarea elegida: Adaptive Strategy Selection (Meta-Agent Integration)
+### Razón de elección: Completar la visión del Meta-Agent como gestor centralizado, integrando la optimización de pesos que estaba aislada en un script separado.
+### Cambios realizados:
+- `src/learning/meta_agent.py`: Se implementó el método `optimize_strategy` integrando la lógica de algoritmos genéticos.
+- `src/main.py`: Se actualizó para usar `meta_agent.optimize_strategy()` y se eliminó la dependencia de `optimizer.py`.
+- `src/learning/optimizer.py`: Eliminado.
+- `tests/test_meta_agent.py`: Se añadieron pruebas unitarias para `optimize_strategy` mockeando `GeneticOptimizer` y `sqlite3`.
+### Problemas encontrados:
+- Falta de dependencias en el entorno (`pandas`, `pytest`, etc.), resuelto instalando `requirements.txt`.
+- Error de esquema en el test (`market_regime` column missing), resuelto actualizando `setUp`.
+### Ideas para próximas iteraciones:
+- Implementar optimización de *parámetros* de indicadores (ej. `rsi_len`) además de pesos, aunque requiere un motor de backtest más rápido.
+
+---
+# Memoria de Iteraciones
+
 ## Última Iteración: 2024-05-25
 ### Tarea elegida: Agent Intelligence Dashboard (Observability)
 ### Razón de elección: Mejorar la observabilidad del sistema mostrando las métricas que el Meta-Agent utiliza (Score, Drawdown) para tomar decisiones, facilitando la auditoría y depuración.

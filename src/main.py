@@ -51,7 +51,6 @@ from src.volatility.analyzer import get_normalized_atr, get_volatility_signal
 from src.broker.mexc_client import MexcBroker
 from src.risk.position_sizer import calculate_position_size
 from src.broker.position_manager import check_and_update_trades
-from src.learning.optimizer import adjust_weights
 from src.learning.meta_agent import MetaAgent
 from src.trade_recorder.recorder import record_trade
 from src.trade_recorder.performance_analyzer import analyze_performance
@@ -759,7 +758,7 @@ class TiburonBot:
 
                         # Run global tasks after all assets are processed (only if circuit breaker didn't trigger)
                         analyze_performance()
-                        adjust_weights()
+                        self.meta_agent.optimize_strategy()
                         self.meta_agent.optimize_roles()
 
                         cycle_duration = self.performance_monitor.stop_timer("full_cycle")
