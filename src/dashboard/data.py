@@ -1,6 +1,7 @@
 import sqlite3
 import pandas as pd
 import logging
+from datetime import datetime, timedelta, timezone
 from src.database.manager import DB_FILE
 
 logger = logging.getLogger(__name__)
@@ -72,3 +73,95 @@ def get_performance_metrics():
         'short_count': len(df[df['decision'] == 'SHORT']),
         'pending_count': len(df[df['outcome'] == 'PENDING'])
     }
+
+def get_llm_performance_metrics(lookback_days: int = 30) -> pd.DataFrame:
+    """
+    Analyzes the database to calculate performance metrics for each (Role, Provider, Model) tuple.
+    Returns a DataFrame with columns: [role, provider, model, total_trades, win_rate, max_drawdown, score]
+    """
+    try:
+        cutoff_date = (datetime.now(timezone.utc) - timedelta(days=lookback_days)).isoformat()
+
+        query = """
+        SELECT
+            l.role,
+            l.provider,
+            l.model,
+            t.outcome,
+            t.entry_price,
+            t.pnl_percent,
+            t.timestamp
+        FROM trade_log t
+        JOIN llm_analysis_logs l ON t.session_id = l.session_id
+        WHERE t.timestamp >= ?
+          AND t.outcome IN ('WIN', 'LOSS')
+        """
+
+        with get_connection() as conn:
+            df = pd.read_sql_query(query, conn, params=(cutoff_date,))
+
+        if df.empty:
+            return pd.DataFrame()
+
+        # Group by Role, Provider, Model
+        results = []
+        grouped = df.groupby(['role', 'provider', 'model'])
+
+        for (role, provider, model), group in grouped:
+            total_trades = len(group)
+            wins = len(group[group['outcome'] == 'WIN'])
+            losses = len(group[group['outcome'] == 'LOSS'])
+            win_rate = (wins / total_trades) if total_trades > 0 else 0.0
+
+            # --- Drawdown Calculation ---
+            # Sort by timestamp to ensure correct sequence
+            group_sorted = group.sort_values(by='timestamp')
+
+            equity = 1.0
+            peak = 1.0
+            max_drawdown = 0.0
+
+            for _, row in group_sorted.iterrows():
+                pnl = row['pnl_percent']
+
+                # Fallback for legacy data or missing PnL
+                if pd.isna(pnl):
+                    if row['outcome'] == 'WIN':
+                        pnl = 0.02 # Assume 2% win
+                    else:
+                        pnl = -0.01 # Assume 1% loss
+
+                equity *= (1 + pnl)
+
+                if equity > peak:
+                    peak = equity
+
+                drawdown = (equity - peak) / peak
+                if drawdown < max_drawdown:
+                    max_drawdown = drawdown
+
+            # Score: Win Rate weighted by volume (robustness) and penalized by Drawdown (risk)
+            # (1 + max_drawdown) is a factor <= 1 (since max_drawdown is negative)
+            risk_factor = max(0.0, 1.0 + max_drawdown)  # Ensure non-negative
+            volume_factor = (1 - 1 / (total_trades + 1))
+
+            score = win_rate * volume_factor * risk_factor
+
+            results.append({
+                "role": role,
+                "provider": provider,
+                "model": model,
+                "total_trades": total_trades,
+                "wins": wins,
+                "losses": losses,
+                "win_rate": round(win_rate * 100, 2), # Display as %
+                "max_drawdown": round(max_drawdown * 100, 2), # Display as %
+                "score": round(score, 4)
+            })
+
+        results_df = pd.DataFrame(results)
+        return results_df.sort_values(by=["role", "score"], ascending=[True, False])
+
+    except Exception as e:
+        logger.error(f"Error evaluating LLM performance: {e}")
+        return pd.DataFrame()
