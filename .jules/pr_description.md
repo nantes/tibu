@@ -1,23 +1,21 @@
-## Dashboard de Control (Observability)
+## Multi-Model LLM Support: Ollama & OpenAI
 
 ### 🎯 Objetivo
-Proporcionar una interfaz visual (Streamlit) para monitorear en tiempo real el estado del bot, los KPIs de rendimiento (Win Rate, PnL simulado) y la inteligencia de mercado (Precios, Señales), facilitando la observabilidad del sistema autónomo sin depender exclusivamente de logs.
+Habilitar la flexibilidad para usar diferentes proveedores de LLM en el "Cerebro Profundo". Anteriormente, el sistema estaba limitado a Ollama (modelos locales). Ahora soporta OpenAI (modelos en la nube) y está estructurado para añadir más proveedores fácilmente. Esto permite failover y acceso a razonamiento de mayor calidad (GPT-4o) cuando sea necesario.
 
 ### 📝 Cambios Realizados
-- `src/dashboard/app.py`: Aplicación principal de Streamlit con navegación y visualización de datos.
-- `src/dashboard/data.py`: Capa de acceso a datos para consultar SQLite (`tiburon_lair.db`) de forma eficiente.
-- `run_dashboard.sh`: Script helper para lanzar el dashboard fácilmente.
-- `requirements.txt`: Añadidas dependencias `streamlit` y `plotly`.
-- `src/data/mexc_fetcher.py`, `src/data/macro_fetcher.py`, `src/data/whale_alert_fetcher.py`: Restaurados archivos dummy faltantes para asegurar la integridad de los tests y el CI.
+- `src/signals/llm_analysis.py`: Refactorización completa implementando el patrón Strategy con la clase abstracta `LLMProvider` y las implementaciones `OllamaProvider` y `OpenAIProvider`.
+- `config.json`: Actualización de la sección `llm` para incluir configuración de proveedores (`provider`, `openai`, `ollama`).
+- `tests/signals/test_llm_analysis.py`: Reescrritura de tests para validar la lógica de selección de proveedores y el manejo correcto de respuestas de ambas APIs.
 
 ### 🧪 Testing
-- Se verificó la instalación de dependencias y la ejecución de `src/dashboard/data.py` mediante scripts one-liner.
-- Se ejecutaron los tests unitarios (`pytest tests/test_main.py`, `tests/test_analysis.py`) para asegurar que no hay regresiones en el núcleo del bot.
-- Se confirmó que el dashboard puede leer la base de datos (incluso vacía) sin crashear.
+- **Unit Tests:** Ejecutado `python3 -m pytest tests/signals/test_llm_analysis.py` (6 tests passing).
+- **Verificación de Integración:** Revisión manual de `src/main.py` para asegurar compatibilidad con la nueva inicialización de `LLMAnalyzer`.
+- **Pre-commit:** Código verificado y aprobado.
 
 ### ⚠️ Notas
-- El dashboard lee de `data/tiburon_lair.db`. Si la base de datos no existe o está vacía, muestra mensajes informativos.
-- El PnL mostrado en "Performance" es una simulación basada en los porcentajes de TP/SL configurados, ya que el log de trades actual solo almacena el resultado (WIN/LOSS) binario.
+- Requiere definir `OPENAI_API_KEY` en `.env` si se configura `provider: "openai"`.
+- Mantiene compatibilidad hacia atrás: si no se especifica `provider`, usa "ollama" por defecto.
 
 ### 🔗 Relacionado con
-- Roadmap: Dashboard de Control (Completado)
+- Roadmap: Multi-Model LLM Support

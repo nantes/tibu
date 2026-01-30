@@ -265,12 +265,14 @@ ollama pull llama3
 32. **Telegram Notifications (Observability):** Se implementó un sistema de notificaciones vía Telegram (`src/notification/telegram_bot.py`). Notifica eventos críticos: Ejecución de operaciones (Real/Paper), activación del Circuit Breaker y Fallos Críticos del sistema. Se utiliza `threading` para enviar mensajes de forma asíncrona (non-blocking) y se reintenta automáticamente en caso de fallo de red.
 33. **Discord Notifications (Observability):** Se implementó soporte para notificaciones vía Discord Webhooks (`src/notification/discord_bot.py`). Complementa el sistema de notificaciones permitiendo enviar alertas a canales de Discord. Funciona en paralelo con Telegram y utiliza `threading` para no bloquear el ciclo principal.
 34. **Dashboard de Control (Observability):** Se implementó una interfaz web basada en Streamlit (`src/dashboard/app.py`) para visualizar métricas, historial de operaciones, curva de equidad simulada y datos de mercado. Incluye script `run_dashboard.sh` para fácil lanzamiento.
+35. **Multi-Model LLM Support (Flexibility):** Se refactorizó `src/signals/llm_analysis.py` implementando el patrón Strategy con `LLMProvider`. Ahora soporta **OpenAI** (GPT-4o, etc.) además de **Ollama** (Llama 3), configurable vía `config.json`. Esto permite usar modelos más potentes en la nube o modelos locales según disponibilidad y preferencia.
 
 ### 🛠️ Technical Debt
 *   *None identified at this moment.*
 
 ### 🚀 Future Roadmap (Profitability Improvements)
-*   **Multi-Model LLM Support:** Implementar arquitectura agnóstica de API para soporte de múltiples proveedores (Ollama, OpenAI, Gemini, Qwen), permitiendo failover y selección dinámica de modelo.
+*   **Advanced LLM Reasoning Chains:** Implementar cadenas de pensamiento (CoT) más complejas o múltiples agentes LLM especializados (ej. un agente para riesgo, otro para sentimiento) que debatan antes de la decisión final.
+*   **Support for Anthropic/Gemini:** Extender `LLMProvider` para soportar APIs de Anthropic (Claude) y Google Gemini.
 
 ---
 
