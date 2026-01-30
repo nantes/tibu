@@ -1,25 +1,22 @@
-## Refactor: Migrate from google-generativeai to google-genai SDK
+## Restoration of Missing Data Fetchers
 
 ### 🎯 Objetivo
-Migrar la integración de Google Gemini de la librería obsoleta `google-generativeai` al nuevo SDK oficial `google-genai`. Esto resuelve la deuda técnica identificada y elimina advertencias de deprecación futuras.
+Restaurar los archivos `src/data/macro_fetcher.py` y `src/data/mexc_fetcher.py` que, según `AGENTS.md` y `EcosystemAnalyzer`, deberían existir pero estaban ausentes. Esto corrige `ImportError` en el análisis de correlación y cumple con la documentación del sistema.
 
 ### 📝 Cambios Realizados
-- `requirements.txt`: Reemplazo de dependencia `google-generativeai` -> `google-genai`.
-- `src/signals/llm_analysis.py`:
-    - Actualización de imports (`from google import genai`).
-    - Inicialización de cliente usando `genai.Client`.
-    - Uso de `types.GenerateContentConfig` para solicitar respuestas en JSON.
-- `tests/test_new_llm_providers.py`:
-    - Actualización de fixtures y mocks para simular `genai.Client` y `models.generate_content`.
+- `src/data/macro_fetcher.py`: Implementado fetcher de datos macro (S&P500, DXY) usando `yfinance`.
+- `src/data/mexc_fetcher.py`: Implementado fetcher de velas OHLCV para MEXC usando `requests`.
+- `.gitignore`: Corregido bug donde `data/` ignoraba recursivamente `src/data/`. Cambiado a `/data/`.
+- `tests/data/test_macro_fetcher.py`: Tests unitarios para macro fetcher.
+- `tests/data/test_mexc_fetcher.py`: Tests unitarios para MEXC fetcher.
 
 ### 🧪 Testing
-- Se ejecutaron los tests unitarios en `tests/test_new_llm_providers.py`.
-- Resultado: 5 tests pasaron exitosamente (incluyendo verificación de flujo normal y fallback).
+- Ejecutado `tests/correlation/test_correlation_analyzer.py`: PASA (antes fallaba por ImportError).
+- Ejecutados nuevos tests en `tests/data/`: PASAN.
 
 ### ⚠️ Notas
-- Este es un cambio de dependencia interna. La interfaz de `LLMAnalyzer` no cambia.
-- Requiere reinstalar dependencias (`pip install -r requirements.txt`).
+- Se detectó que `.gitignore` estaba mal configurado para la estructura del proyecto.
 
 ### 🔗 Relacionado con
-- Technical Debt: Google GenAI Deprecation (Resuelto)
-- Roadmap: N/A
+- Technical Debt: Restauración de archivos faltantes.
+- Recent Fixes: Item 38.

@@ -1,6 +1,23 @@
 # Memoria de Iteraciones
 
 ## Última Iteración: [CURRENT_DATE]
+### Tarea elegida: Restoration of Missing Data Fetchers
+### Razón de elección: Resolver discrepancia crítica entre documentación/código y realidad (archivos faltantes) que causaba errores en `EcosystemAnalyzer`.
+### Cambios realizados:
+- `src/data/macro_fetcher.py`: Re-implementación usando `yfinance` para datos macro.
+- `src/data/mexc_fetcher.py`: Re-implementación usando `requests` para velas de MEXC.
+- `.gitignore`: Corrección de `data/` a `/data/` para permitir trackear `src/data/`.
+- `tests/data/`: Añadidos tests unitarios para los nuevos fetchers.
+### Problemas encontrados:
+- `.gitignore` estaba ignorando incorrectamente el código fuente en `src/data/`.
+### Ideas para próximas iteraciones:
+- Implementar "Advanced LLM Reasoning Chains".
+- Migrar completamente `price_fetcher` para usar `mexc_fetcher` si se desea eliminar dependencia de Binance.
+
+---
+# Memoria de Iteraciones
+
+## Última Iteración: [CURRENT_DATE]
 ### Tarea elegida: Migrate to google-genai SDK
 ### Razón de elección: Resolver deuda técnica prioritaria para eliminar advertencias de deprecación y asegurar estabilidad futura.
 ### Cambios realizados:
