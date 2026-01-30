@@ -1,6 +1,23 @@
 # Memoria de Iteraciones
 
 ## Última Iteración: [CURRENT_DATE]
+### Tarea elegida: Multi-Model Agent Debate
+### Razón de elección: Completar el siguiente paso lógico en el roadmap para mejorar la inteligencia del bot, permitiendo la especialización de modelos por tarea.
+### Cambios realizados:
+- `src/signals/llm_analysis.py`: Refactorizado `LLMAnalyzer` para soportar múltiples instancias de proveedores y selección dinámica por rol (`_get_provider_for_role`). Actualizada lógica de inicialización para manejar defaults de proveedores correctamente.
+- `config.json`: Añadida sección `agent_roles` en la configuración LLM.
+- `tests/test_agentic_reasoning.py`: Añadido test unitario para verificar la asignación correcta de proveedores en la cadena de razonamiento.
+- `AGENTS.md`: Movido item de roadmap a Recent Fixes.
+### Problemas encontrados:
+- La lógica inicial de `_initialize_provider` causaba una regresión donde el modelo default "llama3" sobrescribía los defaults específicos de proveedores como Anthropic. Se corrigió priorizando la configuración del proveedor si el modelo solicitado era el genérico.
+- Hubo confusión inicial con la instalación de `requests` en el entorno de test, resuelto asegurando el uso del mismo intérprete python.
+### Ideas para próximas iteraciones:
+- Implementar "Dynamic Role Evolution" (Roadmap).
+
+---
+# Memoria de Iteraciones
+
+## Última Iteración: [CURRENT_DATE]
 ### Tarea elegida: Restoration of Whale Alert Fetcher
 ### Razón de elección: Resolver un bug crítico/deuda técnica donde un archivo importado (`src/data/whale_alert_fetcher.py`) estaba ausente del sistema de archivos, impidiendo la ejecución correcta.
 ### Cambios realizados:

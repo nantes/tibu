@@ -272,12 +272,13 @@ ollama pull llama3
 39. **Migrate price_fetcher to MEXC:** `src/data/price_fetcher.py` fue refactorizado para utilizar `src/data/mexc_fetcher.py`, eliminando la dependencia de la API de Binance. Esto consolida la obtención de precios en la plataforma de ejecución (MEXC), garantizando mayor consistencia entre señales y ejecución. Se añadió `get_ticker_price` a `mexc_fetcher` y se actualizaron los tests.
 40. **Advanced LLM Reasoning Chains (Agentic Mode):** Se implementó una cadena de razonamiento multi-agente en `LLMAnalyzer`. Ahora soporta un modo "agentic" (configurable en `config.json`) donde tres agentes especializados (Gestor de Riesgo, Analista de Crecimiento y Gestor de Portafolio) debaten secuencialmente para generar una señal final más robusta y fundamentada.
 41. **Restoration of Whale Alert Fetcher:** Se reimplementó `src/data/whale_alert_fetcher.py` que estaba ausente a pesar de estar referenciado en `main.py` y `AGENTS.md`. Incluye manejo de API key desde `.env` y lógica de reintentos robusta. Se añadieron tests unitarios en `tests/data/test_whale_alert_fetcher.py` y se actualizó `.env.example`.
+42. **Multi-Model Agent Debate:** Implementada la capacidad de asignar proveedores de LLM específicos (OpenAI, Anthropic, Ollama, Gemini) a cada rol de la cadena de razonamiento (Riesgo, Crecimiento, Portafolio) vía `config.json`, permitiendo un debate real entre modelos especializados.
 
 ### 🛠️ Technical Debt
 *   **Ninguna deuda técnica crítica identificada actualmente.**
 
 ### 🚀 Future Roadmap (Profitability Improvements)
-*   **Multi-Model Agent Debate:** Permitir asignar diferentes modelos de LLM (ej. Claude 3 Opus para Riesgo, GPT-4o para Crecimiento) a cada agente de la cadena de razonamiento para maximizar sus fortalezas específicas.
+*   **Dynamic Role Evolution:** Implementar un meta-agente que pueda modificar la asignación de roles en tiempo real basándose en el rendimiento pasado de los modelos en cada tarea.
 
 ---
 

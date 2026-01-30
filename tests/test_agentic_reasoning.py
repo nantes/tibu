@@ -115,3 +115,51 @@ def test_execute_reasoning_chain_fallback(mock_config_manager, mock_llm_provider
          assert result["decision"] == "FALLBACK_SUCCESS"
          # Verify that generate was called once (by the fallback)
          assert mock_llm_provider.generate.call_count == 1
+
+def test_multi_model_debate(mock_config_manager, mock_os_path_exists):
+    """
+    Test that different providers are used for different steps in the chain.
+    """
+    # Setup Config with multi-model settings
+    mock_instance = mock_config_manager.return_value
+    mock_instance.get_llm_config.return_value = {
+        "provider": "ollama",
+        "model": "llama3",
+        "reasoning_mode": "agentic",
+        "agent_roles": {
+            "risk_analyst": { "provider": "anthropic", "model": "claude-3-opus" },
+            "growth_analyst": { "provider": "openai", "model": "gpt-4" },
+            "portfolio_manager": { "provider": "ollama", "model": "llama3" }
+        }
+    }
+
+    # Mock the providers classes
+    with patch("src.signals.llm_analysis.AnthropicProvider") as MockAnthropic, \
+         patch("src.signals.llm_analysis.OpenAIProvider") as MockOpenAI, \
+         patch("src.signals.llm_analysis.OllamaProvider") as MockOllama:
+
+        # Instantiate instances
+        anthropic_instance = MockAnthropic.return_value
+        openai_instance = MockOpenAI.return_value
+        ollama_instance = MockOllama.return_value
+
+        # Mock generate responses
+        anthropic_instance.generate.return_value = {"risk_level": 8, "major_concerns": [], "bearish_scenarios": "Panic"}
+        openai_instance.generate.return_value = {"opportunity_level": 2, "major_catalysts": [], "bullish_scenarios": "None"}
+        ollama_instance.generate.return_value = {"decision": "SHORT", "confidence": 0.9, "reasoning": "Bearish consensus"}
+
+        analyzer = LLMAnalyzer()
+        result = analyzer.execute_reasoning_chain({})
+
+        # Verify correct providers were initialized
+        MockAnthropic.assert_called_with(api_key=None, model="claude-3-opus")
+        MockOpenAI.assert_called_with(api_key=None, model="gpt-4")
+        # Ollama is called for default (init) and portfolio manager. Note: calls are cumulative.
+        assert MockOllama.call_count >= 1
+
+        # Verify generate calls on specific instances
+        anthropic_instance.generate.assert_called_once()
+        openai_instance.generate.assert_called_once()
+        ollama_instance.generate.assert_called_once()
+
+        assert result["decision"] == "SHORT"

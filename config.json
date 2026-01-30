@@ -53,6 +53,20 @@
         "ollama": {
             "base_url": "http://localhost:11434/api/generate",
             "model": "llama3"
+        },
+        "agent_roles": {
+            "risk_analyst": {
+                "provider": "ollama",
+                "model": "llama3"
+            },
+            "growth_analyst": {
+                "provider": "ollama",
+                "model": "llama3"
+            },
+            "portfolio_manager": {
+                "provider": "ollama",
+                "model": "llama3"
+            }
         }
     },
     "full_cycle_interval_seconds": 60,
