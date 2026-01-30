@@ -18,4 +18,4 @@ psutil
 pytrends
 lxml
 anthropic
-google-generativeai
+google-genai
