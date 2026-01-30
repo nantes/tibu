@@ -19,6 +19,7 @@
         "initial_balance_usdt": 10000.0
     },
     "mexc_recv_window": 5000,
+    "sensory_health_threshold": 0.5,
     "llm": {
         "model": "llama3",
         "enabled": true
