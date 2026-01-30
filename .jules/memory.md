@@ -5,13 +5,27 @@ Este archivo es la memoria persistente del agente. LEER al inicio, ESCRIBIR al f
 ---
 
 ## Próxima Iteración Pendiente
-- Roadmap: Datos Alternativos (Google Trends).
+- Roadmap: Whale Alert Integration.
 
 ---
 
 ## Historial de Iteraciones
 
-## Última Iteración: 2026-02-04
+## Última Iteración: 2026-02-05
+### Tarea elegida: Dummy Fetchers (Technical Debt)
+### Razón de elección: Los fetchers dummy (`mexc_fetcher`, `macro_fetcher`) causaban riesgos de "Garbage In" y posibles fallos en tiempo de ejecución al ser utilizados por componentes críticos (`main.py`, `EcosystemAnalyzer`).
+### Cambios realizados:
+- `src/data/mexc_fetcher.py`: Implementado fetcher real de velas usando API pública de MEXC (endpoint `/api/v3/klines`). Mapea automáticamente '1h' a '60m' y devuelve DataFrame con índice UTC.
+- `src/data/macro_fetcher.py`: Implementado fetcher real de datos macro usando `yfinance`. Normaliza nombres de columnas y asegura zona horaria UTC.
+- `tests/data/test_mexc_fetcher.py`: Tests unitarios validando lógica de mapeo, manejo de errores y reintentos.
+- `tests/data/test_macro_fetcher.py`: Tests unitarios validando integración con `yfinance`.
+### Problemas encontrados:
+- Los tests fallaron inicialmente porque `pytest` no encontraba `pandas`, aunque estaba instalado. Se resolvió usando `python3 -m pytest` para asegurar el uso del entorno correcto.
+- El test de reintentos falló porque el mock lanzaba `Exception` genérica en lugar de `RequestException`, evitando que el decorador `retry_with_backoff` capturara el error. Se corrigió el test para simular `requests.exceptions.RequestException`.
+### Ideas para próximas iteraciones:
+- Añadir validación de integridad de datos más profunda (ej. gaps en velas).
+
+## Iteración Anterior: 2026-02-04
 ### Tarea elegida: Cleanup of Deprecated Scripts (Technical Debt)
 ### Razón de elección: Eliminar código muerto y scripts obsoletos (`run_backtest.py`, `optimize.py`) detectados en el directorio raíz para reducir la confusión y mantener la higiene del proyecto.
 ### Cambios realizados:
