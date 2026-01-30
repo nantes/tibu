@@ -171,19 +171,19 @@ Uses `pandas-ta` to calculate:
 
 For optimal performance of the `LLM Sense` ("Cerebro Profundo") using Ollama, select the model that best fits your hardware constraints.
 
-### 5.1 Scenario A: Nvidia RTX 2070 (8GB VRAM) + 32GB System RAM
+### 5.1 Scenario A: Nvidia RTX 2070 Super (8GB VRAM) + 32GB System RAM
 *   **Bottleneck:** 8GB VRAM is the limit for fast, GPU-only inference.
-*   **Recommended Model:** `llama3:8b` (Quantized 4-bit or 8-bit).
-    *   *Performance:* Extremely fast (fully loaded on GPU).
-*   **Alternative (Slower but Smarter):** `llama3:8b-fp16` or `mistral:7b`.
-    *   *Note:* If you try to run a 70B model, it will offload layers to your 32GB System RAM, causing inference speed to drop from tokens/sec to tokens/minute. Not recommended for live trading.
+*   **Recommended Model:** `qwen2.5:7b` or `llama3.1:8b` (Quantized).
+    *   *Performance:* Extremely fast and efficient. `qwen2.5:7b` is particularly strong in reasoning benchmarks for its size.
+*   **Alternative (Slower but Smarter):** `mistral-nemo:12b` (might require partial offloading to RAM).
+    *   *Note:* Avoid models >14B parameters unless you accept slow CPU offloading.
 
-### 5.2 Scenario B: MacBook Pro (M-Series) with 20GB+ Unified Memory
+### 5.2 Scenario B: Mac Pro / MacBook Pro (M-Series) with 20GB+ Unified Memory
 *   **Advantage:** Unified Memory allows the GPU to access a larger pool of RAM.
-*   **Recommended Model:** `llama3:8b` or `gemma2:9b`.
-    *   *Performance:* Blazing fast on Metal.
-*   **Power User Choice:** `mixtral:8x7b-quantized` (if 24GB+ RAM available).
-    *   *Note:* Mixtral provides superior reasoning ("Mixture of Experts") but requires significant memory. If you have exactly 20-24GB, stick to the 8B/9B class models for stability.
+*   **Recommended Model:** `qwen2.5:14b`.
+    *   *Performance:* excellent balance of speed and intelligence. Fits comfortably in 20GB RAM.
+*   **Power User Choice:** `qwen2.5:32b` (requires ~20GB VRAM, ideal for 24GB+ systems).
+    *   *Note:* Qwen 2.5 32B rivals GPT-4 in many coding/reasoning tasks and is the "Apex Predator" choice if hardware permits.
 
 ### 5.3 Quick Setup (Ollama)
 ```bash
@@ -254,14 +254,14 @@ ollama pull llama3
 22. **Estabilidad de Entorno:** Se restauraron implementaciones dummy para `mexc_fetcher` y `macro_fetcher` que causaban errores de importación en pruebas, asegurando la integridad del CI/CD.
 23. **Santiment Batch Fetching (Performance):** Implementación de `get_batch_metrics` con queries GraphQL combinadas y alias dinámicos para descargar métricas de múltiples activos (chunks de 5) en una sola petición, reduciendo drásticamente la latencia en entornos multi-activo.
 24. **Global Circuit Breaker (Systemic Defense):** Implementación de un mecanismo de "Circuit Breaker" en el bucle principal. Si la tasa de fallos de análisis de activos supera el umbral configurado (ej. 30%), el bot aborta el ciclo completo y entra en modo de enfriamiento, protegiendo contra fallos sistémicos de API o datos.
+25. **Genetic Algorithm Optimization (Evolutionary Learning):** Se reemplazó la heurística simple de ajuste de pesos en `optimizer.py` por un `GeneticOptimizer` completo. Este módulo utiliza algoritmos genéticos (selección, cruce, mutación) para evolucionar los pesos de la estrategia basándose en el historial de operaciones (`trade_log`), optimizando para maximizar victorias y minimizar pérdidas de manera mucho más efectiva y global.
 
 ### 🛠️ Technical Debt
 *   **Performance Scaling:** Monitor CPU usage for 50+ assets analysis (API limit solved).
 
 ### 🚀 Future Roadmap (Profitability Improvements)
 *   **Alternative Data ("The Satellite"):** Integrate Google Trends and Whale movements (Whale Alert API) as new senses.
-*   **LLM Sentiment:** Integrate a GPT-4o mini analyzer for News headlines to get higher quality sentiment than VADER.
-*   **Auto-Optimization:** Make `adjust_weights` more aggressive or use a Genetic Algorithm to find better regime-based parameters automatically.
+*   **LLM Sentiment:** Integrate local Ollama models (e.g., Qwen 2.5) for News headlines analysis to surpass VADER's accuracy without API costs.
 
 ---
 
