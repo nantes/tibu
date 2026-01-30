@@ -3,21 +3,156 @@ import json
 import os
 import requests
 import re
+from abc import ABC, abstractmethod
 from src.config.manager import ConfigManager
 from src.utils.decorators import retry_with_backoff
 
 logger = logging.getLogger(__name__)
 
-OLLAMA_URL = "http://localhost:11434/api/generate"
 MOCK_FILE = "data/llm_mock_response.json"
+
+class LLMProvider(ABC):
+    """
+    Abstract base class for LLM providers.
+    """
+    @abstractmethod
+    def generate(self, prompt: str) -> dict:
+        """
+        Sends a prompt to the LLM and returns a parsed dictionary response.
+        """
+        pass
+
+class OllamaProvider(LLMProvider):
+    def __init__(self, base_url: str, model: str):
+        self.base_url = base_url
+        self.model = model
+
+    @retry_with_backoff(retries=2, backoff_in_seconds=1)
+    def _send_request(self, payload: dict) -> dict:
+        response = requests.post(self.base_url, json=payload, timeout=30)
+        response.raise_for_status()
+        return response.json()
+
+    def generate(self, prompt: str) -> dict:
+        try:
+            payload = {
+                "model": self.model,
+                "prompt": prompt,
+                "stream": False,
+                "format": "json"
+            }
+
+            result = self._send_request(payload)
+            raw_response = result.get("response", "{}")
+
+            # Intentar extraer bloque JSON si está envuelto en markdown
+            json_match = re.search(r'```json\s*(.*?)\s*```', raw_response, re.DOTALL)
+            if json_match:
+                cleaned_response = json_match.group(1)
+            else:
+                cleaned_response = raw_response.strip()
+                if cleaned_response.startswith('```') and cleaned_response.endswith('```'):
+                     cleaned_response = cleaned_response[3:-3].strip()
+                     if cleaned_response.startswith('json'):
+                         cleaned_response = cleaned_response[4:].strip()
+
+            return json.loads(cleaned_response)
+
+        except requests.exceptions.RequestException as e:
+            logger.warning(f"Ollama no disponible: {e}")
+            raise
+        except json.JSONDecodeError as e:
+            logger.error(f"Error decodificando respuesta JSON de Ollama: {e}")
+            raise
+
+class OpenAIProvider(LLMProvider):
+    def __init__(self, api_key: str, model: str):
+        self.api_key = api_key
+        self.model = model
+        self.url = "https://api.openai.com/v1/chat/completions"
+
+    @retry_with_backoff(retries=2, backoff_in_seconds=1)
+    def generate(self, prompt: str) -> dict:
+        if not self.api_key:
+            raise ValueError("OpenAI API Key is missing.")
+
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {self.api_key}"
+        }
+
+        # Enforce JSON mode if supported by model, or rely on system prompt
+        response_format = {"type": "json_object"} if "gpt" in self.model else None
+
+        payload = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": "You are a quantitative trading assistant. You must respond in valid JSON format."},
+                {"role": "user", "content": prompt}
+            ]
+        }
+        if response_format:
+            payload["response_format"] = response_format
+
+        try:
+            response = requests.post(self.url, headers=headers, json=payload, timeout=30)
+            response.raise_for_status()
+
+            result = response.json()
+            content = result['choices'][0]['message']['content']
+
+            # OpenAI usually returns clean JSON with json_object mode, but safety check
+            json_match = re.search(r'```json\s*(.*?)\s*```', content, re.DOTALL)
+            if json_match:
+                content = json_match.group(1)
+
+            return json.loads(content)
+
+        except requests.exceptions.RequestException as e:
+            logger.warning(f"OpenAI API error: {e}")
+            raise
+        except json.JSONDecodeError as e:
+            logger.error(f"Error decoding OpenAI JSON response: {e}")
+            raise
+
 
 class LLMAnalyzer:
     """
     Cerebro Profundo: Uses an LLM to perform high-level reasoning over market data.
+    Now supports multiple providers via the Singularity Protocol.
     """
-    def __init__(self, model="llama3"):
+    def __init__(self, model=None):
         self.config_manager = ConfigManager()
-        self.model = model
+
+        llm_config = self.config_manager.get_llm_config()
+
+        # Determine provider
+        self.provider_type = llm_config.get("provider", "ollama")
+
+        # Determine model (argument overrides config for backward compatibility, though config is preferred)
+        config_model = llm_config.get("model", "llama3")
+        self.model = model if model else config_model
+
+        self.provider = self._initialize_provider(llm_config)
+        logger.info(f"LLMAnalyzer initialized with provider: {self.provider_type}, model: {self.model}")
+
+    def _initialize_provider(self, config: dict) -> LLMProvider:
+        if self.provider_type == "openai":
+            openai_config = config.get("openai", {})
+            api_key = os.getenv("OPENAI_API_KEY") or openai_config.get("api_key")
+            # Model in specific config overrides general model
+            model = openai_config.get("model", self.model)
+            return OpenAIProvider(api_key=api_key, model=model)
+
+        elif self.provider_type == "ollama":
+            ollama_config = config.get("ollama", {})
+            base_url = ollama_config.get("base_url", "http://localhost:11434/api/generate")
+            model = ollama_config.get("model", self.model)
+            return OllamaProvider(base_url=base_url, model=model)
+
+        else:
+            logger.warning(f"Unknown provider '{self.provider_type}'. Fallback to Ollama.")
+            return OllamaProvider(base_url="http://localhost:11434/api/generate", model=self.model)
 
     def _generate_prompt(self, context_data: dict) -> str:
         """
@@ -85,18 +220,9 @@ class LLMAnalyzer:
         prompt = self._generate_prompt(context_data)
         return self._call_llm(prompt)
 
-    @retry_with_backoff(retries=2, backoff_in_seconds=1)
-    def _send_request(self, payload: dict) -> dict:
-        """
-        Sends the HTTP request to Ollama with retries.
-        """
-        response = requests.post(OLLAMA_URL, json=payload, timeout=30)
-        response.raise_for_status()
-        return response.json()
-
     def _call_llm(self, prompt: str) -> dict:
         """
-        Helper method to call Ollama or use mock.
+        Helper method to call the configured provider or use mock.
         """
         # Primero intentamos usar el archivo mock si existe (para desarrollo/offline)
         if os.path.exists(MOCK_FILE):
@@ -108,43 +234,16 @@ class LLMAnalyzer:
             except Exception as e:
                 logger.error(f"Error leyendo mock file: {e}")
 
-        # Si no hay mock, intentamos llamar a Ollama
+        # Delegar al proveedor
         try:
-            payload = {
-                "model": self.model,
-                "prompt": prompt,
-                "stream": False,
-                "format": "json"
-            }
-
-            result = self._send_request(payload)
-            raw_response = result.get("response", "{}")
-
-            # Intentar extraer bloque JSON si está envuelto en markdown
-            json_match = re.search(r'```json\s*(.*?)\s*```', raw_response, re.DOTALL)
-            if json_match:
-                cleaned_response = json_match.group(1)
-            else:
-                # Si no hay bloque explicito, intentamos limpiar solo los backticks si estorban
-                # o asumimos que toda la respuesta es el JSON si no hay markdown
-                cleaned_response = raw_response.strip()
-                if cleaned_response.startswith('```') and cleaned_response.endswith('```'):
-                     cleaned_response = cleaned_response[3:-3].strip()
-                     if cleaned_response.startswith('json'):
-                         cleaned_response = cleaned_response[4:].strip()
-
-            llm_response = json.loads(cleaned_response)
+            llm_response = self.provider.generate(prompt)
 
             # Log decision
-            logger.info(f"Cerebro Profundo (LLM): {llm_response.get('decision', llm_response.get('score'))} - {llm_response.get('reasoning')}")
+            logger.info(f"Cerebro Profundo ({self.provider_type.upper()}): {llm_response.get('decision', llm_response.get('score'))} - {llm_response.get('reasoning')}")
             return llm_response
 
-        except requests.exceptions.RequestException as e:
-            logger.warning(f"Ollama no disponible: {e}")
-        except json.JSONDecodeError as e:
-            logger.error(f"Error decodificando respuesta JSON de LLM: {e}. Respuesta cruda: {raw_response[:100]}...")
         except Exception as e:
-            logger.error(f"Error inesperado en Cerebro Profundo: {e}", exc_info=True)
+            logger.error(f"Error en Cerebro Profundo: {e}", exc_info=True)
 
         # Default Neutral si falla todo
         return {"decision": "NEUTRAL", "score": 0.0, "reasoning": "Error en el análisis profundo", "confidence": 0}
