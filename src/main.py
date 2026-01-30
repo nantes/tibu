@@ -52,6 +52,7 @@ from src.learning.optimizer import adjust_weights
 from src.trade_recorder.recorder import record_trade
 from src.trade_recorder.performance_analyzer import analyze_performance
 from src.market_regime.detector import detect_market_regime
+from src.utils.performance_monitor import PerformanceMonitor
 
 # Setup logger for this module
 # Logger setup must happen AFTER loading .env in case of log level config
@@ -125,6 +126,10 @@ class TiburonBot:
                 voi_change_threshold=micro_config.get('voi_change_threshold', 0.05)
             )
         logger.info(f"LiquidityAnalyzers listos para {len(self.liquidity_analyzers)} activos.")
+
+        logger.info("Iniciando PerformanceMonitor...")
+        self.performance_monitor = PerformanceMonitor()
+        logger.info("PerformanceMonitor listo.")
 
         self.state_lock = threading.Lock()
         self.status = "INICIALIZANDO"
@@ -203,6 +208,7 @@ class TiburonBot:
         Returns:
             bool: True if analysis completed successfully (or was benignly skipped), False if a critical failure occurred.
         """
+        self.performance_monitor.start_timer(f"analysis_{target_slug}")
         logger.debug(f"Executing TiburonBot._run_analysis_cycle for {target_slug}...")
         logger.info(f"--- Analyzing Asset: {target_slug} ---")
 
@@ -433,6 +439,8 @@ class TiburonBot:
             self.echo_analyzer.refresh_cache()
 
         # Removed global tasks from per-asset loop: analyze_performance() and adjust_weights()
+        duration = self.performance_monitor.stop_timer(f"analysis_{target_slug}")
+        self.performance_monitor.log_performance(f"Asset Analysis ({target_slug})", duration)
         logger.debug(f"TiburonBot._run_analysis_cycle for {target_slug} completed successfully.")
         return True
 
@@ -582,6 +590,8 @@ class TiburonBot:
                     if now >= self.next_full_cycle_timestamp:
                         with self.state_lock:
                             self.status = "CAZANDO (CICLO COMPLETO)"
+
+                        self.performance_monitor.start_timer("full_cycle")
                         logger.info(f"--- TIBURON-01: STARTING NEW ANALYSIS CYCLE ({time.ctime()}) ---")
 
                         target_slugs = self.config_manager.get_target_slugs()
@@ -623,6 +633,9 @@ class TiburonBot:
                         # Run global tasks after all assets are processed (only if circuit breaker didn't trigger)
                         analyze_performance()
                         adjust_weights()
+
+                        cycle_duration = self.performance_monitor.stop_timer("full_cycle")
+                        self.performance_monitor.log_performance("Full Cycle", cycle_duration)
 
                         with self.state_lock:
                             self.next_full_cycle_timestamp = time.time() + full_interval
