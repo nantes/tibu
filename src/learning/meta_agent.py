@@ -1,9 +1,12 @@
 import sqlite3
 import pandas as pd
 import logging
+import os
 from datetime import datetime, timedelta, timezone
 from src.config.manager import ConfigManager
 from src.learning.genetic import GeneticOptimizer
+from src.backtesting.engine import BacktestEngine
+from src.learning.parameter_optimizer import StrategyParameterOptimizer
 
 logger = logging.getLogger(__name__)
 
@@ -273,6 +276,52 @@ class MetaAgent:
             logger.info("Meta-Agent: Strategy Optimization complete. Config updated.")
         else:
             logger.info("Meta-Agent: Strategy Optimization complete. No changes required.")
+
+    def optimize_strategy_parameters(self):
+        """
+        Periodically runs a genetic algorithm to optimize strategy parameters (e.g. RSI length)
+        for each market regime using the BacktestEngine.
+        """
+        logger.info("Meta-Agent: Starting Strategy Parameter Optimization Protocol...")
+
+        # Determine data path. Using a default for now or should be configurable.
+        # Assuming we can use the same data file as backtesting usually does.
+        # Ideally, this file should be updated with recent data.
+        data_path = "data/master_ocean.csv"
+
+        if not os.path.exists(data_path):
+             logger.warning(f"Meta-Agent: Data file {data_path} not found. Skipping parameter optimization. ensure 'data/master_ocean.csv' exists.")
+             return
+
+        # Use in-memory DB for the temporary backtest environment to avoid locking main DB
+        backtest_engine = BacktestEngine(data_path=data_path, db_path=":memory:")
+
+        optimizer = StrategyParameterOptimizer(
+            backtest_engine,
+            population_size=10,
+            generations=5,
+            mutation_rate=0.2,
+            crossover_rate=0.5,
+            elite_size=2
+        )
+
+        regimes = ["Uptrend", "Downtrend", "Sideways"]
+
+        for regime in regimes:
+            logger.info(f"Meta-Agent: Optimizing parameters for {regime}...")
+            try:
+                best_params = optimizer.optimize(regime)
+
+                # Save to config
+                if best_params:
+                    # Compare with current? The optimizer returns the best found.
+                    # We might want to check if it's better than current, but optimizer starts with random pop.
+                    # Ideally optimizer should include current params in population.
+                    # But for now, we trust the evolution.
+                    self.config_manager.save_optimized_parameters(regime, best_params)
+                    logger.info(f"Meta-Agent: Saved optimized parameters for {regime}: {best_params}")
+            except Exception as e:
+                logger.error(f"Meta-Agent: Error optimizing parameters for {regime}: {e}", exc_info=True)
 
 if __name__ == "__main__":
     # Test run
