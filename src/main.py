@@ -55,6 +55,7 @@ from src.trade_recorder.recorder import record_trade
 from src.trade_recorder.performance_analyzer import analyze_performance
 from src.market_regime.detector import detect_market_regime
 from src.utils.performance_monitor import PerformanceMonitor
+from src.notification.telegram_bot import TelegramBot
 
 # Setup logger for this module
 # Logger setup must happen AFTER loading .env in case of log level config
@@ -148,6 +149,14 @@ class TiburonBot:
         logger.info("Iniciando PerformanceMonitor...")
         self.performance_monitor = PerformanceMonitor()
         logger.info("PerformanceMonitor listo.")
+
+        logger.info("Iniciando Sistema de Notificaciones (Telegram)...")
+        telegram_config = self.config_manager.get_telegram_config()
+        self.telegram_bot = TelegramBot(
+            token=telegram_config.get("bot_token"),
+            chat_id=telegram_config.get("chat_id"),
+            enabled=telegram_config.get("enabled", False)
+        )
 
         self.state_lock = threading.Lock()
         self.status = "INICIALIZANDO"
@@ -568,10 +577,21 @@ class TiburonBot:
                     if take_profit_price:
                         tp_side = 'SELL' if final_decision == 'LONG' else 'BUY'
                         self.broker.place_sl_tp_order(symbol=mexc_symbol, side=tp_side, quantity=quantity, stop_price=take_profit_price, order_type='TAKE_PROFIT_MARKET')
+
             else:
                 logger.info(f"PAPER TRADING MODE: Would place {side} order for {quantity} of {mexc_symbol}.")
 
             record_trade(final_decision, 'PENDING', entry_price, quantity, signals, market_regime=current_regime, symbol=mexc_symbol)
+
+            # Notify Trade Execution (After Persistence)
+            prefix = "🦈 **TIBURÓN ATTACK** 🦈" if self.broker else "📝 **TIBURÓN PAPER TRADE** 📝"
+            msg = f"{prefix}\n\n" \
+                  f"Action: **{final_decision}**\n" \
+                  f"Asset: {mexc_symbol}\n" \
+                  f"Entry: {entry_price:.4f}\n" \
+                  f"Size: {quantity}\n" \
+                  f"Regime: {current_regime}"
+            self.telegram_bot.send_message(msg)
         else:
             logger.info("Skipping trade due to zero quantity.")
 
@@ -647,6 +667,13 @@ class TiburonBot:
                                     f"🔥 CIRCUIT BREAKER TRIGGERED! Failure Rate: {failure_rate:.2%} (Threshold: {failure_threshold:.2%}). "
                                     f"Aborting cycle and cooling down for {cooldown}s."
                                 )
+
+                                msg = f"🔥 **CIRCUIT BREAKER TRIGGERED** 🔥\n\n" \
+                                      f"Failure Rate: {failure_rate:.2%}\n" \
+                                      f"Threshold: {failure_threshold:.2%}\n" \
+                                      f"System is cooling down for {cooldown}s."
+                                self.telegram_bot.send_message(msg)
+
                                 with self.state_lock:
                                     self.status = "CIRCUIT BREAKER (ENFRIAMIENTO)"
                                     # Set next full cycle to now + cooldown
@@ -676,6 +703,7 @@ class TiburonBot:
                     with self.state_lock:
                         self.status = "ERROR CRÍTICO"
                     logger.critical(f"FATAL ERROR occurred during analysis cycle: {e}", exc_info=True)
+                    self.telegram_bot.send_message(f"💀 **CRITICAL SYSTEM FAILURE** 💀\n\nError: {str(e)}")
                     time.sleep(60)
         finally:
             with self.state_lock:

@@ -11,7 +11,24 @@ Este archivo es la memoria persistente del agente. LEER al inicio, ESCRIBIR al f
 
 ## Historial de Iteraciones
 
-## Última Iteración: 2026-02-06
+## Última Iteración: 2026-02-07
+### Tarea elegida: Telegram Notifications (Observability)
+### Razón de elección: Roadmap item. Proveer notificaciones en tiempo real al usuario sobre eventos críticos (operaciones, circuit breaker, errores) para mejorar la observabilidad del sistema autónomo.
+### Cambios realizados:
+- `config.json`: Añadida sección `notifications.telegram`.
+- `src/config/manager.py`: Nuevos métodos `get_notifications_config` y `get_telegram_config`.
+- `src/notification/telegram_bot.py`: Clase `TelegramBot` implementada con `requests` y `threading` para envío asíncrono y no bloqueante. Incluye reintentos (`retry_with_backoff`).
+- `src/main.py`: Integración de `TelegramBot`. Notificaciones en `_execute_trade` (tras persistencia), `run` (Circuit Breaker) y `run` (Critical Error).
+- `tests/notification/test_telegram_bot.py`: Tests unitarios verificando inicialización, threading, y lógica de reintentos.
+### Problemas encontrados:
+- El entorno de pruebas carecía de `pytest`, `pandas`, `sanpy`, `faiss-cpu`, `pytrends`, `psutil`. Se instalaron paso a paso.
+- Faltaban archivos dummy (`mexc_fetcher`, `macro_fetcher`, `whale_alert_fetcher`) que causaban errores de importación en `tests/test_main.py`. Se restauraron/crearon.
+- El envío sincrónico de mensajes bloqueaba el bucle principal. Se refactorizó `TelegramBot` para usar `threading` (fire-and-forget).
+### Ideas para próximas iteraciones:
+- Implementar notificaciones Discord (Webhooks).
+- Añadir comandos de control vía Telegram (ej. `/stop`, `/status`).
+
+## Iteración Anterior: 2026-02-06
 ### Tarea elegida: Whale Alert Integration (Future Roadmap)
 ### Razón de elección: Era el siguiente item en el Roadmap para mejorar la granularidad de detección de ballenas más allá de Santiment.
 ### Cambios realizados:
