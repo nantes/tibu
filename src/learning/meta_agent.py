@@ -32,7 +32,9 @@ class MetaAgent:
             l.provider,
             l.model,
             t.outcome,
-            t.entry_price
+            t.entry_price,
+            t.pnl_percent,
+            t.timestamp
         FROM trade_log t
         JOIN llm_analysis_logs l ON t.session_id = l.session_id
         WHERE t.timestamp >= ?
@@ -58,6 +60,33 @@ class MetaAgent:
                 losses = len(group[group['outcome'] == 'LOSS'])
                 win_rate = (wins / total_trades) if total_trades > 0 else 0.0
 
+                # --- Drawdown Calculation ---
+                # Sort by timestamp to ensure correct sequence
+                group_sorted = group.sort_values(by='timestamp')
+
+                equity = 1.0
+                peak = 1.0
+                max_drawdown = 0.0
+
+                for _, row in group_sorted.iterrows():
+                    pnl = row['pnl_percent']
+
+                    # Fallback for legacy data or missing PnL
+                    if pd.isna(pnl):
+                        if row['outcome'] == 'WIN':
+                            pnl = 0.02 # Assume 2% win
+                        else:
+                            pnl = -0.01 # Assume 1% loss
+
+                    equity *= (1 + pnl)
+
+                    if equity > peak:
+                        peak = equity
+
+                    drawdown = (equity - peak) / peak
+                    if drawdown < max_drawdown:
+                        max_drawdown = drawdown
+
                 # Simple score: Win Rate weighted by log of volume to favor robustness
                 # We dampen the win rate slightly for very low volume to avoid "lucky" 1/1 winners.
                 score = win_rate * (1 - 1 / (total_trades + 1))
@@ -70,6 +99,7 @@ class MetaAgent:
                     "wins": wins,
                     "losses": losses,
                     "win_rate": win_rate,
+                    "max_drawdown": max_drawdown,
                     "score": score
                 })
 

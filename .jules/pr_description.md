@@ -1,21 +1,22 @@
-## fix: Meta-Agent Provider Awareness & Scoring Improvement
+## Meta-Agent Risk Metrics: Implementación de Drawdown
 
 ### 🎯 Objetivo
-Corregir un defecto lógico en `MetaAgent` que impedía cambiar de proveedor de LLM si el nombre del modelo coincidía (ej. `ollama/llama3` vs `groq/llama3`) y mejorar la robustez de la selección de agentes penalizando el bajo volumen de muestras.
+Mejorar la capacidad de evaluación del Meta-Agent incorporando métricas de riesgo. Específicamente, se implementa el cálculo de **Max Drawdown** para cada agente/modelo, permitiendo distinguir entre estrategias rentables pero volátiles y estrategias consistentes.
 
 ### 📝 Cambios Realizados
-- `src/learning/meta_agent.py`:
-    - Actualizada la condición de promoción en `optimize_roles` para verificar `(provider != current) OR (model != current)`.
-    - Implementado cálculo de puntuación amortiguada: `score = win_rate * (1 - 1 / (total_trades + 1))`.
-- `tests/test_meta_agent.py`:
-    - Añadido test `test_optimize_roles_switches_provider_same_model_name` que valida el cambio de proveedor con mismo nombre de modelo.
+- `src/database/manager.py`: Se actualizó el esquema de la base de datos para incluir `exit_price` y `pnl_percent` en la tabla `trade_log`. Se añadió lógica de migración automática.
+- `src/trade_recorder/recorder.py`: Se actualizó `update_trade_outcome` para aceptar y guardar el precio de salida y el PnL porcentual.
+- `src/broker/position_manager.py`: Se modificó la lógica de cierre de operaciones para calcular el PnL realizado (ajustando por dirección Long/Short) y enviarlo al registrador.
+- `src/learning/meta_agent.py`: Se implementó el cálculo de Max Drawdown en `evaluate_performance`, simulando una curva de equidad basada en la secuencia de operaciones. Incluye fallback para operaciones históricas sin datos de PnL explícitos.
 
 ### 🧪 Testing
-- Se ejecutó `python -m unittest tests/test_meta_agent.py`.
-- Pasaron los 3 tests, incluyendo el nuevo caso de prueba y la validación de regresión.
+- Se añadió un nuevo caso de prueba `test_evaluate_performance_calculates_drawdown` en `tests/test_meta_agent.py`.
+- El test verifica:
+    - Cálculo correcto de Drawdown en una secuencia de operaciones mixtas (WIN/LOSS).
+    - Funcionamiento correcto de la lógica de fallback para datos antiguos (asumiendo valores predeterminados para WIN/LOSS).
 
 ### ⚠️ Notas
-- Este cambio hace que el Meta-Agent sea más "conservador" al principio (necesita más volumen para confiar en un alto Win Rate), lo cual alinea con la directiva "Prioritize stability".
+- Requiere migración de base de datos (manejada automáticamente por `initialize_database`).
 
 ### 🔗 Relacionado con
-- Mejoras propias (Robustez y corrección de bugs).
+- Roadmap: Adaptive Strategy Selection (Paso previo para selección basada en riesgo).
