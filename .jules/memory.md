@@ -1,6 +1,23 @@
 # Memoria de Iteraciones
 
 ## Última Iteración: 2026-02-06
+### Tarea elegida: Legacy Data Fetcher Refactoring
+### Razón de elección: Se identificó una deuda técnica en `AGENTS.md` relacionada con pruebas de fetchers de datos obsoletos. Se descubrió que `src/data_fetcher.py` tenía un nombre ambiguo y su test `tests/test_data_fetcher.py` también, a pesar de que la funcionalidad (Santiment) seguía siendo relevante.
+### Cambios realizados:
+- `src/data_fetcher.py`: Renombrado a `src/data/santiment_fetcher.py` para mayor claridad y consistencia con la estructura de directorios.
+- `tests/test_data_fetcher.py`: Renombrado a `tests/data/test_santiment_fetcher.py` y actualizado para importar desde la nueva ubicación.
+- `src/main.py`: Actualizadas las importaciones para referenciar `src.data.santiment_fetcher`.
+- `tests/data/test_santiment_fetcher.py`: Actualizados los `patch` para apuntar al nuevo módulo.
+### Problemas encontrados:
+- Al ejecutar los tests, faltaba la dependencia `sanpy` en el entorno. Se solucionó instalando las dependencias desde `requirements.txt`.
+- El test original tenía una dependencia implícita en la ubicación del módulo que requirió actualizar todos los `patch`.
+### Ideas para próximas iteraciones:
+- Implementar "Adaptive Strategy Selection" (Roadmap).
+
+---
+# Memoria de Iteraciones
+
+## Última Iteración: 2026-02-06
 ### Tarea elegida: Legacy Test Cleanup (TiburonBot & Circuit Breaker)
 ### Razón de elección: Resolver la deuda técnica marcada en AGENTS.md. `test_main.py` era muy básico y no cubría el bucle principal, y `test_circuit_breaker.py` fallaba por timeouts debido a un mocking incorrecto.
 ### Cambios realizados:
