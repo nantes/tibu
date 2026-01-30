@@ -256,13 +256,13 @@ ollama pull llama3
 24. **Global Circuit Breaker (Systemic Defense):** Implementación de un mecanismo de "Circuit Breaker" en el bucle principal. Si la tasa de fallos de análisis de activos supera el umbral configurado (ej. 30%), el bot aborta el ciclo completo y entra en modo de enfriamiento, protegiendo contra fallos sistémicos de API o datos.
 25. **Genetic Algorithm Optimization (Evolutionary Learning):** Se reemplazó la heurística simple de ajuste de pesos en `optimizer.py` por un `GeneticOptimizer` completo. Este módulo utiliza algoritmos genéticos (selección, cruce, mutación) para evolucionar los pesos de la estrategia basándose en el historial de operaciones (`trade_log`), optimizando para maximizar victorias y minimizar pérdidas de manera mucho más efectiva y global.
 26. **Performance Monitoring (Scaling):** Se implementó `src/utils/performance_monitor.py` y se integró en el bucle principal. Ahora se monitorean tiempos de ejecución por activo y uso de CPU/Memoria del sistema, permitiendo evaluar la escalabilidad con más de 50 activos.
+27. **LLM Sentiment Integration:** Se robusteció la integración con Ollama (Cerebro Profundo) en `src/signals/llm_analysis.py` implementando reintentos (`retry_with_backoff`) y parsing de JSON resistente a bloques Markdown. Se añadieron pruebas unitarias e integración con `SentimentAnalyzer` para refinar el sentimiento de noticias usando modelos locales (ej. Llama 3).
 
 ### 🛠️ Technical Debt
 *   (Empty)
 
 ### 🚀 Future Roadmap (Profitability Improvements)
 *   **Alternative Data ("The Satellite"):** Integrate Google Trends and Whale movements (Whale Alert API) as new senses.
-*   **LLM Sentiment:** Integrate local Ollama models (e.g., Qwen 2.5) for News headlines analysis to surpass VADER's accuracy without API costs.
 
 ---
 
