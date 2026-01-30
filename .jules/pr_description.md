@@ -1,23 +1,21 @@
-## Adaptive Strategy Selection (Parameter Optimization)
+## Backtest Data Self-Healing
 
 ### 🎯 Objetivo
-Permitir que el Meta-Agent evolucione autónomamente los parámetros de configuración de los indicadores técnicos (como `rsi_len`, `sma_len`, `bband_len`) basándose en backtesting simulado, adaptándose mejor a diferentes regímenes de mercado.
+Habilitar la capacidad de auto-recuperación del motor de backtest (`BacktestEngine`) para que pueda regenerar el archivo maestro de datos (`data/master_ocean.csv`) a partir de la base de datos principal (`data/tiburon_lair.db`) si este no existe. Esto elimina una dependencia manual crítica y asegura que la optimización de estrategias pueda ejecutarse de forma autónoma.
 
 ### 📝 Cambios Realizados
-- `src/learning/parameter_optimizer.py`: Implementación de `StrategyParameterOptimizer`, un algoritmo genético que busca la combinación óptima de parámetros maximizando el retorno ajustado al riesgo.
-- `src/backtesting/engine.py`: Optimización de rendimiento moviendo la carga de datos al inicio (`__init__`) para evitar I/O repetitivo durante la evolución genética. Resolución de dependencia circular con `MetaAgent`.
-- `src/learning/meta_agent.py`: Integración del optimizador. Nuevo método `optimize_strategy_parameters` que orquesta la optimización por régimen de mercado.
-- `src/config/manager.py`: Nuevo método `save_optimized_parameters` para persistir los hallazgos en `config.json`.
+- `src/backtesting/engine.py`:
+  - Se implementó el método `_generate_data_from_db` que se conecta a la base de datos SQLite real.
+  - Se añadió lógica para mapear las columnas de la DB (`market_data`) al formato esperado por el backtest (CSV), incluyendo el cálculo del sentimiento fusionado (`sentiment_balance_total`) y el manejo de datos faltantes (ej. Fear & Greed).
+  - Se modificó `_load_data` para intentar regenerar el archivo antes de fallar.
 
 ### 🧪 Testing
-- `tests/learning/test_parameter_optimizer.py`: Verificación unitaria de la inicialización, evaluación de fitness (mockeada) y flujo de optimización.
-- `tests/backtesting/test_engine.py`: Verificación de regresión del motor de backtest.
-- Backtesting manual simulado verificando que `BacktestEngine` reutiliza el dataframe.
+- Se creó y ejecutó un script de verificación (`tests/verify_data_generation.py`) que simuló la ausencia del archivo CSV y confirmó su correcta generación a partir de una base de datos temporal con datos de muestra.
+- Se ejecutaron los tests existentes (`tests/backtesting/test_engine.py`) para asegurar que no hubo regresiones en la funcionalidad del motor.
 
 ### ⚠️ Notas
-- El optimizador asume que existe un archivo de datos históricos en `data/master_ocean.csv` para realizar el backtest. Si no existe, omite la optimización.
-- Se utiliza una base de datos en memoria (`:memory:`) para los backtests del optimizador para no interferir con la base de datos de producción.
+- La regeneración de datos asume un valor neutral (50) para el índice Fear & Greed, ya que este dato no se está persistiendo históricamente en la base de datos actual. Esto se ha documentado como deuda técnica.
 
 ### 🔗 Relacionado con
-- Roadmap: Adaptive Strategy Selection
-- Feature: Self-optimizing Agents
+- Technical Debt: Backtest Data Dependency (Resuelto)
+- Roadmap: Adaptive Strategy Selection (Habilitador)
