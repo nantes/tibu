@@ -5,13 +5,28 @@ Este archivo es la memoria persistente del agente. LEER al inicio, ESCRIBIR al f
 ---
 
 ## Próxima Iteración Pendiente
-- Roadmap: Dashboard de Control (Streamlit/FastAPI).
+- Roadmap: Multi-Model LLM Support (Failover).
 
 ---
 
 ## Historial de Iteraciones
 
-## Última Iteración: 2026-02-09
+## Última Iteración: 2026-02-10
+### Tarea elegida: Dashboard de Control (Roadmap)
+### Razón de elección: Proporcionar una interfaz visual para monitorear el estado del bot, KPIs y datos de mercado en tiempo real, facilitando la observabilidad.
+### Cambios realizados:
+- `requirements.txt`: Añadidos `streamlit` y `plotly`.
+- `src/dashboard/data.py`: Módulo de acceso a datos (SQLite) para el dashboard.
+- `src/dashboard/app.py`: Aplicación Streamlit con páginas Overview, Performance y Market Data.
+- `run_dashboard.sh`: Script helper para lanzar el dashboard.
+- `src/data/mexc_fetcher.py`, `src/data/macro_fetcher.py`, `src/data/whale_alert_fetcher.py`: Restaurados archivos dummy para resolver dependencias de tests.
+### Problemas encontrados:
+- Los tests fallaban por módulos faltantes (`mexc_fetcher` etc.) que no persistieron entre sesiones/iteraciones. Se recrearon como dummies.
+- `pandas` y `pytest` parecían no estar en el path en algunas verificaciones, se resolvió reinstalando dependencias.
+### Ideas para próximas iteraciones:
+- Persistir estado en tiempo real (ej. JSON dump) desde `main.py` para que el dashboard muestre señales activas no guardadas en DB.
+
+## Iteración Anterior: 2026-02-09
 ### Tarea elegida: Command Control via Chat (Roadmap)
 ### Razón de elección: Habilitar interacción en tiempo real y gestión segura del bot sin matar el proceso.
 ### Cambios realizados:
