@@ -203,6 +203,7 @@ class LLMAnalyzer:
     """
     def __init__(self, model=None):
         self.config_manager = ConfigManager()
+        self.providers_cache = {}
 
         llm_config = self.config_manager.get_llm_config()
 
@@ -216,38 +217,73 @@ class LLMAnalyzer:
         # Determine reasoning mode (simple vs agentic)
         self.reasoning_mode = llm_config.get("reasoning_mode", "simple")
 
-        self.provider = self._initialize_provider(llm_config)
+        self.provider = self._initialize_provider(self.provider_type, self.model, llm_config)
         logger.info(f"LLMAnalyzer initialized with provider: {self.provider_type}, model: {self.model}, mode: {self.reasoning_mode}")
 
-    def _initialize_provider(self, config: dict) -> LLMProvider:
-        if self.provider_type == "openai":
+    def _initialize_provider(self, provider_type: str, model: str, config: dict) -> LLMProvider:
+        if provider_type == "openai":
             openai_config = config.get("openai", {})
             api_key = os.getenv("OPENAI_API_KEY") or openai_config.get("api_key")
-            # Model in specific config overrides general model
-            model = openai_config.get("model", self.model)
-            return OpenAIProvider(api_key=api_key, model=model)
 
-        elif self.provider_type == "anthropic":
+            # Use specific config or fallback if model is the generic default
+            target_model = model
+            if target_model == "llama3":
+                target_model = openai_config.get("model", "gpt-4o")
+
+            return OpenAIProvider(api_key=api_key, model=target_model)
+
+        elif provider_type == "anthropic":
             anthropic_config = config.get("anthropic", {})
             api_key = os.getenv("ANTHROPIC_API_KEY") or anthropic_config.get("api_key")
-            model = anthropic_config.get("model", "claude-3-opus-20240229")
-            return AnthropicProvider(api_key=api_key, model=model)
 
-        elif self.provider_type == "gemini":
+            target_model = model
+            if target_model == "llama3":
+                target_model = anthropic_config.get("model", "claude-3-opus-20240229")
+
+            return AnthropicProvider(api_key=api_key, model=target_model)
+
+        elif provider_type == "gemini":
             gemini_config = config.get("gemini", {})
             api_key = os.getenv("GEMINI_API_KEY") or gemini_config.get("api_key")
-            model = gemini_config.get("model", "gemini-1.5-pro-latest")
-            return GeminiProvider(api_key=api_key, model=model)
 
-        elif self.provider_type == "ollama":
+            target_model = model
+            if target_model == "llama3":
+                target_model = gemini_config.get("model", "gemini-1.5-pro-latest")
+
+            return GeminiProvider(api_key=api_key, model=target_model)
+
+        elif provider_type == "ollama":
             ollama_config = config.get("ollama", {})
             base_url = ollama_config.get("base_url", "http://localhost:11434/api/generate")
-            model = ollama_config.get("model", self.model)
             return OllamaProvider(base_url=base_url, model=model)
 
         else:
-            logger.warning(f"Unknown provider '{self.provider_type}'. Fallback to Ollama.")
-            return OllamaProvider(base_url="http://localhost:11434/api/generate", model=self.model)
+            logger.warning(f"Unknown provider '{provider_type}'. Fallback to Ollama.")
+            return OllamaProvider(base_url="http://localhost:11434/api/generate", model=model)
+
+    def _get_provider_for_role(self, role: str) -> LLMProvider:
+        llm_config = self.config_manager.get_llm_config()
+        agent_roles = llm_config.get("agent_roles", {})
+
+        if role in agent_roles:
+            role_config = agent_roles[role]
+            provider_type = role_config.get("provider", self.provider_type)
+            model = role_config.get("model", self.model)
+
+            cache_key = f"{provider_type}:{model}"
+            if cache_key in self.providers_cache:
+                return self.providers_cache[cache_key]
+
+            try:
+                provider = self._initialize_provider(provider_type, model, llm_config)
+                self.providers_cache[cache_key] = provider
+                logger.info(f"Initialized specific provider for role '{role}': {provider_type}/{model}")
+                return provider
+            except Exception as e:
+                logger.error(f"Failed to initialize specific provider for role {role}: {e}. Falling back to default.")
+                return self.provider
+
+        return self.provider
 
     def _generate_risk_analysis_prompt(self, context_data: dict) -> str:
         """
@@ -417,18 +453,21 @@ class LLMAnalyzer:
         """
         try:
             # Step 1: Risk Analysis
+            risk_provider = self._get_provider_for_role("risk_analyst")
             risk_prompt = self._generate_risk_analysis_prompt(context_data)
-            risk_analysis = self._call_llm(risk_prompt)
+            risk_analysis = self._call_llm(risk_prompt, provider=risk_provider)
             logger.info(f"Agentic Risk Level: {risk_analysis.get('risk_level')}/10")
 
             # Step 2: Opportunity Analysis
+            growth_provider = self._get_provider_for_role("growth_analyst")
             opp_prompt = self._generate_opportunity_analysis_prompt(context_data)
-            opportunity_analysis = self._call_llm(opp_prompt)
+            opportunity_analysis = self._call_llm(opp_prompt, provider=growth_provider)
             logger.info(f"Agentic Opportunity Level: {opportunity_analysis.get('opportunity_level')}/10")
 
             # Step 3: Synthesis
+            portfolio_provider = self._get_provider_for_role("portfolio_manager")
             synthesis_prompt = self._generate_synthesis_prompt(risk_analysis, opportunity_analysis, context_data)
-            final_decision = self._call_llm(synthesis_prompt)
+            final_decision = self._call_llm(synthesis_prompt, provider=portfolio_provider)
 
             logger.info(f"Agentic Final Decision: {final_decision.get('decision')} (Conf: {final_decision.get('confidence')})")
             return final_decision
@@ -449,10 +488,12 @@ class LLMAnalyzer:
             prompt = self._generate_prompt(context_data)
             return self._call_llm(prompt)
 
-    def _call_llm(self, prompt: str) -> dict:
+    def _call_llm(self, prompt: str, provider: LLMProvider = None) -> dict:
         """
         Helper method to call the configured provider or use mock.
         """
+        target_provider = provider if provider else self.provider
+
         # Primero intentamos usar el archivo mock si existe (para desarrollo/offline)
         if os.path.exists(MOCK_FILE):
             try:
@@ -465,10 +506,12 @@ class LLMAnalyzer:
 
         # Delegar al proveedor
         try:
-            llm_response = self.provider.generate(prompt)
+            llm_response = target_provider.generate(prompt)
 
-            # Log decision
-            logger.info(f"Cerebro Profundo ({self.provider_type.upper()}): {llm_response.get('decision', llm_response.get('score'))} - {llm_response.get('reasoning')}")
+            # Determine provider name for logging
+            provider_name = target_provider.__class__.__name__.replace("Provider", "").upper()
+
+            logger.info(f"Cerebro Profundo ({provider_name}): {llm_response.get('decision', llm_response.get('score'))} - {llm_response.get('reasoning')}")
             return llm_response
 
         except Exception as e:
