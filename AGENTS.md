@@ -286,12 +286,13 @@ ollama pull llama3
 52. **Backtest Unit Tests:** Se creó `tests/backtesting/test_engine.py` cubriendo `BacktestEngine` y `BacktestConfigManager`. Esto permitió detectar y corregir un bug en `ConfluenceStrategy` (`AttributeError` en `ConfigManager`), mejorando la estabilidad del sistema. Se eliminaron tests obsoletos (`test_optimizer.py`, `test_system_integrity.py`).
 53. **Legacy Test Cleanup (TiburonBot & Circuit Breaker):** Se reescribió completamente `tests/test_main.py` para proporcionar una cobertura exhaustiva del bucle principal de `TiburonBot`, incluyendo inicialización, ciclos ligeros, ciclos de análisis completos (mocking de fetchers, señales y ejecución) y comandos de Telegram. Se corrigió `tests/test_circuit_breaker.py` que sufría de timeouts debido a un mocking incorrecto de `wake_event`. Además, se solucionó un `OverflowError` en el logging de `main.py` causado por tiempos infinitos en ciclos ligeros desactivados.
 54. **Legacy Data Fetcher Refactoring:** Se completó la refactorización de `src/data_fetcher.py`, moviéndolo a `src/data/santiment_fetcher.py` para alinear la estructura del proyecto y evitar ambigüedades. Se actualizó el test correspondiente moviéndolo a `tests/data/test_santiment_fetcher.py`, renombrando la clase de test y actualizando los mocks. Se actualizaron las importaciones en `src/main.py` para usar la nueva ubicación.
+55. **Adaptive Strategy Selection (Parameters):** Se implementó `StrategyParameterOptimizer` en `src/learning/parameter_optimizer.py` y se integró en `MetaAgent`. Ahora el sistema puede evolucionar no solo los pesos, sino también los parámetros de los indicadores técnicos (ej. `rsi_len`, `sma_len`) mediante algoritmos genéticos y backtesting simulado. Se actualizó `BacktestEngine` para pre-cargar datos y mejorar el rendimiento de la optimización.
 
 ### 🛠️ Technical Debt
-*   **None Identified:** La deuda técnica crítica de tests de datos ha sido resuelta.
+*   **Backtest Data Dependency:** El optimizador de parámetros asume la existencia de `data/master_ocean.csv`. Se debería implementar un mecanismo para asegurar que este archivo exista o se genere a partir de la DB.
 
 ### 🚀 Future Roadmap (Profitability Improvements)
-*   **Adaptive Strategy Selection:** Implementar lógica para que el Meta-Agent también pueda sugerir cambios en la estrategia general (ej. cambiar pesos de indicadores) basado en el régimen de mercado detectado y el rendimiento histórico.
+*   **Adaptive Strategy Selection (Logic):** Expandir el Meta-Agent para que pueda sugerir cambios en la lógica de decisión, no solo parámetros y pesos.
 
 ---
 

@@ -1,19 +1,23 @@
-## Legacy Data Fetcher Refactoring
+## Adaptive Strategy Selection (Parameter Optimization)
 
 ### 🎯 Objetivo
-Resolver la deuda técnica relacionada con la estructura de archivos y pruebas de los fetchers de datos. `src/data_fetcher.py` tenía un nombre ambiguo y su test `tests/test_data_fetcher.py` estaba desubicado, lo que dificultaba el mantenimiento y comprensión del código, especialmente tras la migración parcial a una estructura modular en `src/data/`.
+Permitir que el Meta-Agent evolucione autónomamente los parámetros de configuración de los indicadores técnicos (como `rsi_len`, `sma_len`, `bband_len`) basándose en backtesting simulado, adaptándose mejor a diferentes regímenes de mercado.
 
 ### 📝 Cambios Realizados
-- `src/data_fetcher.py`: Renombrado a `src/data/santiment_fetcher.py` para reflejar explícitamente su responsabilidad (obtención de datos de Santiment).
-- `tests/test_data_fetcher.py`: Movido a `tests/data/test_santiment_fetcher.py` y refactorizado para apuntar al nuevo módulo.
-- `src/main.py`: Actualizadas las importaciones para usar la nueva ruta `src.data.santiment_fetcher`.
+- `src/learning/parameter_optimizer.py`: Implementación de `StrategyParameterOptimizer`, un algoritmo genético que busca la combinación óptima de parámetros maximizando el retorno ajustado al riesgo.
+- `src/backtesting/engine.py`: Optimización de rendimiento moviendo la carga de datos al inicio (`__init__`) para evitar I/O repetitivo durante la evolución genética. Resolución de dependencia circular con `MetaAgent`.
+- `src/learning/meta_agent.py`: Integración del optimizador. Nuevo método `optimize_strategy_parameters` que orquesta la optimización por régimen de mercado.
+- `src/config/manager.py`: Nuevo método `save_optimized_parameters` para persistir los hallazgos en `config.json`.
 
 ### 🧪 Testing
-- Se ejecutó `python -m unittest tests/data/test_santiment_fetcher.py` confirmando que todos los casos de prueba (éxito, fallo, batch fetch) pasan correctamente en la nueva ubicación.
-- Se ejecutó `python -m unittest tests/test_main.py` para verificar que la integración con el bucle principal (`TiburonBot`) sigue funcionando sin regresiones.
+- `tests/learning/test_parameter_optimizer.py`: Verificación unitaria de la inicialización, evaluación de fitness (mockeada) y flujo de optimización.
+- `tests/backtesting/test_engine.py`: Verificación de regresión del motor de backtest.
+- Backtesting manual simulado verificando que `BacktestEngine` reutiliza el dataframe.
 
 ### ⚠️ Notas
-- Este cambio es puramente de refactorización y estructura; no altera la lógica de negocio de obtención de datos.
+- El optimizador asume que existe un archivo de datos históricos en `data/master_ocean.csv` para realizar el backtest. Si no existe, omite la optimización.
+- Se utiliza una base de datos en memoria (`:memory:`) para los backtests del optimizador para no interferir con la base de datos de producción.
 
 ### 🔗 Relacionado con
-- Technical Debt: Legacy Data Fetcher Tests
+- Roadmap: Adaptive Strategy Selection
+- Feature: Self-optimizing Agents
