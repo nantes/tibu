@@ -1,24 +1,24 @@
-## feat: implement comprehensive LLM Agent Performance Logging
+## Dynamic Role Evolution (Meta-Agent)
 
 ### 🎯 Objetivo
-Implementar un sistema de registro detallado para las decisiones tomadas por los agentes LLM ("Cerebro Profundo"). Esto es fundamental para habilitar la futura "Evolución Dinámica de Roles", permitiendo medir qué modelos (OpenAI, Anthropic, Ollama) funcionan mejor en qué roles (Risk, Growth, Portfolio).
+Implementar un sistema "Meta-Agente" que analice el rendimiento de diferentes modelos de LLM (Ollama, OpenAI, Anthropic, Gemini) en roles específicos (Analista de Riesgo, Analista de Crecimiento, Gestor de Portafolio) y reasigne dinámicamente los roles en la configuración para optimizar la inteligencia colectiva del sistema.
 
 ### 📝 Cambios Realizados
-- `src/database/manager.py`:
-  - Creada tabla `llm_analysis_logs` para almacenar trazas de ejecución.
-  - Añadida función `save_llm_analysis_log`.
-- `src/signals/llm_analysis.py`:
-  - Refactorizado `execute_reasoning_chain` para capturar metadatos (proveedor, modelo, tiempo de ejecución) de cada paso.
-  - Ahora devuelve una estructura enriquecida con `trace`.
-- `src/main.py`:
-  - Integrado el guardado de logs en el ciclo de análisis principal.
-  - Generación de `session_id` único por ciclo.
-- `tests/test_agentic_reasoning.py`:
-  - Actualizados tests unitarios para soportar la nueva lógica y mocks.
+- `src/database/manager.py`: Se añadió la columna `session_id` a la tabla `trade_log` y la lógica de migración correspondiente para vincular operaciones con sesiones de análisis LLM.
+- `src/trade_recorder/recorder.py`: Actualizada la función `record_trade` para aceptar y guardar el `session_id`.
+- `src/main.py`: Integración del `session_id` desde `_run_analysis_cycle` hasta `record_trade`. Inicialización e integración del `MetaAgent` en el ciclo principal.
+- `src/config/manager.py`: Implementado el método `save_llm_roles` para persistir cambios dinámicos en la configuración de roles (`agent_roles`) en `config.json`.
+- `src/learning/meta_agent.py`: Creación de la clase `MetaAgent` que evalúa el rendimiento (Win Rate) de cada modelo por rol y ejecuta la optimización si se detecta una mejora significativa.
 
 ### 🧪 Testing
-- **Unit Testing:** `pytest tests/test_agentic_reasoning.py` pasó exitosamente (tras corregir mocks).
-- **Integration Testing:** Se ejecutó un script `verify_db_logging.py` que simuló un ciclo de análisis, guardó el log en una DB de prueba y verificó la integridad de los datos JSON almacenados.
+- Se creó `tests/test_meta_agent.py` que simula una base de datos con operaciones vinculadas a sesiones LLM y verifica que:
+    1. `evaluate_performance` calcula correctamente las tasas de victoria por modelo.
+    2. `optimize_roles` detecta un modelo superior y llama a `save_llm_roles` con la configuración actualizada.
+- Todos los tests pasaron exitosamente.
+
+### ⚠️ Notas
+- Requiere que `pandas` esté instalado (ya incluido en requirements).
+- La optimización de roles ocurre al final de cada ciclo completo de análisis.
 
 ### 🔗 Relacionado con
-- Roadmap: **Dynamic Role Evolution** (Step 1: Measurement)
+- Roadmap: **Dynamic Role Evolution (Meta-Agent)**
