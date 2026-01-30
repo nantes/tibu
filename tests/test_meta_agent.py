@@ -106,6 +106,82 @@ class TestMetaAgent(unittest.TestCase):
         self.assertEqual(row_b['total_trades'], 5)
         self.assertEqual(row_b['wins'], 4)
         self.assertEqual(row_b['win_rate'], 0.8)
+        self.assertIn("score", row_b)
+
+    @patch('src.learning.meta_agent.sqlite3.connect')
+    def test_optimize_roles_prefers_lower_drawdown(self, mock_connect):
+        mock_connect.return_value.__enter__.return_value = self.conn
+
+        # Scenario:
+        # Current Model: High Risk (WR 60%, DD -50%)
+        # Challenger: Moderate Risk (WR 55%, DD -5%)
+        #
+        # Old Logic (Win Rate based): Challenger (55%) < Current (60%) + 5% -> No Switch.
+        # New Logic (Score based):
+        # Current Score ~= 0.6 * VolumeFactor * (1 - 0.5) = 0.3 (approx)
+        # Challenger Score ~= 0.55 * VolumeFactor * (1 - 0.05) = 0.52 (approx)
+        # Challenger (0.52) > Current (0.3) + 0.05 -> SWITCH!
+
+        now = datetime.now(timezone.utc)
+
+        # Insert High Risk (Current)
+        # 10 Trades: 6 Wins (+50% each), 4 Losses (-50% each)
+        # We interleave them to create drawdown.
+        # Actually, simpler: 4 losses first, then 6 wins.
+        # Start 1.0 -> 0.5 -> 0.25 -> 0.125 -> 0.0625. Massive DD.
+
+        for i in range(10):
+            sid = f"session_high_risk_{i}"
+            if i < 4:
+                outcome = "LOSS"
+                pnl = -0.50
+            else:
+                outcome = "WIN"
+                pnl = 0.50
+
+            self.cursor.execute("INSERT INTO trade_log (session_id, outcome, timestamp, pnl_percent) VALUES (?, ?, ?, ?)",
+                                (sid, outcome, (now - timedelta(days=10-i)).isoformat(), pnl))
+            self.cursor.execute("INSERT INTO llm_analysis_logs (session_id, role, provider, model) VALUES (?, ?, ?, ?)",
+                                (sid, "growth_analyst", "ollama", "high_risk"))
+
+        # Insert Safe (Challenger)
+        # 10 Trades: 5 Wins (+5%), 5 Losses (-2%). WR 50%.
+        # Interleaved.
+
+        for i in range(10):
+            sid = f"session_safe_{i}"
+            if i % 2 == 0:
+                outcome = "WIN"
+                pnl = 0.05
+            else:
+                outcome = "LOSS"
+                pnl = -0.02
+
+            self.cursor.execute("INSERT INTO trade_log (session_id, outcome, timestamp, pnl_percent) VALUES (?, ?, ?, ?)",
+                                (sid, outcome, (now - timedelta(days=10-i)).isoformat(), pnl))
+            self.cursor.execute("INSERT INTO llm_analysis_logs (session_id, role, provider, model) VALUES (?, ?, ?, ?)",
+                                (sid, "growth_analyst", "ollama", "safe_mode"))
+
+        self.conn.commit()
+
+        # Mock Config: Current is "high_risk" for growth_analyst
+        self.mock_config_manager.get_llm_config.return_value = {
+            "provider": "ollama",
+            "model": "high_risk",
+            "agent_roles": {
+                "growth_analyst": {"provider": "ollama", "model": "high_risk"}
+            }
+        }
+
+        agent = MetaAgent(config_manager=self.mock_config_manager)
+        agent.optimize_roles()
+
+        self.mock_config_manager.save_llm_roles.assert_called_once()
+        args, _ = self.mock_config_manager.save_llm_roles.call_args
+        new_roles = args[0]
+
+        # Should promote safe_mode despite lower WR (50% vs 60%) because Score is better
+        self.assertEqual(new_roles['growth_analyst']['model'], 'safe_mode')
 
     @patch('src.learning.meta_agent.sqlite3.connect')
     def test_optimize_roles_promotes_better_model(self, mock_connect):
