@@ -5,13 +5,28 @@ Este archivo es la memoria persistente del agente. LEER al inicio, ESCRIBIR al f
 ---
 
 ## Próxima Iteración Pendiente
-- Roadmap: Command Control via Chat (Telegram/Discord).
+- Roadmap: Dashboard de Control (Streamlit/FastAPI).
 
 ---
 
 ## Historial de Iteraciones
 
-## Última Iteración: 2026-02-08
+## Última Iteración: 2026-02-09
+### Tarea elegida: Command Control via Chat (Roadmap)
+### Razón de elección: Habilitar interacción en tiempo real y gestión segura del bot sin matar el proceso.
+### Cambios realizados:
+- `src/notification/telegram_bot.py`: Implementado `start_polling` con Long Polling para recibir comandos.
+- `src/main.py`: Integrado `_handle_telegram_command`. Implementado `shutdown_event` y `wake_event` para reemplazar `time.sleep` por esperas interrumpibles.
+- `tests/notification/test_telegram_bot_polling.py`: Tests para la lógica de polling.
+- `tests/test_command_control.py`: Tests para la integración de comandos en el bot.
+### Problemas encontrados:
+- Faltaban implementaciones dummy de `mexc_fetcher` y `macro_fetcher` para los tests, se recrearon.
+- `pytest` no encontraba módulos instalados, se resolvió usando `python3 -m pytest`.
+### Ideas para próximas iteraciones:
+- Implementar comandos equivalentes para Discord.
+- Añadir comandos de configuración (ej. cambiar riesgo dinámicamente).
+
+## Iteración Anterior: 2026-02-08
 ### Tarea elegida: Discord Notifications (Future Roadmap)
 ### Razón de elección: Expandir la observabilidad del sistema a canales de Discord, solicitado en el Roadmap.
 ### Cambios realizados:

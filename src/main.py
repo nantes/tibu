@@ -167,6 +167,8 @@ class TiburonBot:
         )
 
         self.state_lock = threading.Lock()
+        self.shutdown_event = threading.Event()
+        self.wake_event = threading.Event()
         self.status = "INICIALIZANDO"
         self.next_full_cycle_timestamp = time.time()
         self.next_light_cycle_timestamp = time.time()
@@ -175,7 +177,7 @@ class TiburonBot:
 
     def _heartbeat(self):
         """Logs the bot's state at regular intervals."""
-        while True:
+        while not self.shutdown_event.is_set():
             try:
                 with self.state_lock:
                     now = time.time()
@@ -201,6 +203,39 @@ class TiburonBot:
             self.telegram_bot.send_message(message)
         if self.discord_bot:
             self.discord_bot.send_message(message)
+
+    def _handle_telegram_command(self, command: str, args: list, chat_id: str):
+        """Maneja comandos recibidos vía Telegram."""
+        try:
+            if command == "/status":
+                with self.state_lock:
+                    status = self.status
+                    next_full_min = round(max(0, self.next_full_cycle_timestamp - time.time()) / 60)
+
+                msg = f"🦈 **TIBURÓN STATUS** 🦈\n\n" \
+                      f"State: {status}\n" \
+                      f"Next Hunt: {next_full_min} min"
+                self.telegram_bot.send_message(msg)
+
+            elif command == "/force":
+                logger.info("Comando /force recibido. Forzando ciclo de análisis...")
+                self.telegram_bot.send_message("⚡ Forcing analysis cycle...")
+                with self.state_lock:
+                    self.next_full_cycle_timestamp = time.time()
+                self.wake_event.set()
+
+            elif command == "/stop":
+                logger.warning("Comando /stop recibido. Iniciando apagado seguro...")
+                self.telegram_bot.send_message("🛑 Stopping TIBURÓN-01...")
+                self.shutdown_event.set()
+                self.wake_event.set() # Despertar para salir
+
+            elif command == "/ping":
+                self.telegram_bot.send_message("Pong 🏓")
+
+        except Exception as e:
+            logger.error(f"Error handling command {command}: {e}")
+            self.telegram_bot.send_message(f"⚠️ Error executing command: {e}")
 
     def run_light_cycle(self):
         """
@@ -618,6 +653,11 @@ class TiburonBot:
         heartbeat_thread.start()
         logger.info("Heartbeat thread started.")
 
+        # Iniciar Polling de Telegram si está habilitado
+        if self.telegram_bot and self.telegram_bot.enabled:
+            logger.info("Activando escucha de comandos de Telegram...")
+            self.telegram_bot.start_polling(self._handle_telegram_command)
+
         try:
             logger.info("Inicialización completa. Entrando en el ciclo de caza principal...")
 
@@ -630,8 +670,10 @@ class TiburonBot:
                 self.next_full_cycle_timestamp = now
                 self.next_light_cycle_timestamp = now if light_enabled else float('inf')
 
-            while True:
+            while not self.shutdown_event.is_set():
                 try:
+                    self.wake_event.clear()
+
                     now = time.time()
                     time_to_full = max(0, self.next_full_cycle_timestamp - now)
                     time_to_light = float('inf')
@@ -643,7 +685,12 @@ class TiburonBot:
                     if sleep_duration > 0:
                         with self.state_lock:
                             self.status = "ACECHANDO"
-                        time.sleep(sleep_duration)
+
+                        # Wait for timeout OR signal (commands)
+                        self.wake_event.wait(timeout=sleep_duration)
+
+                        if self.shutdown_event.is_set():
+                            break
 
                     now = time.time()
                     if now >= self.next_full_cycle_timestamp:
@@ -724,6 +771,8 @@ class TiburonBot:
             with self.state_lock:
                 self.status = "APAGANDO"
             logger.info("--- TIBURON-01 SHUTTING DOWN. SAVING STATE. ---")
+            if self.telegram_bot:
+                self.telegram_bot.stop_polling()
             self.sentiment_analyzer.save_state()
         logger.debug("TiburonBot.run completed.")
 
