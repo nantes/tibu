@@ -5,7 +5,8 @@ import requests
 import re
 from abc import ABC, abstractmethod
 import anthropic
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 from src.config.manager import ConfigManager
 from src.utils.decorators import retry_with_backoff
 
@@ -161,16 +162,16 @@ class GeminiProvider(LLMProvider):
         self.model = model
         if not self.api_key:
             raise ValueError("Gemini API Key is missing.")
-        genai.configure(api_key=api_key)
-        self.model_instance = genai.GenerativeModel(model)
+        self.client = genai.Client(api_key=api_key)
 
     @retry_with_backoff(retries=2, backoff_in_seconds=1)
     def generate(self, prompt: str) -> dict:
         try:
             # Attempt to use JSON mode via generation config
-            response = self.model_instance.generate_content(
-                prompt,
-                generation_config=genai.types.GenerationConfig(
+            response = self.client.models.generate_content(
+                model=self.model,
+                contents=prompt,
+                config=types.GenerateContentConfig(
                     response_mime_type="application/json"
                 )
             )
@@ -181,7 +182,10 @@ class GeminiProvider(LLMProvider):
             logger.warning(f"Gemini API error (first attempt): {e}. Retrying with regex extraction.")
             # Fallback for models not supporting strict JSON mode or other issues
             try:
-                response = self.model_instance.generate_content(prompt)
+                response = self.client.models.generate_content(
+                    model=self.model,
+                    contents=prompt
+                )
                 content = response.text
                 json_match = re.search(r'```json\s*(.*?)\s*```', content, re.DOTALL)
                 if json_match:

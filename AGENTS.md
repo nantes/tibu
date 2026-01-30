@@ -267,9 +267,10 @@ ollama pull llama3
 34. **Dashboard de Control (Observability):** Se implementó una interfaz web basada en Streamlit (`src/dashboard/app.py`) para visualizar métricas, historial de operaciones, curva de equidad simulada y datos de mercado. Incluye script `run_dashboard.sh` para fácil lanzamiento.
 35. **Multi-Model LLM Support (Flexibility):** Se refactorizó `src/signals/llm_analysis.py` implementando el patrón Strategy con `LLMProvider`. Ahora soporta **OpenAI** (GPT-4o, etc.) además de **Ollama** (Llama 3), configurable vía `config.json`. Esto permite usar modelos más potentes en la nube o modelos locales según disponibilidad y preferencia.
 36. **Anthropic & Gemini Integration:** Se extendió `src/signals/llm_analysis.py` con `AnthropicProvider` (Claude) y `GeminiProvider` (Google), completando el soporte para las principales IAs generativas. Se añadieron las dependencias correspondientes y pruebas unitarias con mocking.
+37. **Google GenAI Migration:** Se migró la integración de Gemini de la librería obsoleta `google.generativeai` a la nueva `google-genai` SDK (v1.0+), eliminando advertencias de deprecación y asegurando compatibilidad futura.
 
 ### 🛠️ Technical Debt
-*   **Google GenAI Deprecation:** La librería `google.generativeai` muestra advertencias de deprecación a favor de `google.genai`. Se debe planificar la migración en el futuro.
+*   **Ninguna deuda técnica crítica identificada actualmente.**
 
 ### 🚀 Future Roadmap (Profitability Improvements)
 *   **Advanced LLM Reasoning Chains:** Implementar cadenas de pensamiento (CoT) más complejas o múltiples agentes LLM especializados (ej. un agente para riesgo, otro para sentimiento) que debatan antes de la decisión final.
