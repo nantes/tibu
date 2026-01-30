@@ -261,12 +261,13 @@ ollama pull llama3
 29. **The Satellite Sense (Google Trends):** Se integró `src/signals/satellite.py` utilizando `pytrends`. Este "sentido" monitoriza el interés de búsqueda global (Google Trends) como indicador contrarian (FOMO extremo = Señal Bajista). Se configuró un intervalo de 4 horas para evitar límites de tasa y se integró en el bucle principal y la configuración de pesos.
 30. **Real MEXC & Macro Fetchers:** Se implementaron `src/data/mexc_fetcher.py` (vía `requests`) y `src/data/macro_fetcher.py` (vía `yfinance`) con lógica real, eliminando las implementaciones dummy. Incluyen manejo de errores robusto, reintentos (`retry_with_backoff`) y normalización de DataFrames (UTC index). Se añadieron tests unitarios exhaustivos en `tests/data/`.
 31. **Whale Alert Integration:** Se integró el sentido `whale_alert` utilizando la API de Whale Alert. Este analizador detecta grandes flujos netos de transacciones hacia/desde exchanges (Inflow = Bearish, Outflow = Bullish). Incluye `WhaleAlertFetcher` con reintentos y configuración de pesos en `config.json`.
+32. **Telegram Notifications (Observability):** Se implementó un sistema de notificaciones vía Telegram (`src/notification/telegram_bot.py`). Notifica eventos críticos: Ejecución de operaciones (Real/Paper), activación del Circuit Breaker y Fallos Críticos del sistema. Se utiliza `threading` para enviar mensajes de forma asíncrona (non-blocking) y se reintenta automáticamente en caso de fallo de red.
 
 ### 🛠️ Technical Debt
 *   *None identified at this moment.*
 
 ### 🚀 Future Roadmap (Profitability Improvements)
-*   **External Notifications:** Implement notifications (Telegram/Discord) for critical events like Circuit Breaker activation or Trade execution.
+*   **Discord Notifications:** Expand notification system to support Discord webhooks.
 
 ---
 
