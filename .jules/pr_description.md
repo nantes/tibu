@@ -1,24 +1,29 @@
-## Whale Alert Integration (Sentido de Ballenas Granular)
+## Telegram Notifications Integration
 
 ### 🎯 Objetivo
-Integrar la API de Whale Alert para detectar movimientos específicos de grandes entidades (ballenas) en tiempo real. Esto añade una capa de granularidad al análisis on-chain, permitiendo al bot reaccionar a flujos masivos de entrada/salida en exchanges que podrían preceder volatilidad, complementando los datos agregados de Santiment.
+Mejorar la observabilidad del sistema TIBURÓN-01 permitiendo que el bot envíe notificaciones en tiempo real a Telegram sobre eventos críticos como ejecución de operaciones, activación del Circuit Breaker y errores fatales. Esto permite al operador humano reaccionar rápidamente sin monitorizar constantemente los logs.
 
 ### 📝 Cambios Realizados
-- `src/data/whale_alert_fetcher.py`: Nuevo módulo para interactuar con la API de Whale Alert. Implementa reintentos automáticos y mapeo de activos.
-- `src/signals/whale_alert.py`: Lógica de análisis. Clasifica transacciones en Inflow (Bearish) y Outflow (Bullish) para generar una señal normalizada.
-- `src/config/manager.py`: Actualizado para leer la configuración de Whale Alert.
-- `config.json`: Añadida configuración y pesos para el nuevo sentido `whale_alert`.
-- `src/main.py`: Integración del nuevo analizador en el ciclo de vida del bot (`TiburonBot`).
-- `tests/`: Añadidos tests unitarios para fetcher y analyzer, y actualizado test de integración.
+- `config.json`: Añadida configuración para Telegram (token, chat_id, enabled).
+- `src/config/manager.py`: Actualizado `ConfigManager` para leer la nueva configuración.
+- `src/notification/telegram_bot.py`: Implementado módulo de notificaciones con:
+    - Uso de `threading` para envío no bloqueante (async fire-and-forget).
+    - Decorador `retry_with_backoff` para robustez ante fallos de red.
+    - Manejo seguro de excepciones para no afectar el bucle principal.
+- `src/main.py`: Integrado el sistema de notificaciones en el ciclo de vida del bot:
+    - Notificación tras ejecución de trade (Real y Paper).
+    - Notificación al activarse el Circuit Breaker.
+    - Notificación al capturar excepciones críticas.
+- `tests/notification/test_telegram_bot.py`: Tests unitarios para validar lógica de reintentos y threading.
 
 ### 🧪 Testing
-- Se crearon tests unitarios (`tests/data/test_whale_alert_fetcher.py`, `tests/signals/test_whale_alert.py`) verificando la lógica de interacción con la API y el cálculo de señales.
-- Se ejecutó `tests/test_main.py` para verificar que la integración en el bucle principal no rompe la inicialización ni el ciclo de análisis.
-- Se restauraron archivos dummy faltantes (`mexc_fetcher.py`, `macro_fetcher.py`) para permitir la ejecución exitosa de la suite de pruebas.
+- Se ejecutaron tests unitarios `tests/notification/test_telegram_bot.py` pasando exitosamente.
+- Se verificó que `tests/test_main.py` pasa exitosamente, asegurando que la integración no rompe la inicialización del bot.
+- Se restauraron módulos dummy faltantes (`mexc_fetcher`, `macro_fetcher`, `whale_alert_fetcher`) para permitir la ejecución de la suite de pruebas.
 
 ### ⚠️ Notas
-- Requiere una API Key de Whale Alert configurada en el entorno (`WHALE_ALERT_API_KEY`). Si no está presente, el módulo se desactiva silenciosamente (retorna señal 0).
-- Se asume que la respuesta de la API sigue el esquema estándar documentado.
+- Requiere configurar `bot_token` y `chat_id` en `config.json` para funcionar. Por defecto está deshabilitado (`enabled: false`).
+- Dependencia `requests` ya existía en el proyecto.
 
 ### 🔗 Relacionado con
-- Roadmap: Whale Alert Integration
+- Roadmap: External Notifications (Telegram/Discord).

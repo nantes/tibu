@@ -260,6 +260,19 @@ class ConfigManager:
         """Recupera el tiempo de espera (en segundos) tras activar el Circuit Breaker."""
         return self._get_config_value("circuit_breaker_cooldown_seconds", 300)
 
+    def get_notifications_config(self) -> dict:
+        """Recupera la configuración de notificaciones."""
+        return self._get_config_value("notifications", {})
+
+    def get_telegram_config(self) -> dict:
+        """Recupera la configuración específica de Telegram."""
+        notifications = self.get_notifications_config()
+        return notifications.get("telegram", {
+            "enabled": False,
+            "bot_token": "",
+            "chat_id": ""
+        })
+
     def get_llm_config(self) -> dict:
         """Recupera la configuración para el Cerebro Profundo (LLM)."""
         return self._get_config_value("llm", {"model": "llama3", "enabled": True})
