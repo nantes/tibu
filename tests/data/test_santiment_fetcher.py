@@ -1,13 +1,13 @@
 import unittest
 from unittest.mock import patch, MagicMock
 from san.error import SanError
-from src.data_fetcher import get_all_metrics, get_batch_metrics
+from src.data.santiment_fetcher import get_all_metrics, get_batch_metrics
 
-class TestDataFetcherResilience(unittest.TestCase):
+class TestSantimentFetcher(unittest.TestCase):
 
     def setUp(self):
         """Set up common mock data for reuse."""
-        # Bolt: Mock combined response for single asset
+        # Mock combined response for single asset
         self.mock_combined_response = {
             "ohlcv_0": [
                 {"datetime": "2023-01-01T00:00:00Z", "openPriceUsd": 10, "highPriceUsd": 12, "lowPriceUsd": 9, "closePriceUsd": 11}
@@ -17,8 +17,8 @@ class TestDataFetcherResilience(unittest.TestCase):
             "outflow_0": {"timeseriesData": [{"datetime": "2023-01-01T00:00:00Z", "value": 500}]}
         }
 
-    @patch('src.data_fetcher.san.graphql.execute_gql')
-    @patch('src.data_fetcher.os.getenv')
+    @patch('src.data.santiment_fetcher.san.graphql.execute_gql')
+    @patch('src.data.santiment_fetcher.os.getenv')
     def test_full_successful_fetch(self, mock_getenv, mock_execute_gql):
         """Test the successful fetching of all metrics via a single optimized query."""
         # Arrange
@@ -38,8 +38,8 @@ class TestDataFetcherResilience(unittest.TestCase):
         self.assertEqual(data['ohlcv'][0]['close'], 11)
         self.assertEqual(data['exchange_outflow'][0]['value'], 500)
 
-    @patch('src.data_fetcher.san.graphql.execute_gql')
-    @patch('src.data_fetcher.os.getenv')
+    @patch('src.data.santiment_fetcher.san.graphql.execute_gql')
+    @patch('src.data.santiment_fetcher.os.getenv')
     def test_batch_fetch_success(self, mock_getenv, mock_execute_gql):
         """Test successful batch fetching for multiple slugs."""
         mock_getenv.return_value = "dummy_api_key"
@@ -73,8 +73,8 @@ class TestDataFetcherResilience(unittest.TestCase):
         self.assertEqual(results['bitcoin']['ohlcv'][0]['close'], 110)
         self.assertEqual(results['ethereum']['ohlcv'][0]['close'], 210)
 
-    @patch('src.data_fetcher.san.graphql.execute_gql')
-    @patch('src.data_fetcher.os.getenv')
+    @patch('src.data.santiment_fetcher.san.graphql.execute_gql')
+    @patch('src.data.santiment_fetcher.os.getenv')
     def test_critical_failure_on_combined_fetch(self, mock_getenv, mock_execute_gql):
         """Test that the fetcher handles failure of the combined query by returning empty result."""
         # Arrange
@@ -91,7 +91,7 @@ class TestDataFetcherResilience(unittest.TestCase):
         # Should be called more than once due to retries
         self.assertTrue(mock_execute_gql.call_count > 1)
 
-    @patch('src.data_fetcher.os.getenv')
+    @patch('src.data.santiment_fetcher.os.getenv')
     def test_no_api_key(self, mock_getenv):
         """Test that it returns an empty dict if no API key is found."""
         mock_getenv.return_value = None

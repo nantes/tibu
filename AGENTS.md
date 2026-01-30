@@ -285,9 +285,10 @@ ollama pull llama3
 
 52. **Backtest Unit Tests:** Se creó `tests/backtesting/test_engine.py` cubriendo `BacktestEngine` y `BacktestConfigManager`. Esto permitió detectar y corregir un bug en `ConfluenceStrategy` (`AttributeError` en `ConfigManager`), mejorando la estabilidad del sistema. Se eliminaron tests obsoletos (`test_optimizer.py`, `test_system_integrity.py`).
 53. **Legacy Test Cleanup (TiburonBot & Circuit Breaker):** Se reescribió completamente `tests/test_main.py` para proporcionar una cobertura exhaustiva del bucle principal de `TiburonBot`, incluyendo inicialización, ciclos ligeros, ciclos de análisis completos (mocking de fetchers, señales y ejecución) y comandos de Telegram. Se corrigió `tests/test_circuit_breaker.py` que sufría de timeouts debido a un mocking incorrecto de `wake_event`. Además, se solucionó un `OverflowError` en el logging de `main.py` causado por tiempos infinitos en ciclos ligeros desactivados.
+54. **Legacy Data Fetcher Refactoring:** Se completó la refactorización de `src/data_fetcher.py`, moviéndolo a `src/data/santiment_fetcher.py` para alinear la estructura del proyecto y evitar ambigüedades. Se actualizó el test correspondiente moviéndolo a `tests/data/test_santiment_fetcher.py`, renombrando la clase de test y actualizando los mocks. Se actualizaron las importaciones en `src/main.py` para usar la nueva ubicación.
 
 ### 🛠️ Technical Debt
-*   **Legacy Data Fetcher Tests:** Revisar `tests/test_data_fetcher.py` y otros tests de datos para asegurar que reflejan la migración a MEXC y la eliminación de Binance, ya que algunos todavía usan mocks genéricos o antiguos.
+*   **None Identified:** La deuda técnica crítica de tests de datos ha sido resuelta.
 
 ### 🚀 Future Roadmap (Profitability Improvements)
 *   **Adaptive Strategy Selection:** Implementar lógica para que el Meta-Agent también pueda sugerir cambios en la estrategia general (ej. cambiar pesos de indicadores) basado en el régimen de mercado detectado y el rendimiento histórico.

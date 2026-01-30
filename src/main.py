@@ -24,7 +24,7 @@ except Exception as e:
 # Local module imports
 from src.config.manager import ConfigManager
 from src.config.logger import setup_logger
-from src.data_fetcher import get_all_metrics, get_latest_ohlcv, get_batch_metrics
+from src.data.santiment_fetcher import get_all_metrics, get_latest_ohlcv, get_batch_metrics
 from src.derivatives.bybit_fetcher import get_funding_rate_history, get_open_interest_history
 from src.data.price_fetcher import get_live_price
 from src.data.mexc_fetcher import get_mexc_candles

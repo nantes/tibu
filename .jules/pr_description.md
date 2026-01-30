@@ -1,26 +1,19 @@
-## Legacy Test Cleanup: TiburonBot & Circuit Breaker Robustness
+## Legacy Data Fetcher Refactoring
 
 ### 🎯 Objetivo
-Resolver la deuda técnica relacionada con tests obsoletos o insuficientes, específicamente `tests/test_main.py` y `tests/test_circuit_breaker.py`. El objetivo es asegurar que el núcleo del sistema (`TiburonBot`) tenga una cobertura de pruebas sólida tras los cambios arquitectónicos recientes (Meta-Agent, Multi-Asset, etc.) y corregir tests inestables.
+Resolver la deuda técnica relacionada con la estructura de archivos y pruebas de los fetchers de datos. `src/data_fetcher.py` tenía un nombre ambiguo y su test `tests/test_data_fetcher.py` estaba desubicado, lo que dificultaba el mantenimiento y comprensión del código, especialmente tras la migración parcial a una estructura modular en `src/data/`.
 
 ### 📝 Cambios Realizados
-- `tests/test_main.py`: Reescrito completamente. Ahora incluye pruebas para:
-    - Inicialización de componentes (MetaAgent, Broker, Analyzers).
-    - Ejecución de ciclos ligeros (Light Cycle).
-    - Ciclo de análisis completo (`_run_analysis_cycle`), verificando la cadena desde fetchers -> señales -> decisión -> ejecución de orden (Broker).
-    - Protocolo de Salud Sensorial.
-    - Manejo de comandos de Telegram (`/status`, `/force`, `/stop`).
-- `tests/test_circuit_breaker.py`: Corregido el problema de timeout. Se utiliza `mock` en `wake_event.wait` en lugar de solo en `time.sleep` para evitar esperas reales durante las pruebas.
-- `src/main.py`: Se corrigió un bug (`OverflowError`) en el hilo de heartbeat que ocurría cuando el ciclo ligero estaba desactivado (tiempo infinito), mejorando la robustez del logging.
+- `src/data_fetcher.py`: Renombrado a `src/data/santiment_fetcher.py` para reflejar explícitamente su responsabilidad (obtención de datos de Santiment).
+- `tests/test_data_fetcher.py`: Movido a `tests/data/test_santiment_fetcher.py` y refactorizado para apuntar al nuevo módulo.
+- `src/main.py`: Actualizadas las importaciones para usar la nueva ruta `src.data.santiment_fetcher`.
 
 ### 🧪 Testing
-- **Unit Tests:**
-    - `python -m pytest tests/test_main.py`: PASSED (5 tests). Verificada la cobertura de escenarios de compra, inicialización y fallo de sensores.
-    - `python -m pytest tests/test_circuit_breaker.py`: PASSED (3 tests). Verificado que el Circuit Breaker dispara correctamente sin timeouts.
-- **Validación Manual:** Se verificó que el error de `OverflowError` desaparece con el parche aplicado.
+- Se ejecutó `python -m unittest tests/data/test_santiment_fetcher.py` confirmando que todos los casos de prueba (éxito, fallo, batch fetch) pasan correctamente en la nueva ubicación.
+- Se ejecutó `python -m unittest tests/test_main.py` para verificar que la integración con el bucle principal (`TiburonBot`) sigue funcionando sin regresiones.
 
 ### ⚠️ Notas
-- Ninguna. Cambios puramente en tests y manejo de errores de logging.
+- Este cambio es puramente de refactorización y estructura; no altera la lógica de negocio de obtención de datos.
 
 ### 🔗 Relacionado con
-- Technical Debt: Legacy Test Cleanup
+- Technical Debt: Legacy Data Fetcher Tests
