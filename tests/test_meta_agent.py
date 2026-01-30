@@ -322,6 +322,8 @@ class TestMetaAgent(unittest.TestCase):
 
         # Setup Mock Config Manager
         self.mock_config_manager.get_weights_for_regime.return_value = {"technical": 1.0}
+        self.mock_config_manager.get_strategy_config.return_value = {"params": {"confluence_threshold": 0.55}}
+        self.mock_config_manager.get_fng_aggression_factor.return_value = 0.15
 
         # Insert enough trades for a regime
         now = datetime.now(timezone.utc)
@@ -335,6 +337,17 @@ class TestMetaAgent(unittest.TestCase):
 
         agent = MetaAgent(config_manager=self.mock_config_manager)
         agent.optimize_strategy()
+
+        # Check if GeneticOptimizer was initialized with correct params
+        mock_optimizer_cls.assert_called_with(
+            population_size=30,
+            generations=50,
+            mutation_rate=0.4,
+            crossover_rate=0.5,
+            mutation_range=1.0,
+            confluence_threshold=0.55,
+            fng_aggression_factor=0.15
+        )
 
         # Check if optimize was called
         mock_optimizer_instance.optimize.assert_called()

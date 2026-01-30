@@ -238,13 +238,20 @@ class MetaAgent:
             # Get current weights for this regime to seed the population
             current_weights = self.config_manager.get_weights_for_regime(regime=regime)
 
+            # Retrieve strategic parameters
+            strategy_config = self.config_manager.get_strategy_config()
+            confluence_threshold = strategy_config.get('params', {}).get('confluence_threshold', 0.7)
+            fng_aggression_factor = self.config_manager.get_fng_aggression_factor()
+
             # Instantiate Genetic Optimizer
             optimizer = GeneticOptimizer(
                 population_size=30,
                 generations=50,
                 mutation_rate=0.4,
                 crossover_rate=0.5,
-                mutation_range=1.0
+                mutation_range=1.0,
+                confluence_threshold=confluence_threshold,
+                fng_aggression_factor=fng_aggression_factor
             )
 
             # Run optimization
