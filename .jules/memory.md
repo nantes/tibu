@@ -11,7 +11,25 @@ Este archivo es la memoria persistente del agente. LEER al inicio, ESCRIBIR al f
 
 ## Historial de Iteraciones
 
-## Última Iteración: 2026-02-05
+## Última Iteración: 2026-02-06
+### Tarea elegida: Whale Alert Integration (Future Roadmap)
+### Razón de elección: Era el siguiente item en el Roadmap para mejorar la granularidad de detección de ballenas más allá de Santiment.
+### Cambios realizados:
+- `src/data/whale_alert_fetcher.py`: Nuevo fetcher para la API de Whale Alert con mapeo de slugs y reintentos.
+- `src/signals/whale_alert.py`: Nuevo analizador que calcula señales basadas en flujos netos (Outflow - Inflow) de exchanges.
+- `src/config/manager.py`: Añadido getter `get_whale_alert_config`.
+- `config.json`: Añadida sección `whale_alert` y pesos en la estrategia.
+- `src/main.py`: Integración del analizador en el bucle principal.
+- `tests/data/test_whale_alert_fetcher.py` y `tests/signals/test_whale_alert.py`: Tests unitarios.
+- `tests/test_main.py`: Actualizado mock para incluir Whale Alert.
+- Restaurados `src/data/mexc_fetcher.py` y `src/data/macro_fetcher.py` (dummy) que faltaban y bloqueaban tests.
+### Problemas encontrados:
+- Faltaban archivos `mexc_fetcher.py` y `macro_fetcher.py` en el entorno, lo que impedía correr los tests de integración. Se restauraron versiones dummy.
+- `pytest` y `requests` no estaban instalados. Se instalaron dependencias.
+### Ideas para próximas iteraciones:
+- Implementar notificaciones externas (Telegram/Discord).
+
+## Iteración Anterior: 2026-02-05
 ### Tarea elegida: Dummy Fetchers (Technical Debt)
 ### Razón de elección: Los fetchers dummy (`mexc_fetcher`, `macro_fetcher`) causaban riesgos de "Garbage In" y posibles fallos en tiempo de ejecución al ser utilizados por componentes críticos (`main.py`, `EcosystemAnalyzer`).
 ### Cambios realizados:

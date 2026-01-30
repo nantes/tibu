@@ -72,7 +72,8 @@
             "ecosystem": 0.377,
             "vision": 2.064,
             "llm": 0.748,
-            "satellite": 0.1
+            "satellite": 0.1,
+            "whale_alert": 0.1
         },
         "Downtrend": {
             "technical": 1.06,
@@ -85,7 +86,8 @@
             "ecosystem": 1.06,
             "vision": 1.272,
             "llm": 1.59,
-            "satellite": 0.1
+            "satellite": 0.1,
+            "whale_alert": 0.1
         },
         "Sideways": {
             "technical": 0.811,
@@ -98,8 +100,14 @@
             "ecosystem": 1.171,
             "vision": 1.171,
             "llm": 0.974,
-            "satellite": 0.1
+            "satellite": 0.1,
+            "whale_alert": 0.1
         }
+    },
+    "whale_alert": {
+        "enabled": true,
+        "min_value_usd": 500000,
+        "fetch_interval_seconds": 3600
     },
     "satellite": {
         "fetch_interval_seconds": 14400,

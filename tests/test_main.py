@@ -12,7 +12,8 @@ class TestTiburonBotInitialization(unittest.TestCase):
     @patch('src.main.SentimentAnalyzer')
     @patch('src.main.EchoAnalyzer')
     @patch('src.main.SatelliteAnalyzer')
-    def test_successful_initialization(self, mock_satellite, mock_echo, mock_sentiment, mock_db, mock_broker, mock_config_manager, mock_dotenv, mock_logger):
+    @patch('src.main.WhaleAlertAnalyzer')
+    def test_successful_initialization(self, mock_whale, mock_satellite, mock_echo, mock_sentiment, mock_db, mock_broker, mock_config_manager, mock_dotenv, mock_logger):
         """Test that TiburonBot initializes successfully."""
         # Arrange
         mock_config_instance = MagicMock()
@@ -21,6 +22,12 @@ class TestTiburonBotInitialization(unittest.TestCase):
             'proximity_percent': 0.05
         }
         mock_config_instance.get_target_slugs.return_value = ['bitcoin']
+        # Add mock for get_whale_alert_config
+        mock_config_instance.get_whale_alert_config.return_value = {
+            'enabled': True,
+            'min_value_usd': 500000,
+            'fetch_interval_seconds': 3600
+        }
         mock_config_manager.return_value = mock_config_instance
 
         # Act & Assert: Should initialize without raising an exception

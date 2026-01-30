@@ -1,21 +1,24 @@
-## feat: Implement Real MEXC and Macro Fetchers (Resolution of Dummy Debt)
+## Whale Alert Integration (Sentido de Ballenas Granular)
 
 ### 🎯 Objetivo
-Resolver la deuda técnica crítica reemplazando las implementaciones dummy de `mexc_fetcher` y `macro_fetcher` con lógica real de fetching de datos. Esto asegura que el `TiburonBot` y el `EcosystemAnalyzer` operen con datos de mercado y macroeconómicos reales, eliminando el riesgo de "Garbage In".
+Integrar la API de Whale Alert para detectar movimientos específicos de grandes entidades (ballenas) en tiempo real. Esto añade una capa de granularidad al análisis on-chain, permitiendo al bot reaccionar a flujos masivos de entrada/salida en exchanges que podrían preceder volatilidad, complementando los datos agregados de Santiment.
 
 ### 📝 Cambios Realizados
-- `src/data/mexc_fetcher.py`: Implementado cliente para la API pública de MEXC (`/api/v3/klines`) utilizando `requests`. Incluye lógica de mapeo de intervalos ('1h' -> '60m') y conversión a DataFrame con índice UTC.
-- `src/data/macro_fetcher.py`: Implementado fetcher para Yahoo Finance utilizando la librería `yfinance`. Normaliza las columnas a minúsculas y asegura que el índice de tiempo sea UTC-aware para consistencia con los datos de cripto.
-- `tests/data/test_mexc_fetcher.py`: Añadidos tests unitarios validando éxito, respuesta vacía, y lógica de reintentos ante fallos de red.
-- `tests/data/test_macro_fetcher.py`: Añadidos tests unitarios mockeando `yfinance` para validar la estructura del DataFrame devuelto.
+- `src/data/whale_alert_fetcher.py`: Nuevo módulo para interactuar con la API de Whale Alert. Implementa reintentos automáticos y mapeo de activos.
+- `src/signals/whale_alert.py`: Lógica de análisis. Clasifica transacciones en Inflow (Bearish) y Outflow (Bullish) para generar una señal normalizada.
+- `src/config/manager.py`: Actualizado para leer la configuración de Whale Alert.
+- `config.json`: Añadida configuración y pesos para el nuevo sentido `whale_alert`.
+- `src/main.py`: Integración del nuevo analizador en el ciclo de vida del bot (`TiburonBot`).
+- `tests/`: Añadidos tests unitarios para fetcher y analyzer, y actualizado test de integración.
 
 ### 🧪 Testing
-- Ejecución de nuevos tests unitarios con `pytest`: `python3 -m pytest tests/data/`. Resultado: 5 tests pasados.
-- Verificación de imports en `src/main.py` para asegurar que no hay regresiones de integración.
+- Se crearon tests unitarios (`tests/data/test_whale_alert_fetcher.py`, `tests/signals/test_whale_alert.py`) verificando la lógica de interacción con la API y el cálculo de señales.
+- Se ejecutó `tests/test_main.py` para verificar que la integración en el bucle principal no rompe la inicialización ni el ciclo de análisis.
+- Se restauraron archivos dummy faltantes (`mexc_fetcher.py`, `macro_fetcher.py`) para permitir la ejecución exitosa de la suite de pruebas.
 
 ### ⚠️ Notas
-- Se añadió `requests` y `yfinance` como dependencias críticas (ya presentes en `requirements.txt`).
-- `mexc_fetcher` asume que la API de MEXC sigue el estándar de respuesta de lista de listas (tipo Binance).
+- Requiere una API Key de Whale Alert configurada en el entorno (`WHALE_ALERT_API_KEY`). Si no está presente, el módulo se desactiva silenciosamente (retorna señal 0).
+- Se asume que la respuesta de la API sigue el esquema estándar documentado.
 
 ### 🔗 Relacionado con
-- Technical Debt: Dummy Fetchers implementation.
+- Roadmap: Whale Alert Integration

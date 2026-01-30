@@ -41,6 +41,7 @@ from src.signals.microstructure import get_microstructure_signal
 from src.microstructure.analyzer import LiquidityAnalyzer
 from src.signals.vision import get_vision_signal
 from src.signals.satellite import SatelliteAnalyzer
+from src.signals.whale_alert import WhaleAlertAnalyzer
 from src.signals.llm_analysis import LLMAnalyzer
 from src.fear_greed.fetcher import get_fear_and_greed_index
 from src.signals.fear_greed import get_fear_greed_signal
@@ -121,6 +122,14 @@ class TiburonBot:
             z_score_threshold=sat_config.get("z_score_threshold", 2.0)
         )
         logger.info("SatelliteAnalyzer listo.")
+
+        logger.info("Iniciando WhaleAlertAnalyzer...")
+        whale_config = self.config_manager.get_whale_alert_config()
+        self.whale_alert_analyzer = WhaleAlertAnalyzer(
+            min_value_usd=whale_config.get("min_value_usd", 500000),
+            fetch_interval_seconds=whale_config.get("fetch_interval_seconds", 3600)
+        )
+        logger.info("WhaleAlertAnalyzer listo.")
 
         logger.info("Iniciando LiquidityAnalyzers (Abyssal Vision) para múltiples activos...")
         micro_config = self.config_manager.get_microstructure_config()
@@ -365,6 +374,9 @@ class TiburonBot:
 
         # Generate Satellite Signal (Google Trends)
         signals['satellite'] = self.satellite_analyzer.get_satellite_signal(target_slug)
+
+        # Generate Whale Alert Signal
+        signals['whale_alert'] = self.whale_alert_analyzer.get_signal(target_slug)
 
         # --- NUEVOS SENTIDOS: VISIÓN Y CEREBRO PROFUNDO ---
         signals['vision'] = get_vision_signal(market_context)
