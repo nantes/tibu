@@ -4,6 +4,8 @@ import pandas as pd
 from datetime import datetime
 import os
 import logging
+import json
+import time
 
 from src.config.manager import ConfigManager
 
@@ -85,6 +87,22 @@ def _create_tables(conn):
             FOREIGN KEY (trade_id) REFERENCES trade_log (trade_id)
         )
     """)
+
+    # LLM Agent Performance Logs
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS llm_analysis_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id TEXT,
+            timestamp INTEGER,
+            symbol TEXT,
+            role TEXT,
+            provider TEXT,
+            model TEXT,
+            output_json TEXT,
+            execution_time_ms INTEGER
+        )
+    """)
+
     # --- MIGRACIÓN DE COLUMNAS (Para DBs existentes) ---
     for table, columns in {
         "trade_log": ["echo", "ecosystem", "vision", "llm", "symbol"],
@@ -246,3 +264,34 @@ def get_historical_fused_sentiment(db_file: str = DB_FILE) -> pd.Series:
 
     logger.debug(f"{__name__}.get_historical_fused_sentiment completed. Returning series of length {len(fused_score)}.")
     return fused_score
+
+
+def save_llm_analysis_log(session_id: str, symbol: str, trace_data: list, db_file: str = DB_FILE):
+    """
+    Saves the execution trace of the LLM agents to the database.
+    """
+    logger.debug(f"Executing {__name__}.save_llm_analysis_log for session {session_id}...")
+
+    if not trace_data:
+        logger.warning("No trace data to save.")
+        return
+
+    timestamp = int(time.time())
+
+    with sqlite3.connect(db_file) as conn:
+        cursor = conn.cursor()
+        for step in trace_data:
+            role = step.get('role', 'unknown')
+            provider = step.get('provider', 'unknown')
+            model = step.get('model', 'unknown')
+            output = step.get('output', {})
+            output_json = json.dumps(output, ensure_ascii=False)
+            execution_time = step.get('execution_time_ms', 0)
+
+            cursor.execute("""
+                INSERT INTO llm_analysis_logs (session_id, timestamp, symbol, role, provider, model, output_json, execution_time_ms)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """, (session_id, timestamp, symbol, role, provider, model, output_json, execution_time))
+
+        conn.commit()
+    logger.debug(f"Saved {len(trace_data)} LLM log entries for session {session_id}.")

@@ -2,6 +2,7 @@ import os
 import time
 import pandas as pd
 import threading
+import uuid
 from datetime import datetime, timezone, timedelta
 from dotenv import load_dotenv
 from pathlib import Path
@@ -27,7 +28,7 @@ from src.data_fetcher import get_all_metrics, get_latest_ohlcv, get_batch_metric
 from src.derivatives.bybit_fetcher import get_funding_rate_history, get_open_interest_history
 from src.data.price_fetcher import get_live_price
 from src.data.mexc_fetcher import get_mexc_candles
-from src.database.manager import initialize_database, save_timeseries_data, update_latest_price
+from src.database.manager import initialize_database, save_timeseries_data, update_latest_price, save_llm_analysis_log
 from src.data.context import MarketDataContext
 from src.analysis import AnalysisEngine
 from src.strategies import STRATEGY_MAP
@@ -440,6 +441,9 @@ class TiburonBot:
         # --- NUEVOS SENTIDOS: VISIÓN Y CEREBRO PROFUNDO ---
         signals['vision'] = get_vision_signal(market_context)
 
+        # Generate Session ID for this analysis cycle
+        session_id = str(uuid.uuid4())
+
         llm_config = self.config_manager.get_llm_config()
         if llm_config.get("enabled", True):
             llm_context = {
@@ -455,6 +459,11 @@ class TiburonBot:
                 "vision_patterns": signals['vision']
             }
             llm_result = self.llm_analyzer.get_llm_signal(llm_context)
+
+            # Save LLM Trace to DB
+            trace = llm_result.pop('trace', [])
+            save_llm_analysis_log(session_id, mexc_symbol, trace)
+
             # Map decision to numeric signal for the strategy
             llm_signal_map = {"LONG": 1, "SHORT": -1, "NEUTRAL": 0}
             signals['llm'] = llm_signal_map.get(llm_result.get("decision"), 0)
