@@ -1,20 +1,28 @@
-## Sensory Health Check (Protocolo de Protección de Datos)
+## Santiment Batch Fetching Optimization
 
 ### 🎯 Objetivo
-Evitar el "Zombie Trading" (operar con valores neutrales por defecto) cuando fallan múltiples fuentes de datos (Santiment, Bybit, etc.). Se establece un umbral mínimo de "salud sensorial" para permitir la caza.
+Reducir la latencia de red y el consumo de API en la arquitectura multi-activo implementando descargas por lotes (batch fetching) para métricas de Santiment. Anteriormente, el bot realizaba peticiones secuenciales por cada activo, lo que escalaba linealmente el tiempo de ciclo.
 
 ### 📝 Cambios Realizados
-- `src/main.py`: Implementación del `check_sensory_health` dentro del ciclo de análisis. Verifica disponibilidad de Price, Sentiment, Derivatives, Onchain, Microstructure, y F&G. Si `active_sensors / total < 0.5`, se aborta.
-- `config.json`: Añadido `sensory_health_threshold` (default 0.5).
-- `src/config/manager.py`: Soporte para la nueva configuración.
-- `src/data/mexc_fetcher.py` y `macro_fetcher.py`: Restaurados archivos dummy faltantes que rompían los tests.
+- `src/data_fetcher.py`:
+  - Se implementó `get_batch_metrics(slugs)` que procesa listas de activos en chunks de 5.
+  - Se utiliza una query GraphQL unificada con alias dinámicos (e.g., `ohlcv_0`, `sentiment_0`) para obtener OHLCV, sentimiento, flujos y datos de ballenas en una sola petición HTTP.
+  - Se introdujo el helper `_execute_gql_with_retry` con decorador `@retry_with_backoff` para asegurar reintentos robustos a nivel de query.
+  - Se refactorizó la lógica de parsing con `_parse_ohlcv`.
+- `src/main.py`:
+  - Se actualizó el bucle principal `run` para llamar a `get_batch_metrics` antes de iterar sobre los activos.
+  - Se modificó `_run_analysis_cycle` para aceptar datos pre-descargados (`pre_fetched_data`), evitando llamadas redundantes a la API.
+- `tests/test_data_fetcher.py`:
+  - Se añadieron tests unitarios para validar la construcción de queries batch y el manejo de respuestas.
 
 ### 🧪 Testing
-- **Unit Test:** `tests/test_health_check.py` simula fallos parciales de API y verifica que `engine.analyze` no sea llamado si la salud es crítica.
-- **Regression:** `tests/test_main.py` pasa correctamente.
+- `python3 -m unittest tests/test_data_fetcher.py`:
+  - Verificado el éxito de la descarga batch con mocks de respuesta aliada.
+  - Verificada la resiliencia ante fallos de conexión (reintentos y fallback a diccionario vacío).
 
 ### ⚠️ Notas
-- Si Santiment falla completamente, ahora el bot dejará de operar ese activo en lugar de asumir sentimiento neutral.
+- El tamaño del lote (`BATCH_SIZE`) está hardcoded a 5 para balancear la complejidad de la query GraphQL y la estabilidad.
+- Si un lote falla completamente tras reintentos, los activos de ese lote se saltarán en el ciclo de análisis (comportamiento seguro).
 
 ### 🔗 Relacionado con
-- Technical Debt: Error Handling / Garbage In, Neutral Out.
+- Technical Debt: Performance Scaling

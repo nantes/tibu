@@ -5,15 +5,28 @@ Este archivo es la memoria persistente del agente. LEER al inicio, ESCRIBIR al f
 ---
 
 ## Próxima Iteración Pendiente
-- Optimización de rendimiento: Batch fetching para reducir latencia en multi-activo.
 - Roadmap: Datos Alternativos (Google Trends).
 - Roadmap: LLM Sentiment.
+- Roadmap: Circuit Breaker global.
 
 ---
 
 ## Historial de Iteraciones
 
 ## Última Iteración: 2026-01-30
+### Tarea elegida: Santiment Batch Fetching (Performance Scaling)
+### Razón de elección: Resolver la latencia de red en arquitectura multi-activo, prioritaria tras la implementación de la base multi-activo.
+### Cambios realizados:
+- `src/data_fetcher.py`: Implementado `get_batch_metrics` que descarga OHLCV, Sentiment, Inflows, Outflows y Whale Tx para 5 activos a la vez usando alias de GraphQL. Refactorizado `_execute_gql_with_retry` para un manejo de errores robusto.
+- `src/main.py`: Actualizado el bucle principal `run` para pre-descargar datos en batch y pasarlos a `_run_analysis_cycle`.
+- `tests/test_data_fetcher.py`: Añadidos tests unitarios para verificar la construcción de queries batch y el manejo de respuestas aliadas.
+### Problemas encontrados:
+- El manejo de excepciones dentro de `get_batch_metrics` ocultaba fallos a `retry_with_backoff`, impidiendo reintentos. Se solucionó extrayendo la llamada a `execute_gql` a una función helper decorada independientemente.
+- `sanpy` faltaba en el entorno de pruebas, se instalaron dependencias.
+### Ideas para próximas iteraciones:
+- Implementar métricas de tiempo de ejecución en logs para cuantificar la mejora de rendimiento.
+
+## Iteración Anterior: 2026-01-30
 ### Tarea elegida: Sensory Health Check (Technical Debt - Error Handling)
 ### Razón de elección: Resolver el problema "Garbage In, Neutral Out" donde el bot podía operar con datos incompletos.
 ### Cambios realizados:

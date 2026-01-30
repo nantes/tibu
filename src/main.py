@@ -23,7 +23,7 @@ except Exception as e:
 # Local module imports
 from src.config.manager import ConfigManager
 from src.config.logger import setup_logger
-from src.data_fetcher import get_all_metrics, get_latest_ohlcv
+from src.data_fetcher import get_all_metrics, get_latest_ohlcv, get_batch_metrics
 from src.derivatives.bybit_fetcher import get_funding_rate_history, get_open_interest_history
 from src.data.price_fetcher import get_live_price
 from src.data.mexc_fetcher import get_mexc_candles
@@ -197,7 +197,7 @@ class TiburonBot:
         logger.info("--- Ciclo ligero completado. El depredador sigue acechando. ---")
         logger.debug("TiburonBot.run_light_cycle completed successfully.")
 
-    def _run_analysis_cycle(self, target_slug: str):
+    def _run_analysis_cycle(self, target_slug: str, pre_fetched_data: dict = None):
         """
         Runs a single, complete analysis and trading cycle for a specific asset.
         """
@@ -205,7 +205,12 @@ class TiburonBot:
         logger.info(f"--- Analyzing Asset: {target_slug} ---")
 
         logger.debug("Fetching all metrics...")
-        santiment_data = get_all_metrics(slug=target_slug)
+
+        if pre_fetched_data:
+            santiment_data = pre_fetched_data
+        else:
+            santiment_data = get_all_metrics(slug=target_slug)
+
         # Check santiment data only if in SWING mode, or make it optional for INTRADAY
         # For now, we assume Santiment is still needed for sentiment/onchain context in all modes
         if not santiment_data:
@@ -577,8 +582,13 @@ class TiburonBot:
                         logger.info(f"--- TIBURON-01: STARTING NEW ANALYSIS CYCLE ({time.ctime()}) ---")
 
                         target_slugs = self.config_manager.get_target_slugs()
+
+                        # Bolt Optimization: Batch Fetching
+                        logger.info("Fetching batch metrics for all targets...")
+                        batch_data = get_batch_metrics(target_slugs)
+
                         for slug in target_slugs:
-                             self._run_analysis_cycle(slug)
+                             self._run_analysis_cycle(slug, pre_fetched_data=batch_data.get(slug))
 
                         # Run global tasks after all assets are processed
                         analyze_performance()
