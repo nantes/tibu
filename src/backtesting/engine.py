@@ -23,7 +23,6 @@ from src.risk.position_sizer import calculate_position_size
 from src.trade_recorder.recorder import record_trade, update_trade_outcome
 from src.database.manager import initialize_database
 from src.signals.echo import EchoAnalyzer
-from src.learning.meta_agent import MetaAgent
 
 # We need to patch globals for the modules that rely on them
 import src.database.manager
@@ -79,6 +78,23 @@ class BacktestEngine:
         # Initialize Config Wrapper
         self.config = BacktestConfigManager(self.db_path)
 
+        # Pre-load data to improve performance on repeated runs
+        self.df = None
+        self._load_data()
+
+    def _load_data(self):
+        if not os.path.exists(self.data_path):
+            self.logger.critical(f"Master data file not found: {self.data_path}")
+            return
+
+        try:
+            self.df = pd.read_csv(self.data_path, index_col=0, parse_dates=True)
+            # Ensure index is datetime
+            self.df.index = pd.to_datetime(self.df.index)
+            self.logger.info(f"Historical ocean loaded: {len(self.df)} candles.")
+        except Exception as e:
+            self.logger.error(f"Error loading data from {self.data_path}: {e}")
+
     def _setup_environment(self):
         """Prepares the backtest environment (DB, logging)."""
         if not os.path.exists("data"):
@@ -106,18 +122,16 @@ class BacktestEngine:
         :param strategy_params_overrides: Optional dict to override optimized parameters per regime.
         :param learning_enabled: Whether to enable MetaAgent learning (slow).
         """
-        if not os.path.exists(self.data_path):
-            self.logger.critical(f"Master data file not found: {self.data_path}")
+        if self.df is None or self.df.empty:
+            self.logger.critical("No data loaded. Cannot run backtest.")
             return None
 
         # Apply overrides if any
         if strategy_params_overrides:
             self.config.set_override("optimized_parameters", strategy_params_overrides)
 
-        df = pd.read_csv(self.data_path, index_col=0, parse_dates=True)
-        # Ensure index is datetime
-        df.index = pd.to_datetime(df.index)
-        self.logger.info(f"Historical ocean loaded: {len(df)} candles.")
+        # Use a copy to prevent side effects between runs if we modify it
+        df = self.df.copy()
 
         # Reset wallet
         wallet_file = self.config.get_simulation_wallet_path()
@@ -129,7 +143,10 @@ class BacktestEngine:
         llm_mock = LLMMock()
 
         # Initialize MetaAgent with our config wrapper
-        meta_agent = MetaAgent(config_manager=self.config) if learning_enabled else None
+        meta_agent = None
+        if learning_enabled:
+            from src.learning.meta_agent import MetaAgent
+            meta_agent = MetaAgent(config_manager=self.config)
 
         # Strategy Setup
         strategy_config = self.config.get_strategy_config()

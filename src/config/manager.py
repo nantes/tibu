@@ -345,4 +345,27 @@ class ConfigManager:
         except Exception as e:
             logger.error(f"Error saving LLM roles to config.json: {e}")
 
+    def save_optimized_parameters(self, regime: str, params: dict):
+        """
+        Saves the optimized parameters (e.g. rsi_len) for a specific regime in config.json.
+        This enables Adaptive Strategy Selection.
+        """
+        logger.info(f"Saving optimized parameters for regime '{regime}' in config.json...")
+
+        optimized_params = self._get_config_value("optimized_parameters", {})
+        optimized_params[regime] = params
+
+        self._config["optimized_parameters"] = optimized_params
+
+        script_dir = Path(__file__).parent
+        project_root = script_dir.parent.parent
+        config_path = project_root / "config.json"
+
+        try:
+            with open(config_path, 'w') as f:
+                json.dump(self._config, f, indent=4)
+            logger.info("config.json updated with optimized parameters.")
+        except Exception as e:
+            logger.error(f"Error saving optimized parameters to config.json: {e}")
+
     # Añade aquí cualquier otro getter que necesites, siguiendo el mismo patrón.
