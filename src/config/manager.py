@@ -320,4 +320,29 @@ class ConfigManager:
         except Exception as e:
             logger.error(f"Error al guardar config.json: {e}")
 
+    def save_llm_roles(self, new_roles: dict):
+        """
+        Updates the 'agent_roles' configuration in the 'llm' section and persists it to config.json.
+        This enables Dynamic Role Evolution.
+        """
+        logger.info("Updating LLM Agent Roles in config.json...")
+
+        llm_config = self._get_config_value("llm", {})
+        llm_config["agent_roles"] = new_roles
+
+        # Update internal state
+        self._config["llm"] = llm_config
+
+        # Persist to file
+        script_dir = Path(__file__).parent
+        project_root = script_dir.parent.parent
+        config_path = project_root / "config.json"
+
+        try:
+            with open(config_path, 'w') as f:
+                json.dump(self._config, f, indent=4)
+            logger.info("LLM Roles updated successfully in config.json.")
+        except Exception as e:
+            logger.error(f"Error saving LLM roles to config.json: {e}")
+
     # Añade aquí cualquier otro getter que necesites, siguiendo el mismo patrón.

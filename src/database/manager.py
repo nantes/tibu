@@ -63,7 +63,8 @@ def _create_tables(conn):
             echo REAL,
             ecosystem REAL,
             vision REAL,
-            llm REAL
+            llm REAL,
+            session_id TEXT
         )
     """)
 
@@ -105,14 +106,23 @@ def _create_tables(conn):
 
     # --- MIGRACIÓN DE COLUMNAS (Para DBs existentes) ---
     for table, columns in {
-        "trade_log": ["echo", "ecosystem", "vision", "llm", "symbol"],
+        "trade_log": ["echo", "ecosystem", "vision", "llm", "symbol", "session_id"],
         "trade_signatures": ["echo_signal", "ecosystem_signal", "vision_signal", "llm_signal"],
         "market_data": ["whale_tx_100k", "whale_tx_1m"]
     }.items():
         for col in columns:
             try:
-                cursor.execute(f"ALTER TABLE {table} ADD COLUMN {col} REAL")
-                logger.info(f"MIGRACIÓN: Columna '{col}' añadida a la tabla '{table}'.")
+                # Note: Default type is REAL, but session_id is TEXT. SQLite is flexible but cleaner to be explicit if possible.
+                # Since this is a simple list iteration, we rely on SQLite dynamic typing or add logic.
+                # For simplicity in this generic loop, we assume standard behavior.
+                # However, for session_id which is TEXT, adding it here as REAL might be confusing but SQLite doesn't enforce strict types on columns (except INTEGER PRIMARY KEY).
+                # To be safer, we can split it or just let it be. SQLite 'REAL' affinity doesn't prevent storing Text.
+                # But better to handle session_id specifically if we want TEXT affinity.
+
+                type_decl = "TEXT" if col == "session_id" or col == "symbol" else "REAL"
+
+                cursor.execute(f"ALTER TABLE {table} ADD COLUMN {col} {type_decl}")
+                logger.info(f"MIGRACIÓN: Columna '{col}' ({type_decl}) añadida a la tabla '{table}'.")
             except sqlite3.OperationalError:
                 # La columna ya existe, lo cual es normal después de la primera vez.
                 pass

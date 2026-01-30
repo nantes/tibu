@@ -274,12 +274,13 @@ ollama pull llama3
 41. **Restoration of Whale Alert Fetcher:** Se reimplementó `src/data/whale_alert_fetcher.py` que estaba ausente a pesar de estar referenciado en `main.py` y `AGENTS.md`. Incluye manejo de API key desde `.env` y lógica de reintentos robusta. Se añadieron tests unitarios en `tests/data/test_whale_alert_fetcher.py` y se actualizó `.env.example`.
 42. **Multi-Model Agent Debate:** Implementada la capacidad de asignar proveedores de LLM específicos (OpenAI, Anthropic, Ollama, Gemini) a cada rol de la cadena de razonamiento (Riesgo, Crecimiento, Portafolio) vía `config.json`, permitiendo un debate real entre modelos especializados.
 43. **LLM Agent Performance Logging:** Se implementó `llm_analysis_logs` en la base de datos y la lógica de registro en `LLMAnalyzer` y `TiburonBot`. Ahora se guarda una traza completa de cada razonamiento de agente (Risk, Growth, Portfolio), incluyendo el proveedor, modelo, input/output y tiempo de ejecución, sentando las bases para la "Evolución Dinámica de Roles".
+44. **Dynamic Role Evolution (Meta-Agent):** Se implementó el sistema `MetaAgent` en `src/learning/meta_agent.py`. Este "Gestor de Gestores" analiza el historial de operaciones (`trade_log`) vinculadas a sesiones de LLM (`llm_analysis_logs` vía `session_id`) para calcular el Win Rate de cada modelo en cada rol. Si encuentra un modelo con mejor rendimiento, actualiza dinámicamente `config.json` para promoverlo.
 
 ### 🛠️ Technical Debt
 *   **Ninguna deuda técnica crítica identificada actualmente.**
 
 ### 🚀 Future Roadmap (Profitability Improvements)
-*   **Dynamic Role Evolution (Meta-Agent):** Implementar un sistema que analice `llm_analysis_logs` para evaluar qué modelo funciona mejor en qué rol (Risk/Growth/Portfolio) y reasigne dinámicamente los roles en `config.json`.
+*   **Adaptive Strategy Selection:** Implementar lógica para que el Meta-Agent también pueda sugerir cambios en la estrategia general (ej. cambiar pesos de indicadores) basado en el régimen de mercado detectado y el rendimiento histórico.
 
 ---
 
