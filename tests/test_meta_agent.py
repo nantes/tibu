@@ -125,5 +125,33 @@ class TestMetaAgent(unittest.TestCase):
         self.assertEqual(new_roles['risk_analyst']['model'], 'gpt-4o')
         self.assertEqual(new_roles['risk_analyst']['provider'], 'openai')
 
+    @patch('src.learning.meta_agent.sqlite3.connect')
+    def test_optimize_roles_switches_provider_same_model_name(self, mock_connect):
+        mock_connect.return_value.__enter__.return_value = self.conn
+
+        # Insert Model C (Groq/Llama3) with perfect performance
+        now_str = datetime.now(timezone.utc).isoformat()
+        for i in range(6):
+            sid = f"session_c_{i}"
+            # 100% Win Rate for Groq
+            self.cursor.execute("INSERT INTO trade_log (session_id, outcome, timestamp) VALUES (?, ?, ?)",
+                                (sid, "WIN", now_str))
+            self.cursor.execute("INSERT INTO llm_analysis_logs (session_id, role, provider, model) VALUES (?, ?, ?, ?)",
+                                (sid, "risk_analyst", "groq", "llama3"))
+        self.conn.commit()
+
+        # Current config is Ollama/Llama3 (from setUp, which has 20% WR)
+        # We expect it to switch to Groq/Llama3
+
+        agent = MetaAgent(config_manager=self.mock_config_manager)
+        agent.optimize_roles()
+
+        self.mock_config_manager.save_llm_roles.assert_called_once()
+        args, _ = self.mock_config_manager.save_llm_roles.call_args
+        new_roles = args[0]
+
+        self.assertEqual(new_roles['risk_analyst']['model'], 'llama3')
+        self.assertEqual(new_roles['risk_analyst']['provider'], 'groq')
+
 if __name__ == '__main__':
     unittest.main()
