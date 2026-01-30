@@ -2,7 +2,9 @@ import logging
 import json
 import os
 import requests
+import re
 from src.config.manager import ConfigManager
+from src.utils.decorators import retry_with_backoff
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +85,15 @@ class LLMAnalyzer:
         prompt = self._generate_prompt(context_data)
         return self._call_llm(prompt)
 
+    @retry_with_backoff(retries=2, backoff_in_seconds=1)
+    def _send_request(self, payload: dict) -> dict:
+        """
+        Sends the HTTP request to Ollama with retries.
+        """
+        response = requests.post(OLLAMA_URL, json=payload, timeout=30)
+        response.raise_for_status()
+        return response.json()
+
     def _call_llm(self, prompt: str) -> dict:
         """
         Helper method to call Ollama or use mock.
@@ -105,16 +116,35 @@ class LLMAnalyzer:
                 "stream": False,
                 "format": "json"
             }
-            response = requests.post(OLLAMA_URL, json=payload, timeout=30)
-            if response.status_code == 200:
-                result = response.json()
-                llm_response = json.loads(result.get("response", "{}"))
-                logger.info(f"Cerebro Profundo (LLM): {llm_response.get('decision', llm_response.get('score'))} - {llm_response.get('reasoning')}")
-                return llm_response
+
+            result = self._send_request(payload)
+            raw_response = result.get("response", "{}")
+
+            # Intentar extraer bloque JSON si está envuelto en markdown
+            json_match = re.search(r'```json\s*(.*?)\s*```', raw_response, re.DOTALL)
+            if json_match:
+                cleaned_response = json_match.group(1)
             else:
-                logger.warning(f"Ollama no disponible (Status: {response.status_code}).")
+                # Si no hay bloque explicito, intentamos limpiar solo los backticks si estorban
+                # o asumimos que toda la respuesta es el JSON si no hay markdown
+                cleaned_response = raw_response.strip()
+                if cleaned_response.startswith('```') and cleaned_response.endswith('```'):
+                     cleaned_response = cleaned_response[3:-3].strip()
+                     if cleaned_response.startswith('json'):
+                         cleaned_response = cleaned_response[4:].strip()
+
+            llm_response = json.loads(cleaned_response)
+
+            # Log decision
+            logger.info(f"Cerebro Profundo (LLM): {llm_response.get('decision', llm_response.get('score'))} - {llm_response.get('reasoning')}")
+            return llm_response
+
+        except requests.exceptions.RequestException as e:
+            logger.warning(f"Ollama no disponible: {e}")
+        except json.JSONDecodeError as e:
+            logger.error(f"Error decodificando respuesta JSON de LLM: {e}. Respuesta cruda: {raw_response[:100]}...")
         except Exception as e:
-            logger.error(f"Error conectando con Ollama: {e}")
+            logger.error(f"Error inesperado en Cerebro Profundo: {e}", exc_info=True)
 
         # Default Neutral si falla todo
         return {"decision": "NEUTRAL", "score": 0.0, "reasoning": "Error en el análisis profundo", "confidence": 0}

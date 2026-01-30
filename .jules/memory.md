@@ -6,13 +6,26 @@ Este archivo es la memoria persistente del agente. LEER al inicio, ESCRIBIR al f
 
 ## Próxima Iteración Pendiente
 - Roadmap: Datos Alternativos (Google Trends).
-- Roadmap: LLM Sentiment.
 
 ---
 
 ## Historial de Iteraciones
 
-## Última Iteración: 2026-02-02
+## Última Iteración: 2026-02-03
+### Tarea elegida: LLM Sentiment Integration (Robustness & Testing)
+### Razón de elección: Completar la funcionalidad "Cerebro Profundo" (Roadmap) permitiendo análisis de sentimiento superior a VADER mediante LLMs locales (Ollama), asegurando robustez ante fallos de red y respuestas malformadas.
+### Cambios realizados:
+- `src/signals/llm_analysis.py`: Implementado `retry_with_backoff` para peticiones a Ollama. Mejorado el parsing de JSON para manejar bloques de código Markdown (```json ... ```) comunes en respuestas de LLM.
+- `tests/signals/test_llm_analysis.py`: Creada suite de tests unitarios cubriendo casos de éxito, JSON envuelto en Markdown, fallos de red (retries) y JSON inválido.
+- `tests/sentiment/test_analyzer.py`: Añadido test de integración para verificar que `SentimentAnalyzer` utiliza `LLMAnalyzer` cuando está habilitado.
+### Problemas encontrados:
+- El decorador `retry_with_backoff` usaba `backoff_in_seconds` pero en la llamada inicial usé `delay`, causando error. Se corrigió.
+- La expresión regular inicial para limpiar Markdown fallaba si había texto antes del bloque de código. Se actualizó a una regex más permisiva (`DOTALL`) que busca el bloque json explícitamente.
+### Ideas para próximas iteraciones:
+- Implementar soporte para múltiples modelos de LLM con failover (ej. si falla Llama 3 local, usar API externa barata).
+- Cachear respuestas de LLM por hash de titulares para evitar re-procesamiento costoso en ciclos cortos.
+
+## Iteración Anterior: 2026-02-02
 ### Tarea elegida: Performance Scaling (Monitoring)
 ### Razón de elección: Medir el impacto de las optimizaciones recientes (Batch Fetching) y asegurar la escalabilidad del sistema mediante monitoreo de recursos (CPU/RAM).
 ### Cambios realizados:
