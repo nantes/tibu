@@ -1,0 +1,111 @@
+import streamlit as st
+import pandas as pd
+import plotly.express as px
+from src.dashboard.data import get_trades_df, get_market_data_df, get_performance_metrics
+from src.config.manager import ConfigManager
+
+st.set_page_config(page_title="TIBURÓN-01 Dashboard", layout="wide")
+
+st.title("TIBURÓN-01: Autonomous Architect Dashboard")
+
+# Sidebar
+page = st.sidebar.selectbox("Navigation", ["Overview", "Performance", "Market Data"])
+
+# Refresh button
+if st.sidebar.button("Refresh Data"):
+    st.rerun()
+
+metrics = get_performance_metrics()
+
+if page == "Overview":
+    st.header("Mission Status")
+
+    col1, col2, col3, col4 = st.columns(4)
+    col1.metric("Total Trades", metrics['total_trades'])
+    col2.metric("Win Rate", f"{metrics['win_rate']}%")
+    col3.metric("Longs", metrics['long_count'])
+    col4.metric("Shorts", metrics['short_count'])
+
+    st.subheader("Recent Trades")
+    df_trades = get_trades_df()
+    if not df_trades.empty:
+        st.dataframe(df_trades.head(20))
+    else:
+        st.info("No trades recorded yet.")
+
+elif page == "Performance":
+    st.header("Performance Analytics")
+
+    df_trades = get_trades_df()
+
+    if not df_trades.empty:
+        # Simulate Equity Curve
+        # We need to simulate PnL because it's not strictly stored as a value
+        # Using Config defaults
+        config = ConfigManager()
+        tp_pct = config.get_take_profit_pct() or 0.04
+        sl_pct = config.get_stop_loss_pct() or 0.02
+
+        # Create a copy to avoid SettingWithCopyWarning
+        df_sim = df_trades.copy()
+
+        # Calculate simulated PnL%
+        def calculate_pnl(row):
+            if row['outcome'] == 'WIN':
+                return tp_pct
+            elif row['outcome'] == 'LOSS':
+                return -sl_pct
+            return 0.0
+
+        df_sim['pnl_pct'] = df_sim.apply(calculate_pnl, axis=1)
+
+        # Reverse to show chronological order if fetching DESC
+        df_sim = df_sim.sort_values('timestamp')
+        df_sim['cumulative_pnl'] = df_sim['pnl_pct'].cumsum()
+
+        st.subheader("Simulated Equity Curve (Fixed Risk/Reward)")
+        fig = px.line(df_sim, x='timestamp', y='cumulative_pnl', title="Cumulative PnL %")
+        st.plotly_chart(fig, use_container_width=True)
+
+        # Win Rate by Regime
+        if 'market_regime' in df_sim.columns:
+            st.subheader("Win Rate by Regime")
+            # Filter for WIN/LOSS only
+            df_closed = df_sim[df_sim['outcome'].isin(['WIN', 'LOSS'])]
+            if not df_closed.empty:
+                regime_stats = df_closed.groupby('market_regime')['outcome'].apply(lambda x: (x == 'WIN').mean()).reset_index()
+                regime_stats.columns = ['Regime', 'Win Rate']
+                fig_regime = px.bar(regime_stats, x='Regime', y='Win Rate', title="Win Rate by Market Regime")
+                st.plotly_chart(fig_regime, use_container_width=True)
+            else:
+                st.info("No closed trades to analyze regimes.")
+
+    else:
+        st.info("No trades to analyze.")
+
+elif page == "Market Data":
+    st.header("Market Intelligence")
+
+    # Get symbols from config or unique from DB
+    config = ConfigManager()
+
+    try:
+        slugs = config.get_target_slugs()
+    except:
+        slugs = [config.get_target_slug()]
+
+    symbol = st.selectbox("Select Asset", slugs)
+
+    df_market = get_market_data_df(symbol, limit=500)
+
+    if not df_market.empty:
+        st.subheader(f"Price Action: {symbol}")
+
+        # Simple Price Chart
+        fig = px.line(df_market, x=df_market.index, y='close', title=f"{symbol} Price")
+        st.plotly_chart(fig, use_container_width=True)
+
+        st.subheader("Raw Data")
+        st.dataframe(df_market.tail(50))
+    else:
+        st.warning(f"No market data found for {symbol}.")
