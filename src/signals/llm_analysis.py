@@ -213,8 +213,11 @@ class LLMAnalyzer:
         config_model = llm_config.get("model", "llama3")
         self.model = model if model else config_model
 
+        # Determine reasoning mode (simple vs agentic)
+        self.reasoning_mode = llm_config.get("reasoning_mode", "simple")
+
         self.provider = self._initialize_provider(llm_config)
-        logger.info(f"LLMAnalyzer initialized with provider: {self.provider_type}, model: {self.model}")
+        logger.info(f"LLMAnalyzer initialized with provider: {self.provider_type}, model: {self.model}, mode: {self.reasoning_mode}")
 
     def _initialize_provider(self, config: dict) -> LLMProvider:
         if self.provider_type == "openai":
@@ -245,6 +248,109 @@ class LLMAnalyzer:
         else:
             logger.warning(f"Unknown provider '{self.provider_type}'. Fallback to Ollama.")
             return OllamaProvider(base_url="http://localhost:11434/api/generate", model=self.model)
+
+    def _generate_risk_analysis_prompt(self, context_data: dict) -> str:
+        """
+        Agent 1: Risk Manager (Paranoid).
+        Focuses purely on downside risks, technical breakdowns, and bearish signals.
+        """
+        prompt = f"""
+        Actúa como un GESTOR DE RIESGOS PARANOICO institucional.
+        Tu único trabajo es encontrar razones por las que comprar {context_data.get('asset', 'el activo')} ahora sería un ERROR.
+        Ignora cualquier potencial de subida. Concéntrate en la protección del capital.
+
+        DATOS DEL MERCADO:
+        - Régimen: {context_data.get('regime')}
+        - Precio: {context_data.get('price')}
+        - Señal Técnica: {context_data.get('technical_signal')}
+        - Sentimiento: {context_data.get('sentiment_score')} (Frenesí: {context_data.get('frenzy_mode')})
+        - Funding Rate: {context_data.get('funding_rate')} (Alto = Riesgo de corrección)
+        - On-chain: {context_data.get('onchain_signal')} (Flujos a exchanges?)
+        - Noticias: {context_data.get('news_headlines', 'Sin noticias')}
+
+        INSTRUCCIONES:
+        1. Identifica divergencias bajistas, sobrecompra, o euforia excesiva.
+        2. Evalúa si el entorno macro o el ecosistema presentan amenazas.
+        3. Asigna un Nivel de Riesgo del 1 al 10 (10 = Peligro Extremo).
+
+        RESPUESTA FORMATEADA EN JSON:
+        {{
+            "risk_level": 5,
+            "major_concerns": ["lista", "de", "riesgos"],
+            "bearish_scenarios": "Descripción breve de qué podría salir mal"
+        }}
+        """
+        return prompt
+
+    def _generate_opportunity_analysis_prompt(self, context_data: dict) -> str:
+        """
+        Agent 2: Growth Analyst (Degen/Aggressive).
+        Focuses purely on upside potential, breakouts, and bullish catalysts.
+        """
+        prompt = f"""
+        Actúa como un ANALISTA DE CRECIMIENTO AGRESIVO (Alpha Hunter).
+        Tu único trabajo es encontrar razones por las que {context_data.get('asset', 'el activo')} podría DISPARARSE de precio.
+        Ignora los riesgos. Concéntrate en la asimetría positiva.
+
+        DATOS DEL MERCADO:
+        - Régimen: {context_data.get('regime')}
+        - Precio: {context_data.get('price')}
+        - Señal Técnica: {context_data.get('technical_signal')}
+        - Sentimiento: {context_data.get('sentiment_score')}
+        - Patrones Visuales: {context_data.get('vision_patterns')}
+        - On-chain: {context_data.get('onchain_signal')} (Retiros de exchanges?)
+        - Noticias: {context_data.get('news_headlines', 'Sin noticias')}
+
+        INSTRUCCIONES:
+        1. Identifica rupturas técnicas, patrones de continuación o divergencias alcistas.
+        2. Busca señales de FOMO temprano o acumulación institucional.
+        3. Asigna un Nivel de Oportunidad del 1 al 10 (10 = Moonshot garantizado).
+
+        RESPUESTA FORMATEADA EN JSON:
+        {{
+            "opportunity_level": 5,
+            "major_catalysts": ["lista", "de", "catalizadores"],
+            "bullish_scenarios": "Descripción breve del potencial alcista"
+        }}
+        """
+        return prompt
+
+    def _generate_synthesis_prompt(self, risk_analysis: dict, opportunity_analysis: dict, context_data: dict) -> str:
+        """
+        Agent 3: Portfolio Manager (The Decider).
+        Synthesizes the views of Risk and Growth agents to make a final decision.
+        """
+        risk_str = json.dumps(risk_analysis, ensure_ascii=False)
+        opp_str = json.dumps(opportunity_analysis, ensure_ascii=False)
+
+        prompt = f"""
+        Actúa como un GESTOR DE PORTAFOLIO SENIOR (Portfolio Manager).
+        Has recibido reportes de tus dos mejores analistas sobre {context_data.get('asset', 'el activo')}.
+        Debes tomar una decisión final de trading ponderando Riesgo vs Recompensa.
+
+        REPORTE DE RIESGOS (Bear Case):
+        {risk_str}
+
+        REPORTE DE OPORTUNIDADES (Bull Case):
+        {opp_str}
+
+        CONTEXTO ADICIONAL:
+        - Precio Actual: {context_data.get('price')}
+        - Régimen General: {context_data.get('regime')}
+
+        INSTRUCCIONES:
+        1. Compara los argumentos. ¿Quién tiene el caso más fuerte hoy?
+        2. Decide la dirección: LONG (Comprar), SHORT (Vender), o NEUTRAL (Esperar).
+        3. Asigna una confianza (0.0 a 1.0) basada en la claridad de la confluencia.
+
+        RESPUESTA FORMATEADA EN JSON:
+        {{
+            "decision": "LONG" | "SHORT" | "NEUTRAL",
+            "reasoning": "Síntesis final explicando por qué pesó más X que Y",
+            "confidence": 0.0 a 1.0
+        }}
+        """
+        return prompt
 
     def _generate_prompt(self, context_data: dict) -> str:
         """
@@ -305,12 +411,43 @@ class LLMAnalyzer:
         """
         return self._call_llm(prompt)
 
+    def execute_reasoning_chain(self, context_data: dict) -> dict:
+        """
+        Executes a multi-agent reasoning chain (Risk -> Opportunity -> Synthesis).
+        """
+        try:
+            # Step 1: Risk Analysis
+            risk_prompt = self._generate_risk_analysis_prompt(context_data)
+            risk_analysis = self._call_llm(risk_prompt)
+            logger.info(f"Agentic Risk Level: {risk_analysis.get('risk_level')}/10")
+
+            # Step 2: Opportunity Analysis
+            opp_prompt = self._generate_opportunity_analysis_prompt(context_data)
+            opportunity_analysis = self._call_llm(opp_prompt)
+            logger.info(f"Agentic Opportunity Level: {opportunity_analysis.get('opportunity_level')}/10")
+
+            # Step 3: Synthesis
+            synthesis_prompt = self._generate_synthesis_prompt(risk_analysis, opportunity_analysis, context_data)
+            final_decision = self._call_llm(synthesis_prompt)
+
+            logger.info(f"Agentic Final Decision: {final_decision.get('decision')} (Conf: {final_decision.get('confidence')})")
+            return final_decision
+
+        except Exception as e:
+            logger.error(f"Error in Reasoning Chain execution: {e}", exc_info=True)
+            # Fallback to simple mode if chain fails
+            return self._call_llm(self._generate_prompt(context_data))
+
     def get_llm_signal(self, context_data: dict) -> dict:
         """
         Sends the prompt to the LLM and parses the response.
+        Supports 'simple' (one-shot) or 'agentic' (chain-of-thought) modes.
         """
-        prompt = self._generate_prompt(context_data)
-        return self._call_llm(prompt)
+        if self.reasoning_mode == "agentic":
+            return self.execute_reasoning_chain(context_data)
+        else:
+            prompt = self._generate_prompt(context_data)
+            return self._call_llm(prompt)
 
     def _call_llm(self, prompt: str) -> dict:
         """

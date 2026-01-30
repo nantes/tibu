@@ -270,12 +270,13 @@ ollama pull llama3
 37. **Google GenAI Migration:** Se migró la integración de Gemini de la librería obsoleta `google.generativeai` a la nueva `google-genai` SDK (v1.0+), eliminando advertencias de deprecación y asegurando compatibilidad futura.
 38. **Restoration of Missing Data Fetchers:** Se reimplementaron `src/data/macro_fetcher.py` y `src/data/mexc_fetcher.py` que estaban ausentes a pesar de estar documentados. Se corrigió el `.gitignore` que ignoraba incorrectamente `src/data/` y se añadieron pruebas unitarias en `tests/data/`.
 39. **Migrate price_fetcher to MEXC:** `src/data/price_fetcher.py` fue refactorizado para utilizar `src/data/mexc_fetcher.py`, eliminando la dependencia de la API de Binance. Esto consolida la obtención de precios en la plataforma de ejecución (MEXC), garantizando mayor consistencia entre señales y ejecución. Se añadió `get_ticker_price` a `mexc_fetcher` y se actualizaron los tests.
+40. **Advanced LLM Reasoning Chains (Agentic Mode):** Se implementó una cadena de razonamiento multi-agente en `LLMAnalyzer`. Ahora soporta un modo "agentic" (configurable en `config.json`) donde tres agentes especializados (Gestor de Riesgo, Analista de Crecimiento y Gestor de Portafolio) debaten secuencialmente para generar una señal final más robusta y fundamentada.
 
 ### 🛠️ Technical Debt
 *   **Ninguna deuda técnica crítica identificada actualmente.**
 
 ### 🚀 Future Roadmap (Profitability Improvements)
-*   **Advanced LLM Reasoning Chains:** Implementar cadenas de pensamiento (CoT) más complejas o múltiples agentes LLM especializados (ej. un agente para riesgo, otro para sentimiento) que debatan antes de la decisión final.
+*   **Multi-Model Agent Debate:** Permitir asignar diferentes modelos de LLM (ej. Claude 3 Opus para Riesgo, GPT-4o para Crecimiento) a cada agente de la cadena de razonamiento para maximizar sus fortalezas específicas.
 
 ---
 
