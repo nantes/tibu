@@ -270,7 +270,7 @@ ollama pull llama3
 *   *None identified at this moment.*
 
 ### 🚀 Future Roadmap (Profitability Improvements)
-*   **Multi-Model LLM Support:** Implementar failover entre modelos (ej. Llama local -> GPT-4) para robustez.
+*   **Multi-Model LLM Support:** Implementar arquitectura agnóstica de API para soporte de múltiples proveedores (Ollama, OpenAI, Gemini, Qwen), permitiendo failover y selección dinámica de modelo.
 
 ---
 
