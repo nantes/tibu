@@ -254,6 +254,7 @@ ollama pull llama3
 22. **Estabilidad de Entorno:** Se restauraron implementaciones dummy para `mexc_fetcher` y `macro_fetcher` que causaban errores de importación en pruebas, asegurando la integridad del CI/CD.
 23. **Santiment Batch Fetching (Performance):** Implementación de `get_batch_metrics` con queries GraphQL combinadas y alias dinámicos para descargar métricas de múltiples activos (chunks de 5) en una sola petición, reduciendo drásticamente la latencia en entornos multi-activo.
 24. **Global Circuit Breaker (Systemic Defense):** Implementación de un mecanismo de "Circuit Breaker" en el bucle principal. Si la tasa de fallos de análisis de activos supera el umbral configurado (ej. 30%), el bot aborta el ciclo completo y entra en modo de enfriamiento, protegiendo contra fallos sistémicos de API o datos.
+25. **Genetic Algorithm Optimization (Evolutionary Learning):** Se reemplazó la heurística simple de ajuste de pesos en `optimizer.py` por un `GeneticOptimizer` completo. Este módulo utiliza algoritmos genéticos (selección, cruce, mutación) para evolucionar los pesos de la estrategia basándose en el historial de operaciones (`trade_log`), optimizando para maximizar victorias y minimizar pérdidas de manera mucho más efectiva y global.
 
 ### 🛠️ Technical Debt
 *   **Performance Scaling:** Monitor CPU usage for 50+ assets analysis (API limit solved).
@@ -261,7 +262,6 @@ ollama pull llama3
 ### 🚀 Future Roadmap (Profitability Improvements)
 *   **Alternative Data ("The Satellite"):** Integrate Google Trends and Whale movements (Whale Alert API) as new senses.
 *   **LLM Sentiment:** Integrate a GPT-4o mini analyzer for News headlines to get higher quality sentiment than VADER.
-*   **Auto-Optimization:** Make `adjust_weights` more aggressive or use a Genetic Algorithm to find better regime-based parameters automatically.
 
 ---
 

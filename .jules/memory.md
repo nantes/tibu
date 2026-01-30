@@ -7,13 +7,30 @@ Este archivo es la memoria persistente del agente. LEER al inicio, ESCRIBIR al f
 ## Próxima Iteración Pendiente
 - Roadmap: Datos Alternativos (Google Trends).
 - Roadmap: LLM Sentiment.
-- Roadmap: Auto-Optimization (Genetic Algorithms).
 
 ---
 
 ## Historial de Iteraciones
 
-## Última Iteración: 2026-01-31
+## Última Iteración: 2026-02-01
+### Tarea elegida: Genetic Algorithm Optimization (Auto-Optimization)
+### Razón de elección: Mejorar la capacidad del bot para aprender de sus errores y optimizar los pesos de la estrategia automáticamente, superando la heurística simple anterior.
+### Cambios realizados:
+- `src/learning/genetic.py`: Creada clase `GeneticOptimizer` que implementa un algoritmo genético completo (selección por torneo, cruce uniforme, mutación, elitismo) y una función de fitness basada en simulación de decisiones históricas.
+- `src/learning/optimizer.py`: Integrado `GeneticOptimizer` en `adjust_weights`, reemplazando la lógica anterior.
+- `tests/test_genetic_optimizer.py`: Añadido test para verificar la convergencia del GA.
+- `tests/learning/test_optimizer.py`: Actualizado test existente para usar un dataset más grande (20 trades) y validar la lógica del GA en lugar de la heurística.
+- `tests/sentiment/test_analyzer.py`: Corregido bug en mock de DataFrame (faltaban columnas).
+- `src/data/mexc_fetcher.py` & `src/data/macro_fetcher.py`: Restaurados archivos dummy faltantes para arreglar imports globales.
+### Problemas encontrados:
+- Los tests existentes de `optimizer` asumían lógica determinista simple. El GA requiere más datos y parámetros más agresivos (generaciones, mutation_range) para converger en un test corto. Se ajustaron los parámetros del optimizador y se amplió el dataset de prueba.
+- Faltaban archivos dummy (`mexc_fetcher`, `macro_fetcher`) que causaban errores de importación en toda la suite de tests. Se recrearon.
+- `KeyError` en tests de sentimiento debido a mocks incompletos de pandas DataFrame. Se corrigió.
+### Ideas para próximas iteraciones:
+- Visualizar la evolución de la fitness en logs o Dashboard.
+- Permitir optimizar umbrales (0.7) además de pesos.
+
+## Iteración Anterior: 2026-01-31
 ### Tarea elegida: Global Circuit Breaker (System Stability)
 ### Razón de elección: Proteger el sistema contra fallos masivos de API o datos en un entorno multi-activo (Prioridad Estabilidad sobre Features).
 ### Cambios realizados:
