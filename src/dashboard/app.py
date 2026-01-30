@@ -1,7 +1,7 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-from src.dashboard.data import get_trades_df, get_market_data_df, get_performance_metrics
+from src.dashboard.data import get_trades_df, get_market_data_df, get_performance_metrics, get_llm_performance_metrics
 from src.config.manager import ConfigManager
 
 st.set_page_config(page_title="TIBURÓN-01 Dashboard", layout="wide")
@@ -9,7 +9,7 @@ st.set_page_config(page_title="TIBURÓN-01 Dashboard", layout="wide")
 st.title("TIBURÓN-01: Autonomous Architect Dashboard")
 
 # Sidebar
-page = st.sidebar.selectbox("Navigation", ["Overview", "Performance", "Market Data"])
+page = st.sidebar.selectbox("Navigation", ["Overview", "Performance", "Market Data", "Agent Intelligence"])
 
 # Refresh button
 if st.sidebar.button("Refresh Data"):
@@ -109,3 +109,55 @@ elif page == "Market Data":
         st.dataframe(df_market.tail(50))
     else:
         st.warning(f"No market data found for {symbol}.")
+
+elif page == "Agent Intelligence":
+    st.header("Cerebro Profundo: Agent Intelligence")
+
+    config = ConfigManager()
+    llm_config = config.get_llm_config()
+
+    # 1. Active Roles
+    st.subheader("Active Agent Roles")
+    roles = llm_config.get('agent_roles', {})
+    if roles:
+        roles_df = pd.DataFrame.from_dict(roles, orient='index').reset_index()
+        roles_df.columns = ['Role', 'Provider', 'Model']
+        st.dataframe(roles_df, use_container_width=True)
+    else:
+        st.info("No specific agent roles configured.")
+
+    # 2. Performance Leaderboard
+    st.subheader("Agent Performance Leaderboard (Last 30 Days)")
+    df_perf = get_llm_performance_metrics(lookback_days=30)
+
+    if not df_perf.empty:
+        # Sort and Format
+        st.dataframe(df_perf, use_container_width=True)
+
+        # 3. Visualization
+        st.subheader("Score Comparison by Role")
+
+        fig = px.bar(
+            df_perf,
+            x="role",
+            y="score",
+            color="model",
+            barmode="group",
+            hover_data=["win_rate", "max_drawdown", "total_trades"],
+            title="Risk-Adjusted Score by Role & Model"
+        )
+        st.plotly_chart(fig, use_container_width=True)
+
+        st.subheader("Risk Analysis: Max Drawdown")
+        fig_risk = px.bar(
+            df_perf,
+            x="role",
+            y="max_drawdown",
+            color="model",
+            barmode="group",
+            title="Max Drawdown by Role & Model (Lower is Better, Negative Value)"
+        )
+        st.plotly_chart(fig_risk, use_container_width=True)
+
+    else:
+        st.info("No agent performance data available yet. Requires completed trades with LLM logs.")

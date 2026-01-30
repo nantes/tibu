@@ -1,24 +1,20 @@
-## feat: Implement Risk-Adjusted Scoring for Meta-Agent
+## feat: Add Agent Intelligence & Risk Metrics to Dashboard
 
 ### 🎯 Objetivo
-Incorporar la métrica de `Max Drawdown` en la evaluación de desempeño de los agentes LLM dentro del `MetaAgent`. El objetivo es que el sistema priorice automáticamente modelos que demuestren mayor estabilidad y menor riesgo de capital, incluso si su Win Rate bruto es ligeramente inferior, alineándose con el principio de "Priorizar estabilidad".
+Mejorar la observabilidad de las decisiones del `MetaAgent` proporcionando una interfaz visual en el Dashboard que muestre el rendimiento de cada modelo de IA (Win Rate, Max Drawdown, Score), facilitando la evaluación de su eficacia y riesgo.
 
 ### 📝 Cambios Realizados
-- `src/learning/meta_agent.py`:
-    - Se actualizó la fórmula de `score` en `evaluate_performance` para incluir un factor de penalización por riesgo: `risk_factor = max(0, 1 + max_drawdown)`.
-    - Se modificó `optimize_roles` para comparar candidatos basándose en el `score` (ajustado por riesgo y volumen) en lugar de solo `win_rate`.
-    - Se estableció un umbral de mejora de score de `0.05` para promociones.
-- `tests/test_meta_agent.py`:
-    - Se añadió el test `test_optimize_roles_prefers_lower_drawdown` para verificar que el sistema promueve un modelo "Seguro" (baja ganancia, bajo riesgo) sobre uno "Arriesgado" (alta ganancia, riesgo extremo).
-    - Se actualizó `test_evaluate_performance` para verificar la existencia del campo `score`.
+- `src/dashboard/data.py`: Se implementó la función `get_llm_performance_metrics` que realiza una consulta SQL compleja uniendo `trade_log` y `llm_analysis_logs` para calcular métricas de rendimiento y riesgo (Drawdown).
+- `src/dashboard/app.py`: Se añadió una nueva sección "Agent Intelligence" en el menú lateral. Muestra la configuración activa y gráficas comparativas de Score y Drawdown usando Plotly.
+- `tests/dashboard/test_dashboard_data.py`: Se añadió un test unitario con mocking para verificar la corrección de los cálculos sin necesidad de base de datos real.
 
 ### 🧪 Testing
-- Se ejecutaron los tests unitarios con `python3 -m unittest tests/test_meta_agent.py`.
-- Resultado: 5 tests pasaron exitosamente, incluyendo el nuevo escenario de comparación de riesgo.
+- Se ejecutó `python3 -m pytest tests/dashboard/test_dashboard_data.py` verificando que la lógica de cálculo de Win Rate y Drawdown es correcta.
+- Se verificó que el código maneja casos de bases de datos vacías o errores de conexión de forma grácil.
 
 ### ⚠️ Notas
-- Los scores anteriores a este cambio podrían variar drásticamente debido a la inclusión del factor de drawdown (que es negativo).
-- Se requiere que `pnl_percent` esté correctamente poblado en la base de datos (implementado en la iteración previa).
+- Requiere que la tabla `llm_analysis_logs` esté poblada y vinculada a `trade_log` vía `session_id` para mostrar datos.
 
 ### 🔗 Relacionado con
-- Roadmap: Incorporate Max Drawdown into the Meta-Agent scoring formula.
+- Technical Debt: N/A
+- Roadmap: Agent Intelligence Dashboard (Observability)

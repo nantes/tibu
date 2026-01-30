@@ -1,5 +1,21 @@
 # Memoria de Iteraciones
 
+## Última Iteración: 2024-05-25
+### Tarea elegida: Agent Intelligence Dashboard (Observability)
+### Razón de elección: Mejorar la observabilidad del sistema mostrando las métricas que el Meta-Agent utiliza (Score, Drawdown) para tomar decisiones, facilitando la auditoría y depuración.
+### Cambios realizados:
+- `src/dashboard/data.py`: Se implementó `get_llm_performance_metrics` para calcular estadísticas por agente (Role/Provider/Model) incluyendo Win Rate, Max Drawdown y Risk-Adjusted Score.
+- `src/dashboard/app.py`: Se añadió la página "Agent Intelligence" con tablas y gráficos de rendimiento.
+- `tests/dashboard/test_dashboard_data.py`: Se creó un test unitario para verificar la lógica de cálculo de métricas.
+### Problemas encontrados:
+- El entorno de pruebas `pytest` fallaba al importar `pandas` aunque estaba instalado. Se resolvió usando `python3 -m pytest` para asegurar el uso del intérprete correcto.
+### Ideas para próximas iteraciones:
+- Implementar "Adaptive Strategy Selection" (Roadmap).
+- Añadir filtros de fecha dinámicos en el Dashboard.
+
+---
+# Memoria de Iteraciones
+
 ## Última Iteración: 2024-05-24
 ### Tarea elegida: Meta-Agent Risk Scoring (Drawdown Penalty)
 ### Razón de elección: Incorporar la métrica de Drawdown (calculada en la iteración anterior) en la fórmula de puntuación del Meta-Agent para priorizar modelos más seguros.
