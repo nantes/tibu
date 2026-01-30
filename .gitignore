@@ -113,3 +113,9 @@ dmypy.json
 # Pyre type checker
 .pyre/
 data/
+
+# Automation scripts artifacts
+.branches_before
+.branches_now
+prompt_context.txt
+pr_number.txt

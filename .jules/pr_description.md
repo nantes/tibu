@@ -1,29 +1,20 @@
-## LLM Sentiment Integration (Ollama)
+## Cleanup: Remove Deprecated Scripts and Artifacts
 
 ### 🎯 Objetivo
-Mejorar la capacidad del bot para analizar el sentimiento del mercado integrando modelos LLM locales (Ollama) para analizar titulares de noticias, superando la precisión de VADER y reduciendo costos de API. Se asegura que la integración sea robusta ante fallos de red y respuestas malformadas.
+Eliminar deuda técnica mediante la remoción de scripts obsoletos (`optimize.py`, `run_backtest.py`) que residían en el directorio raíz y causaban confusión con los módulos reales en `shark_tank/` y `src/learning/`. Además, mejorar la higiene del repositorio actualizando `.gitignore`.
 
 ### 📝 Cambios Realizados
-- `src/signals/llm_analysis.py`:
-    - Implementado decorador `@retry_with_backoff` para llamadas a Ollama con reintentos exponenciales.
-    - Añadida lógica de limpieza de respuestas JSON (regex) para manejar bloques Markdown (` ```json `) que los LLMs suelen incluir.
-    - Manejo de excepciones específico para timeouts y errores de decodificación JSON.
-- `tests/signals/test_llm_analysis.py`:
-    - Nueva suite de pruebas unitarias para `LLMAnalyzer` cubriendo:
-        - Respuestas JSON limpias.
-        - Respuestas envueltas en Markdown.
-        - Fallos de red (retries y fallback).
-        - JSON malformado.
-- `tests/sentiment/test_analyzer.py`:
-    - Añadido test de integración `test_llm_sentiment_integration` para verificar que `SentimentAnalyzer` delega el análisis al LLM cuando está configurado.
+- `optimize.py`: Eliminado (era un script roto que intentaba importar módulos inexistentes).
+- `run_backtest.py`: Eliminado (versión obsoleta y hardcoded del motor de backtest).
+- `shark_tank/data/bitcoin_2y.csv`: Eliminado (solo usado por el script obsoleto).
+- `.gitignore`: Añadidos archivos temporales de scripts de automatización (`.branches_before`, `prompt_context.txt`, etc.).
 
 ### 🧪 Testing
-- Ejecución exitosa de `python3 -m pytest tests/signals/test_llm_analysis.py` validando la robustez del cliente LLM.
-- Ejecución exitosa de `python3 -m pytest tests/sentiment/test_analyzer.py` validando la integración en el flujo de sentimiento.
+- **Verificación de Limpieza:** Se confirmó que los archivos fueron eliminados.
+- **Integridad del Sistema:** Se ejecutó `python3 -m shark_tank.run_backtest` para asegurar que el motor de backtest legítimo funciona correctamente y no dependía de los archivos eliminados. La simulación se inició y generó señales correctamente.
 
 ### ⚠️ Notas
-- Requiere un servidor Ollama corriendo en `http://localhost:11434` para funcionar en producción (el código usa mocks o fallbacks si no está disponible).
-- Configurable mediante `config.json` (sección `llm` y `sentiment.llm_sentiment_enabled`).
+- Ninguna. Cambio seguro de limpieza.
 
 ### 🔗 Relacionado con
-- Roadmap: LLM Sentiment Integration.
+- Technical Debt: Cleanup of Deprecated Scripts
