@@ -1,26 +1,25 @@
-## Implement Anthropic (Claude) and Gemini Support
+## Refactor: Migrate from google-generativeai to google-genai SDK
 
 ### 🎯 Objetivo
-Ampliar las capacidades del "Cerebro Profundo" (`LLMAnalyzer`) integrando soporte nativo para Anthropic (Claude 3 Opus/Sonnet) y Google Gemini (1.5 Pro). Esto permite al usuario elegir entre una gama más amplia de modelos de IA para el análisis de mercado.
+Migrar la integración de Google Gemini de la librería obsoleta `google-generativeai` al nuevo SDK oficial `google-genai`. Esto resuelve la deuda técnica identificada y elimina advertencias de deprecación futuras.
 
 ### 📝 Cambios Realizados
+- `requirements.txt`: Reemplazo de dependencia `google-generativeai` -> `google-genai`.
 - `src/signals/llm_analysis.py`:
-    - Implementada clase `AnthropicProvider` usando el SDK oficial de Anthropic.
-    - Implementada clase `GeminiProvider` usando `google-generativeai`.
-    - Actualizada la lógica de inicialización en `LLMAnalyzer` para reconocer los nuevos proveedores.
-- `config.json`: Añadidas plantillas de configuración para `anthropic` y `gemini`.
-- `requirements.txt`: Añadidas dependencias `anthropic` y `google-generativeai`.
+    - Actualización de imports (`from google import genai`).
+    - Inicialización de cliente usando `genai.Client`.
+    - Uso de `types.GenerateContentConfig` para solicitar respuestas en JSON.
+- `tests/test_new_llm_providers.py`:
+    - Actualización de fixtures y mocks para simular `genai.Client` y `models.generate_content`.
 
 ### 🧪 Testing
-- Se creó `tests/test_new_llm_providers.py` para verificar:
-    - Inicialización correcta de proveedores basada en config.
-    - Llamadas a API simuladas (Mocking) para Anthropic y Gemini.
-    - Extracción correcta de JSON de las respuestas (incluyendo fallback para Markdown).
-    - Manejo de errores y fallbacks (ej. Gemini regex fallback).
+- Se ejecutaron los tests unitarios en `tests/test_new_llm_providers.py`.
+- Resultado: 5 tests pasaron exitosamente (incluyendo verificación de flujo normal y fallback).
 
 ### ⚠️ Notas
-- Se detectó una advertencia de deprecación en `google-generativeai`. Se ha añadido al Technical Debt en `AGENTS.md` para futura migración a `google.genai`.
+- Este es un cambio de dependencia interna. La interfaz de `LLMAnalyzer` no cambia.
+- Requiere reinstalar dependencias (`pip install -r requirements.txt`).
 
 ### 🔗 Relacionado con
-- Technical Debt: Google GenAI Deprecation
-- Roadmap: Support for Anthropic/Gemini (Completado)
+- Technical Debt: Google GenAI Deprecation (Resuelto)
+- Roadmap: N/A

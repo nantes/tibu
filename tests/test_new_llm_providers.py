@@ -42,30 +42,30 @@ def test_anthropic_provider_extracts_json_from_markdown(mock_anthropic_client):
 def test_gemini_provider_generate(mock_genai):
     provider = GeminiProvider(api_key="test-key", model="gemini-1.5-pro")
 
-    mock_model_instance = mock_genai.GenerativeModel.return_value
+    mock_client = mock_genai.Client.return_value
     mock_response = MagicMock()
     mock_response.text = '{"decision": "NEUTRAL"}'
-    mock_model_instance.generate_content.return_value = mock_response
+    mock_client.models.generate_content.return_value = mock_response
 
     result = provider.generate("Test prompt")
 
     assert result["decision"] == "NEUTRAL"
-    mock_model_instance.generate_content.assert_called_once()
+    mock_client.models.generate_content.assert_called_once()
 
 def test_gemini_provider_fallback(mock_genai):
     provider = GeminiProvider(api_key="test-key", model="gemini-1.5-pro")
 
-    mock_model_instance = mock_genai.GenerativeModel.return_value
+    mock_client = mock_genai.Client.return_value
 
     mock_response_success = MagicMock()
     mock_response_success.text = '```json\n{"decision": "LONG"}\n```'
 
-    mock_model_instance.generate_content.side_effect = [Exception("JSON mode not supported"), mock_response_success]
+    mock_client.models.generate_content.side_effect = [Exception("JSON mode not supported"), mock_response_success]
 
     result = provider.generate("Test prompt")
 
     assert result["decision"] == "LONG"
-    assert mock_model_instance.generate_content.call_count == 2
+    assert mock_client.models.generate_content.call_count == 2
 
 @patch("src.signals.llm_analysis.ConfigManager")
 @patch.dict(os.environ, {"ANTHROPIC_API_KEY": "env-key-anthropic", "GEMINI_API_KEY": "env-key-gemini"})

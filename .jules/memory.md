@@ -1,6 +1,22 @@
 # Memoria de Iteraciones
 
 ## Última Iteración: [CURRENT_DATE]
+### Tarea elegida: Migrate to google-genai SDK
+### Razón de elección: Resolver deuda técnica prioritaria para eliminar advertencias de deprecación y asegurar estabilidad futura.
+### Cambios realizados:
+- `requirements.txt`: Reemplazo de `google-generativeai` por `google-genai`.
+- `src/signals/llm_analysis.py`: Refactorización de `GeminiProvider` para usar la nueva clase `genai.Client` y `generate_content` con configuración de tipos.
+- `tests/test_new_llm_providers.py`: Actualización de mocks y tests para reflejar la nueva estructura del SDK.
+### Problemas encontrados:
+- La búsqueda de documentación fue limitada, se requirió exploración manual de la librería instalada.
+### Ideas para próximas iteraciones:
+- Implementar "Advanced LLM Reasoning Chains" (Chain of Thought).
+- Validar integración con modelos Gemini 1.5 Pro en producción.
+
+---
+# Memoria de Iteraciones
+
+## Última Iteración: [CURRENT_DATE]
 ### Tarea elegida: Support for Anthropic/Gemini
 ### Razón de elección: Continuación natural de la refactorización `LLMProvider` para ampliar las capacidades cognitivas del bot con modelos de primer nivel (Claude 3, Gemini 1.5).
 ### Cambios realizados:
