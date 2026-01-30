@@ -1,5 +1,20 @@
 # Memoria de Iteraciones
 
+## Última Iteración: 2025-05-26
+### Tarea elegida: Synchronize Genetic Optimizer with Live Strategy Config
+### Razón de elección: Se detectó una discrepancia crítica entre los valores hardcoded en `GeneticOptimizer` (umbral 0.7) y la configuración real (umbral 0.1), lo que invalidaba la optimización de la estrategia.
+### Cambios realizados:
+- `src/learning/genetic.py`: Se refactorizó para aceptar `confluence_threshold` y `fng_aggression_factor` en el constructor y usarlos en `_calculate_fitness`.
+- `src/learning/meta_agent.py`: Se actualizó `optimize_strategy` para obtener estos parámetros de `ConfigManager` y pasarlos al optimizador.
+- `tests/test_meta_agent.py`: Se actualizó `test_optimize_strategy_updates_weights` para verificar la correcta inyección de parámetros.
+### Problemas encontrados:
+- Falta de dependencias (`pandas`, `pytest`) en el entorno, resuelto instalando `requirements.txt`.
+### Ideas para próximas iteraciones:
+- Implementar optimización de parámetros de indicadores (ej. `rsi_len`) además de pesos, ahora que el optimizador está sincronizado.
+
+---
+# Memoria de Iteraciones
+
 ## Última Iteración: 2026-01-30
 ### Tarea elegida: Adaptive Strategy Selection (Meta-Agent Integration)
 ### Razón de elección: Completar la visión del Meta-Agent como gestor centralizado, integrando la optimización de pesos que estaba aislada en un script separado.
@@ -77,5 +92,3 @@
 - El entorno de pruebas carecía de dependencias (`pandas`, `pandas_ta`, etc.). Se resolvieron instalando requirements.
 ### Ideas para próximas iteraciones:
 - Implementar métricas de riesgo (Drawdown) en la evaluación de agentes del Meta-Agent, no solo Win Rate.
-
----
