@@ -140,9 +140,12 @@ def check_and_update_trades(current_price: float, config_manager: ConfigManager,
                         outcome = 'LOSS'
 
                 if outcome != 'PENDING':
-                    logger.info(f"Trade {trade['trade_id']} outcome determined: {outcome}. PnL: {pnl_percent:.2%}. Updating log.")
+                    # Calculate realized PnL correctly based on direction
+                    realized_pnl = pnl_percent if trade['decision'] == 'LONG' else -pnl_percent
+
+                    logger.info(f"Trade {trade['trade_id']} outcome determined: {outcome}. PnL: {realized_pnl:.2%}. Updating log.")
                     # This function now correctly handles updating the DB and creating the signature
-                    update_trade_outcome(trade['trade_id'], outcome)
+                    update_trade_outcome(trade['trade_id'], outcome, exit_price=current_price, pnl_percent=realized_pnl)
 
     except sqlite3.Error as e:
         logger.error(f"Database error while checking pending trades: {e}", exc_info=True)

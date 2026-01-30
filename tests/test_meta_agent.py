@@ -1,7 +1,7 @@
 import unittest
 import sqlite3
 import pandas as pd
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from unittest.mock import MagicMock, patch
 from src.learning.meta_agent import MetaAgent
 from src.config.manager import ConfigManager
@@ -20,7 +20,8 @@ class TestMetaAgent(unittest.TestCase):
                 session_id TEXT,
                 outcome TEXT,
                 timestamp TEXT,
-                entry_price REAL
+                entry_price REAL,
+                pnl_percent REAL
             )
         """)
         self.cursor.execute("""
@@ -152,6 +153,85 @@ class TestMetaAgent(unittest.TestCase):
 
         self.assertEqual(new_roles['risk_analyst']['model'], 'llama3')
         self.assertEqual(new_roles['risk_analyst']['provider'], 'groq')
+
+    @patch('src.learning.meta_agent.sqlite3.connect')
+    def test_evaluate_performance_calculates_drawdown(self, mock_connect):
+        mock_connect.return_value.__enter__.return_value = self.conn
+
+        # Scenario:
+        # Model D (DeepSeek) has a sequence of trades:
+        # 1. WIN (+10%)
+        # 2. LOSS (-5%)
+        # 3. LOSS (-5%)
+        # 4. WIN (+20%)
+        #
+        # Equity Curve:
+        # Start: 1.0
+        # 1. 1.0 * 1.10 = 1.10 (Peak 1.10) -> DD 0%
+        # 2. 1.10 * 0.95 = 1.045 (Peak 1.10) -> DD (1.045-1.10)/1.10 = -0.05 (-5%)
+        # 3. 1.045 * 0.95 = 0.99275 (Peak 1.10) -> DD (0.99275-1.10)/1.10 = -0.0975 (-9.75%) -> Max DD so far
+        # 4. 0.99275 * 1.20 = 1.1913 (New Peak 1.1913) -> DD 0%
+
+        now = datetime.now(timezone.utc)
+
+        trades = [
+            (0.10, "WIN", (now - timedelta(days=4)).isoformat()),
+            (-0.05, "LOSS", (now - timedelta(days=3)).isoformat()),
+            (-0.05, "LOSS", (now - timedelta(days=2)).isoformat()),
+            (0.20, "WIN", (now - timedelta(days=1)).isoformat())
+        ]
+
+        for i, (pnl, outcome, ts) in enumerate(trades):
+            sid = f"session_d_{i}"
+            self.cursor.execute(
+                "INSERT INTO trade_log (session_id, outcome, timestamp, pnl_percent) VALUES (?, ?, ?, ?)",
+                (sid, outcome, ts, pnl)
+            )
+            self.cursor.execute(
+                "INSERT INTO llm_analysis_logs (session_id, role, provider, model) VALUES (?, ?, ?, ?)",
+                (sid, "portfolio_manager", "deepseek", "v2")
+            )
+        self.conn.commit()
+
+        agent = MetaAgent(config_manager=self.mock_config_manager)
+        df = agent.evaluate_performance()
+
+        row_d = df[df['model'] == 'v2'].iloc[0]
+
+        # Expected Max Drawdown is approx -0.0975
+        self.assertAlmostEqual(row_d['max_drawdown'], -0.0975, places=4)
+
+        # Verify Fallback Logic (Missing PnL)
+        # Model E (Legacy)
+        # 1. WIN (Assume +0.02) -> 1.02
+        # 2. LOSS (Assume -0.01) -> 1.02 * 0.99 = 1.0098 (Peak 1.02) -> DD (1.0098-1.02)/1.02 = -0.01 (-1%)
+
+        sid_e1 = "session_e_1"
+        self.cursor.execute(
+            "INSERT INTO trade_log (session_id, outcome, timestamp, pnl_percent) VALUES (?, ?, ?, ?)",
+            (sid_e1, "WIN", (now - timedelta(days=2)).isoformat(), None) # None pnl
+        )
+        self.cursor.execute(
+            "INSERT INTO llm_analysis_logs (session_id, role, provider, model) VALUES (?, ?, ?, ?)",
+            (sid_e1, "portfolio_manager", "openai", "legacy")
+        )
+
+        sid_e2 = "session_e_2"
+        self.cursor.execute(
+            "INSERT INTO trade_log (session_id, outcome, timestamp, pnl_percent) VALUES (?, ?, ?, ?)",
+            (sid_e2, "LOSS", (now - timedelta(days=1)).isoformat(), None) # None pnl
+        )
+        self.cursor.execute(
+            "INSERT INTO llm_analysis_logs (session_id, role, provider, model) VALUES (?, ?, ?, ?)",
+            (sid_e2, "portfolio_manager", "openai", "legacy")
+        )
+        self.conn.commit()
+
+        df = agent.evaluate_performance()
+        row_e = df[df['model'] == 'legacy'].iloc[0]
+
+        # Drawdown should be approx -0.01
+        self.assertAlmostEqual(row_e['max_drawdown'], -0.01, places=4)
 
 if __name__ == '__main__':
     unittest.main()
