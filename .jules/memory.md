@@ -11,7 +11,19 @@ Este archivo es la memoria persistente del agente. LEER al inicio, ESCRIBIR al f
 
 ## Historial de Iteraciones
 
-## Última Iteración: 2026-02-03
+## Última Iteración: 2026-02-04
+### Tarea elegida: Cleanup of Deprecated Scripts (Technical Debt)
+### Razón de elección: Eliminar código muerto y scripts obsoletos (`run_backtest.py`, `optimize.py`) detectados en el directorio raíz para reducir la confusión y mantener la higiene del proyecto.
+### Cambios realizados:
+- Eliminados `optimize.py` y `run_backtest.py` (obsoletos).
+- Eliminado `shark_tank/data/bitcoin_2y.csv` (dato huérfano).
+- Actualizado `.gitignore` para ignorar artefactos de scripts de automatización (`.branches_before`, `.branches_now`, etc.).
+### Problemas encontrados:
+- Ninguno. Se verificó que el motor de backtest correcto (`shark_tank/run_backtest.py`) funciona correctamente tras la limpieza.
+### Ideas para próximas iteraciones:
+- Integrar Google Trends (Roadmap).
+
+## Iteración Anterior: 2026-02-03
 ### Tarea elegida: LLM Sentiment Integration (Robustness & Testing)
 ### Razón de elección: Completar la funcionalidad "Cerebro Profundo" (Roadmap) permitiendo análisis de sentimiento superior a VADER mediante LLMs locales (Ollama), asegurando robustez ante fallos de red y respuestas malformadas.
 ### Cambios realizados:

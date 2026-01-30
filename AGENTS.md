@@ -257,6 +257,7 @@ ollama pull llama3
 25. **Genetic Algorithm Optimization (Evolutionary Learning):** Se reemplazó la heurística simple de ajuste de pesos en `optimizer.py` por un `GeneticOptimizer` completo. Este módulo utiliza algoritmos genéticos (selección, cruce, mutación) para evolucionar los pesos de la estrategia basándose en el historial de operaciones (`trade_log`), optimizando para maximizar victorias y minimizar pérdidas de manera mucho más efectiva y global.
 26. **Performance Monitoring (Scaling):** Se implementó `src/utils/performance_monitor.py` y se integró en el bucle principal. Ahora se monitorean tiempos de ejecución por activo y uso de CPU/Memoria del sistema, permitiendo evaluar la escalabilidad con más de 50 activos.
 27. **LLM Sentiment Integration:** Se robusteció la integración con Ollama (Cerebro Profundo) en `src/signals/llm_analysis.py` implementando reintentos (`retry_with_backoff`) y parsing de JSON resistente a bloques Markdown. Se añadieron pruebas unitarias e integración con `SentimentAnalyzer` para refinar el sentimiento de noticias usando modelos locales (ej. Llama 3).
+28. **Cleanup of Deprecated Scripts:** Se eliminaron los scripts obsoletos `run_backtest.py` y `optimize.py` del directorio raíz, así como datos de prueba antiguos (`bitcoin_2y.csv`). Se actualizó `.gitignore` para excluir artefactos de scripts de automatización (`.branches_before`, etc.), reduciendo la deuda técnica y la confusión en el desarrollo.
 
 ### 🛠️ Technical Debt
 *   (Empty)
