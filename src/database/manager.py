@@ -64,7 +64,9 @@ def _create_tables(conn):
             ecosystem REAL,
             vision REAL,
             llm REAL,
-            session_id TEXT
+            session_id TEXT,
+            exit_price REAL,
+            pnl_percent REAL
         )
     """)
 
@@ -106,7 +108,7 @@ def _create_tables(conn):
 
     # --- MIGRACIÓN DE COLUMNAS (Para DBs existentes) ---
     for table, columns in {
-        "trade_log": ["echo", "ecosystem", "vision", "llm", "symbol", "session_id"],
+        "trade_log": ["echo", "ecosystem", "vision", "llm", "symbol", "session_id", "exit_price", "pnl_percent"],
         "trade_signatures": ["echo_signal", "ecosystem_signal", "vision_signal", "llm_signal"],
         "market_data": ["whale_tx_100k", "whale_tx_1m"]
     }.items():

@@ -82,12 +82,14 @@ def record_trade(decision: str, outcome: str, entry_price: float, quantity: floa
         return -1
 
 
-def update_trade_outcome(trade_id: int, outcome: str, db_file: str = None):
+def update_trade_outcome(trade_id: int, outcome: str, exit_price: float = None, pnl_percent: float = None, db_file: str = None):
     """
     Updates the outcome of a trade and records its signature for learning.
 
     :param trade_id: The ID of the trade to update.
     :param outcome: The final outcome of the trade ('WIN', 'LOSS').
+    :param exit_price: The price at which the trade was closed (optional).
+    :param pnl_percent: The realized PnL percentage (optional).
     :param db_file: Optional path to a specific database file.
     """
     logger.debug(f"Executing {__name__}.update_trade_outcome for trade_id {trade_id}...")
@@ -137,8 +139,22 @@ def update_trade_outcome(trade_id: int, outcome: str, db_file: str = None):
                 cursor.execute(insert_signature_sql, signature_params)
 
                 # 2. Update the outcome in the original trade_log
-                update_log_sql = "UPDATE trade_log SET outcome = ? WHERE trade_id = ?"
-                cursor.execute(update_log_sql, (outcome, trade_id))
+                # We update outcome, exit_price (if provided), and pnl_percent (if provided)
+                update_fields = ["outcome = ?"]
+                update_params = [outcome]
+
+                if exit_price is not None:
+                    update_fields.append("exit_price = ?")
+                    update_params.append(exit_price)
+
+                if pnl_percent is not None:
+                    update_fields.append("pnl_percent = ?")
+                    update_params.append(pnl_percent)
+
+                update_params.append(trade_id)
+
+                update_log_sql = f"UPDATE trade_log SET {', '.join(update_fields)} WHERE trade_id = ?"
+                cursor.execute(update_log_sql, tuple(update_params))
 
                 # Commit transaction
                 conn.commit()
