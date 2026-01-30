@@ -1,6 +1,23 @@
 # Memoria de Iteraciones
 
 ## Última Iteración: [CURRENT_DATE]
+### Tarea elegida: Restoration of Whale Alert Fetcher
+### Razón de elección: Resolver un bug crítico/deuda técnica donde un archivo importado (`src/data/whale_alert_fetcher.py`) estaba ausente del sistema de archivos, impidiendo la ejecución correcta.
+### Cambios realizados:
+- `src/data/whale_alert_fetcher.py`: Implementada la clase `WhaleAlertFetcher` con reintentos y soporte de API Key.
+- `tests/data/test_whale_alert_fetcher.py`: Añadidos tests unitarios con mocking de `requests`.
+- `.env.example`: Añadida variable `WHALE_ALERT_API_KEY`.
+- `AGENTS.md`: Actualizada sección de Recent Fixes.
+### Problemas encontrados:
+- La documentación del API de Whale Alert no era accesible directamente, se dedujo y verificó el endpoint `https://api.whale-alert.io/v1/transactions` usando `curl`.
+- El entorno de pruebas inicial falló por falta de `requests`, se solucionó reinstalando `requirements.txt`.
+### Ideas para próximas iteraciones:
+- Implementar "Multi-Model Agent Debate" (Roadmap).
+
+---
+# Memoria de Iteraciones
+
+## Última Iteración: [CURRENT_DATE]
 ### Tarea elegida: Advanced LLM Reasoning Chains (Agentic Mode)
 ### Razón de elección: Cumplir con un item del Roadmap para mejorar la capacidad de análisis y toma de decisiones del bot mediante razonamiento avanzado (Chain of Thought).
 ### Cambios realizados:

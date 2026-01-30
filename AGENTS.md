@@ -271,6 +271,7 @@ ollama pull llama3
 38. **Restoration of Missing Data Fetchers:** Se reimplementaron `src/data/macro_fetcher.py` y `src/data/mexc_fetcher.py` que estaban ausentes a pesar de estar documentados. Se corrigió el `.gitignore` que ignoraba incorrectamente `src/data/` y se añadieron pruebas unitarias en `tests/data/`.
 39. **Migrate price_fetcher to MEXC:** `src/data/price_fetcher.py` fue refactorizado para utilizar `src/data/mexc_fetcher.py`, eliminando la dependencia de la API de Binance. Esto consolida la obtención de precios en la plataforma de ejecución (MEXC), garantizando mayor consistencia entre señales y ejecución. Se añadió `get_ticker_price` a `mexc_fetcher` y se actualizaron los tests.
 40. **Advanced LLM Reasoning Chains (Agentic Mode):** Se implementó una cadena de razonamiento multi-agente en `LLMAnalyzer`. Ahora soporta un modo "agentic" (configurable en `config.json`) donde tres agentes especializados (Gestor de Riesgo, Analista de Crecimiento y Gestor de Portafolio) debaten secuencialmente para generar una señal final más robusta y fundamentada.
+41. **Restoration of Whale Alert Fetcher:** Se reimplementó `src/data/whale_alert_fetcher.py` que estaba ausente a pesar de estar referenciado en `main.py` y `AGENTS.md`. Incluye manejo de API key desde `.env` y lógica de reintentos robusta. Se añadieron tests unitarios en `tests/data/test_whale_alert_fetcher.py` y se actualizó `.env.example`.
 
 ### 🛠️ Technical Debt
 *   **Ninguna deuda técnica crítica identificada actualmente.**
