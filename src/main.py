@@ -40,6 +40,7 @@ from src.signals.onchain import get_onchain_signal
 from src.signals.microstructure import get_microstructure_signal
 from src.microstructure.analyzer import LiquidityAnalyzer
 from src.signals.vision import get_vision_signal
+from src.signals.satellite import SatelliteAnalyzer
 from src.signals.llm_analysis import LLMAnalyzer
 from src.fear_greed.fetcher import get_fear_and_greed_index
 from src.signals.fear_greed import get_fear_greed_signal
@@ -112,6 +113,14 @@ class TiburonBot:
         logger.info("Iniciando EcosystemAnalyzer...")
         self.ecosystem_analyzer = EcosystemAnalyzer()
         logger.info("EcosystemAnalyzer listo.")
+
+        logger.info("Iniciando SatelliteAnalyzer (The Satellite)...")
+        sat_config = self.config_manager.get_config_value("satellite", {})
+        self.satellite_analyzer = SatelliteAnalyzer(
+            fetch_interval_seconds=sat_config.get("fetch_interval_seconds", 14400),
+            z_score_threshold=sat_config.get("z_score_threshold", 2.0)
+        )
+        logger.info("SatelliteAnalyzer listo.")
 
         logger.info("Iniciando LiquidityAnalyzers (Abyssal Vision) para múltiples activos...")
         micro_config = self.config_manager.get_microstructure_config()
@@ -353,6 +362,9 @@ class TiburonBot:
 
         # Generate Ecosystem Signal (now including Macro Assets)
         signals['ecosystem'] = self.ecosystem_analyzer.generate_signal(target_slug)
+
+        # Generate Satellite Signal (Google Trends)
+        signals['satellite'] = self.satellite_analyzer.get_satellite_signal(target_slug)
 
         # --- NUEVOS SENTIDOS: VISIÓN Y CEREBRO PROFUNDO ---
         signals['vision'] = get_vision_signal(market_context)
