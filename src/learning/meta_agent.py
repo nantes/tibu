@@ -59,7 +59,8 @@ class MetaAgent:
                 win_rate = (wins / total_trades) if total_trades > 0 else 0.0
 
                 # Simple score: Win Rate weighted by log of volume to favor robustness
-                score = win_rate  # Keep it simple for now
+                # We dampen the win rate slightly for very low volume to avoid "lucky" 1/1 winners.
+                score = win_rate * (1 - 1 / (total_trades + 1))
 
                 results.append({
                     "role": role,
@@ -137,8 +138,8 @@ class MetaAgent:
             logger.info(f"Meta-Agent Analysis for {role}: Current ({current_model}) WR: {current_win_rate:.2%} | Best ({best_candidate['model']}) WR: {best_win_rate:.2%}")
 
             if best_win_rate > (current_win_rate + win_rate_improvement_threshold):
-                if best_candidate['model'] != current_model:
-                    logger.info(f"🚀 Meta-Agent: PROMOTION! Switching {role} from {current_model} to {best_candidate['model']} (WR +{best_win_rate - current_win_rate:.2%})")
+                if (best_candidate['model'] != current_model) or (best_candidate['provider'] != current_provider):
+                    logger.info(f"🚀 Meta-Agent: PROMOTION! Switching {role} from {current_provider}/{current_model} to {best_candidate['provider']}/{best_candidate['model']} (WR +{best_win_rate - current_win_rate:.2%})")
 
                     new_roles_config[role] = {
                         "provider": best_candidate['provider'],
