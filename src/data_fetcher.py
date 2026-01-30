@@ -1,6 +1,7 @@
 import os
 import san
 import logging
+import math
 from datetime import datetime, timedelta, timezone
 from san.error import SanError
 from typing import List, Dict, Any, Optional
@@ -14,6 +15,24 @@ def _get_api_key() -> Optional[str]:
     if not api_key:
         logger.warning("SANTIMENT_API_KEY not found. Fetching data from Santiment will fail.")
     return api_key
+
+def _parse_ohlcv(ohlc_data: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Helper to parse OHLCV data from Santiment format to internal format."""
+    return [
+        {
+            'datetime': item['datetime'],
+            'open': item.get('openPriceUsd'),
+            'high': item.get('highPriceUsd'),
+            'low': item.get('lowPriceUsd'),
+            'close': item.get('closePriceUsd')
+        }
+        for item in ohlc_data if item is not None
+    ]
+
+@retry_with_backoff(retries=3)
+def _execute_gql_with_retry(query: str) -> Dict[str, Any]:
+    """Executes GraphQL query with retry logic."""
+    return san.graphql.execute_gql(query)
 
 @retry_with_backoff(retries=3)
 def fetch_ohlcv(slug: str, from_date_str: str, to_date_str: str) -> List[Dict[str, Any]]:
@@ -48,16 +67,7 @@ def fetch_ohlcv(slug: str, from_date_str: str, to_date_str: str) -> List[Dict[st
         return []
 
     logger.info("Successfully fetched OHLCV data.")
-    return [
-        {
-            'datetime': item['datetime'],
-            'open': item.get('openPriceUsd'),
-            'high': item.get('highPriceUsd'),
-            'low': item.get('lowPriceUsd'),
-            'close': item.get('closePriceUsd')
-        }
-        for item in ohlc_data if item is not None
-    ]
+    return _parse_ohlcv(ohlc_data)
 
 def fetch_sentiment_balance(slug: str, from_date_str: str, to_date_str: str) -> List[Dict[str, Any]]:
     """Fetches sentiment_balance_total. A failure will be logged as a WARNING."""
@@ -101,109 +111,121 @@ def fetch_exchange_outflow(slug: str, from_date_str: str, to_date_str: str) -> L
         logger.warning(f"WARNING: Could not fetch 'exchange_outflow' for {slug}. Reason: {e}. Proceeding without it.")
         return []
 
-@retry_with_backoff(retries=3)
-def get_all_metrics(slug: str) -> Dict[str, List[Dict[str, Any]]]:
+def get_batch_metrics(slugs: List[str]) -> Dict[str, Dict[str, List[Dict[str, Any]]]]:
     """
-    Fetches all non-derivatives metrics for a given asset from Santiment
-    using a single, optimized GraphQL request with aliases to reduce network latency.
-    Includes OHLCV, Sentiment, Exchange Flows, and Whale Transactions (100k & 1M).
+    Fetches metrics for multiple assets in batches to optimize network usage.
+    Returns a dictionary keyed by slug, containing the metrics for each asset.
     """
-    logger.debug(f"Executing optimized {__name__}.get_all_metrics for slug: {slug}...")
+    if not slugs:
+        return {}
 
     if not _get_api_key():
         return {}
 
+    logger.debug(f"Executing {__name__}.get_batch_metrics for {len(slugs)} slugs...")
+
     to_date = datetime.now(timezone.utc)
     to_date_str = to_date.isoformat().replace('+00:00', 'Z')
-
-    # Bolt: Aumentamos el historial de OHLCV a 250 días para permitir el cálculo de SMA_200.
-    # Esto sigue estando dentro del límite de 1 año del tier gratuito de Santiment.
     from_date_ohlcv_str = (to_date - timedelta(days=250)).isoformat().replace('+00:00', 'Z')
-
-    # Métricas restringidas (lag de 30 días para tier gratuito)
     from_date_30d_str = (to_date - timedelta(days=30)).isoformat().replace('+00:00', 'Z')
     from_date_32d_str = (to_date - timedelta(days=32)).isoformat().replace('+00:00', 'Z')
     from_date_31d_str = (to_date - timedelta(days=31)).isoformat().replace('+00:00', 'Z')
 
-    # Bolt Optimization: Un solo request con alias en lugar de multiple requests secuenciales.
-    query = f"""
-    {{
-      ohlcv: ohlc(
-          slug: "{slug}",
-          from: "{from_date_ohlcv_str}",
-          to: "{to_date_str}",
-          interval: "1d"
-      ) {{
-        datetime
-        openPriceUsd
-        highPriceUsd
-        lowPriceUsd
-        closePriceUsd
-      }}
-      sentiment: getMetric(metric: "sentiment_balance_total") {{
-        timeseriesData(slug: "{slug}", from: "{from_date_32d_str}", to: "{from_date_31d_str}", interval: "1d") {{
-          datetime
-          value
-        }}
-      }}
-      inflow: getMetric(metric: "exchange_inflow") {{
-        timeseriesData(slug: "{slug}", from: "{from_date_30d_str}", to: "{to_date_str}", interval: "1d") {{
-          datetime
-          value
-        }}
-      }}
-      outflow: getMetric(metric: "exchange_outflow") {{
-        timeseriesData(slug: "{slug}", from: "{from_date_30d_str}", to: "{to_date_str}", interval: "1d") {{
-          datetime
-          value
-        }}
-      }}
-      whale_100k: getMetric(metric: "whale_transaction_count_100k_usd") {{
-        timeseriesData(slug: "{slug}", from: "{from_date_30d_str}", to: "{to_date_str}", interval: "1d") {{
-          datetime
-          value
-        }}
-      }}
-      whale_1m: getMetric(metric: "whale_transaction_count_1m_usd") {{
-        timeseriesData(slug: "{slug}", from: "{from_date_30d_str}", to: "{to_date_str}", interval: "1d") {{
-          datetime
-          value
-        }}
-      }}
-    }}
+    BATCH_SIZE = 5
+    results = {}
+
+    num_batches = math.ceil(len(slugs) / BATCH_SIZE)
+
+    for batch_idx in range(num_batches):
+        batch_slugs = slugs[batch_idx * BATCH_SIZE : (batch_idx + 1) * BATCH_SIZE]
+        logger.info(f"⚡ Bolt: Fetching batch {batch_idx + 1}/{num_batches} for slugs: {batch_slugs}")
+
+        query_parts = []
+        for i, slug in enumerate(batch_slugs):
+            # We use index-based aliases to avoid issues with special characters in slugs
+            query_parts.append(f"""
+              ohlcv_{i}: ohlc(
+                  slug: "{slug}",
+                  from: "{from_date_ohlcv_str}",
+                  to: "{to_date_str}",
+                  interval: "1d"
+              ) {{
+                datetime
+                openPriceUsd
+                highPriceUsd
+                lowPriceUsd
+                closePriceUsd
+              }}
+              sentiment_{i}: getMetric(metric: "sentiment_balance_total") {{
+                timeseriesData(slug: "{slug}", from: "{from_date_32d_str}", to: "{from_date_31d_str}", interval: "1d") {{
+                  datetime
+                  value
+                }}
+              }}
+              inflow_{i}: getMetric(metric: "exchange_inflow") {{
+                timeseriesData(slug: "{slug}", from: "{from_date_30d_str}", to: "{to_date_str}", interval: "1d") {{
+                  datetime
+                  value
+                }}
+              }}
+              outflow_{i}: getMetric(metric: "exchange_outflow") {{
+                timeseriesData(slug: "{slug}", from: "{from_date_30d_str}", to: "{to_date_str}", interval: "1d") {{
+                  datetime
+                  value
+                }}
+              }}
+              whale_100k_{i}: getMetric(metric: "whale_transaction_count_100k_usd") {{
+                timeseriesData(slug: "{slug}", from: "{from_date_30d_str}", to: "{to_date_str}", interval: "1d") {{
+                  datetime
+                  value
+                }}
+              }}
+              whale_1m_{i}: getMetric(metric: "whale_transaction_count_1m_usd") {{
+                timeseriesData(slug: "{slug}", from: "{from_date_30d_str}", to: "{to_date_str}", interval: "1d") {{
+                  datetime
+                  value
+                }}
+              }}
+            """)
+
+        full_query = "{\n" + "\n".join(query_parts) + "\n}"
+
+        try:
+            # Execute with retry logic
+            response = _execute_gql_with_retry(full_query)
+
+            for i, slug in enumerate(batch_slugs):
+                ohlcv_raw = response.get(f'ohlcv_{i}', [])
+
+                # Check critical data existence
+                if not ohlcv_raw:
+                     logger.error(f"CRITICAL: OHLCV data for {slug} is empty in batch fetch.")
+                     # We skip adding this slug to results, effectively treating it as failed
+                     continue
+
+                parsed_data = {
+                    "ohlcv": _parse_ohlcv(ohlcv_raw),
+                    "sentiment_balance": response.get(f'sentiment_{i}', {}).get('timeseriesData', []) if response.get(f'sentiment_{i}') else [],
+                    "exchange_inflow": response.get(f'inflow_{i}', {}).get('timeseriesData', []) if response.get(f'inflow_{i}') else [],
+                    "exchange_outflow": response.get(f'outflow_{i}', {}).get('timeseriesData', []) if response.get(f'outflow_{i}') else [],
+                    "whale_100k": response.get(f'whale_100k_{i}', {}).get('timeseriesData', []) if response.get(f'whale_100k_{i}') else [],
+                    "whale_1m": response.get(f'whale_1m_{i}', {}).get('timeseriesData', []) if response.get(f'whale_1m_{i}') else [],
+                }
+                results[slug] = parsed_data
+
+        except Exception as e:
+            logger.error(f"Error fetching batch {batch_idx + 1}: {e}")
+            # If a batch fails entirely after retries, those slugs will be missing from results.
+
+    return results
+
+def get_all_metrics(slug: str) -> Dict[str, List[Dict[str, Any]]]:
     """
-
-    logger.info(f"⚡ Bolt: Fetching combined metrics (OHLCV, Sentiment, Flows, Whales) for {slug}...")
-    response = san.graphql.execute_gql(query)
-
-    ohlcv_raw = response.get('ohlcv', [])
-    if not ohlcv_raw:
-        logger.critical(f"CRITICAL: OHLCV data for {slug} is empty or null from combined API call.")
-        return {}
-
-    ohlcv_data = [
-        {
-            'datetime': item['datetime'],
-            'open': item.get('openPriceUsd'),
-            'high': item.get('highPriceUsd'),
-            'low': item.get('lowPriceUsd'),
-            'close': item.get('closePriceUsd')
-        }
-        for item in ohlcv_raw if item is not None
-    ]
-
-    parsed_data = {
-        "ohlcv": ohlcv_data,
-        "sentiment_balance": response.get('sentiment', {}).get('timeseriesData', []) if response.get('sentiment') else [],
-        "exchange_inflow": response.get('inflow', {}).get('timeseriesData', []) if response.get('inflow') else [],
-        "exchange_outflow": response.get('outflow', {}).get('timeseriesData', []) if response.get('outflow') else [],
-        "whale_100k": response.get('whale_100k', {}).get('timeseriesData', []) if response.get('whale_100k') else [],
-        "whale_1m": response.get('whale_1m', {}).get('timeseriesData', []) if response.get('whale_1m') else [],
-    }
-
-    logger.info(f"Successfully fetched all metrics for {slug}.")
-    logger.debug(f"{__name__}.get_all_metrics completed.")
-    return parsed_data
+    Fetches all non-derivatives metrics for a given asset from Santiment.
+    Wrapper around get_batch_metrics for single asset backward compatibility.
+    """
+    batch_result = get_batch_metrics([slug])
+    return batch_result.get(slug, {})
 
 def get_latest_ohlcv(slug: str) -> list:
     """
@@ -217,5 +239,4 @@ def get_latest_ohlcv(slug: str) -> list:
     from_date_str = from_date.isoformat().replace('+00:00', 'Z')
     to_date_str = to_date.isoformat().replace('+00:00', 'Z')
 
-    # This can reuse the new high-priority function
     return fetch_ohlcv(slug, from_date_str, to_date_str)

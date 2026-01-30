@@ -252,9 +252,10 @@ ollama pull llama3
 20. **Arquitectura Multi-Activo (Fundación):** Se refactorizó `TiburonBot` (main loop), `ConfigManager`, y la base de datos para soportar múltiples activos simultáneamente. `LiquidityAnalyzer` ahora gestiona estado por activo. `EcosystemAnalyzer` es dinámico. Se añadió la columna `symbol` a `trade_log` para aislar historiales de operaciones.
 21. **Sensory Health Check (Garbage In Protection):** Se implementó un protocolo de salud sensorial en `TiburonBot`. Si el porcentaje de sensores activos (Precio, Sentimiento, Derivados, Onchain, Microestructura, F&G) cae por debajo del umbral configurado (`sensory_health_threshold`), la caza se aborta para prevenir operaciones con datos incompletos.
 22. **Estabilidad de Entorno:** Se restauraron implementaciones dummy para `mexc_fetcher` y `macro_fetcher` que causaban errores de importación en pruebas, asegurando la integridad del CI/CD.
+23. **Santiment Batch Fetching (Performance):** Implementación de `get_batch_metrics` con queries GraphQL combinadas y alias dinámicos para descargar métricas de múltiples activos (chunks de 5) en una sola petición, reduciendo drásticamente la latencia en entornos multi-activo.
 
 ### 🛠️ Technical Debt
-*   **Performance Scaling:** Although the multi-asset architecture is in place, running 50+ assets simultaneously might hit API rate limits or CPU bottlenecks. Future optimization for large-scale deployment is needed.
+*   **Performance Scaling:** Monitor CPU usage for 50+ assets analysis (API limit solved).
 
 ### 🚀 Future Roadmap (Profitability Improvements)
 *   **Alternative Data ("The Satellite"):** Integrate Google Trends and Whale movements (Whale Alert API) as new senses.
