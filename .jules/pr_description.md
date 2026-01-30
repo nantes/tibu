@@ -1,22 +1,24 @@
-## Meta-Agent Risk Metrics: Implementación de Drawdown
+## feat: Implement Risk-Adjusted Scoring for Meta-Agent
 
 ### 🎯 Objetivo
-Mejorar la capacidad de evaluación del Meta-Agent incorporando métricas de riesgo. Específicamente, se implementa el cálculo de **Max Drawdown** para cada agente/modelo, permitiendo distinguir entre estrategias rentables pero volátiles y estrategias consistentes.
+Incorporar la métrica de `Max Drawdown` en la evaluación de desempeño de los agentes LLM dentro del `MetaAgent`. El objetivo es que el sistema priorice automáticamente modelos que demuestren mayor estabilidad y menor riesgo de capital, incluso si su Win Rate bruto es ligeramente inferior, alineándose con el principio de "Priorizar estabilidad".
 
 ### 📝 Cambios Realizados
-- `src/database/manager.py`: Se actualizó el esquema de la base de datos para incluir `exit_price` y `pnl_percent` en la tabla `trade_log`. Se añadió lógica de migración automática.
-- `src/trade_recorder/recorder.py`: Se actualizó `update_trade_outcome` para aceptar y guardar el precio de salida y el PnL porcentual.
-- `src/broker/position_manager.py`: Se modificó la lógica de cierre de operaciones para calcular el PnL realizado (ajustando por dirección Long/Short) y enviarlo al registrador.
-- `src/learning/meta_agent.py`: Se implementó el cálculo de Max Drawdown en `evaluate_performance`, simulando una curva de equidad basada en la secuencia de operaciones. Incluye fallback para operaciones históricas sin datos de PnL explícitos.
+- `src/learning/meta_agent.py`:
+    - Se actualizó la fórmula de `score` en `evaluate_performance` para incluir un factor de penalización por riesgo: `risk_factor = max(0, 1 + max_drawdown)`.
+    - Se modificó `optimize_roles` para comparar candidatos basándose en el `score` (ajustado por riesgo y volumen) en lugar de solo `win_rate`.
+    - Se estableció un umbral de mejora de score de `0.05` para promociones.
+- `tests/test_meta_agent.py`:
+    - Se añadió el test `test_optimize_roles_prefers_lower_drawdown` para verificar que el sistema promueve un modelo "Seguro" (baja ganancia, bajo riesgo) sobre uno "Arriesgado" (alta ganancia, riesgo extremo).
+    - Se actualizó `test_evaluate_performance` para verificar la existencia del campo `score`.
 
 ### 🧪 Testing
-- Se añadió un nuevo caso de prueba `test_evaluate_performance_calculates_drawdown` en `tests/test_meta_agent.py`.
-- El test verifica:
-    - Cálculo correcto de Drawdown en una secuencia de operaciones mixtas (WIN/LOSS).
-    - Funcionamiento correcto de la lógica de fallback para datos antiguos (asumiendo valores predeterminados para WIN/LOSS).
+- Se ejecutaron los tests unitarios con `python3 -m unittest tests/test_meta_agent.py`.
+- Resultado: 5 tests pasaron exitosamente, incluyendo el nuevo escenario de comparación de riesgo.
 
 ### ⚠️ Notas
-- Requiere migración de base de datos (manejada automáticamente por `initialize_database`).
+- Los scores anteriores a este cambio podrían variar drásticamente debido a la inclusión del factor de drawdown (que es negativo).
+- Se requiere que `pnl_percent` esté correctamente poblado en la base de datos (implementado en la iteración previa).
 
 ### 🔗 Relacionado con
-- Roadmap: Adaptive Strategy Selection (Paso previo para selección basada en riesgo).
+- Roadmap: Incorporate Max Drawdown into the Meta-Agent scoring formula.

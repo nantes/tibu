@@ -87,9 +87,12 @@ class MetaAgent:
                     if drawdown < max_drawdown:
                         max_drawdown = drawdown
 
-                # Simple score: Win Rate weighted by log of volume to favor robustness
-                # We dampen the win rate slightly for very low volume to avoid "lucky" 1/1 winners.
-                score = win_rate * (1 - 1 / (total_trades + 1))
+                # Score: Win Rate weighted by volume (robustness) and penalized by Drawdown (risk)
+                # (1 + max_drawdown) is a factor <= 1 (since max_drawdown is negative)
+                risk_factor = max(0.0, 1.0 + max_drawdown)  # Ensure non-negative
+                volume_factor = (1 - 1 / (total_trades + 1))
+
+                score = win_rate * volume_factor * risk_factor
 
                 results.append({
                     "role": role,
@@ -134,7 +137,7 @@ class MetaAgent:
         changes_made = False
 
         min_trades_threshold = 5 # Minimum trades to consider a model valid for promotion
-        win_rate_improvement_threshold = 0.05 # 5% improvement needed to switch
+        score_improvement_threshold = 0.05 # 5% score improvement needed to switch
 
         for role in roles_to_optimize:
             role_df = performance_df[performance_df['role'] == role]
@@ -152,7 +155,7 @@ class MetaAgent:
                 (role_df['model'] == current_model)
             ]
 
-            current_win_rate = current_stats.iloc[0]['win_rate'] if not current_stats.empty else 0.0
+            current_score = current_stats.iloc[0]['score'] if not current_stats.empty else 0.0
 
             # Find best performing model for this role
             # Filter for minimum robustness
@@ -163,13 +166,13 @@ class MetaAgent:
                 continue
 
             best_candidate = valid_candidates.iloc[0] # Already sorted by score desc
-            best_win_rate = best_candidate['win_rate']
+            best_score = best_candidate['score']
 
-            logger.info(f"Meta-Agent Analysis for {role}: Current ({current_model}) WR: {current_win_rate:.2%} | Best ({best_candidate['model']}) WR: {best_win_rate:.2%}")
+            logger.info(f"Meta-Agent Analysis for {role}: Current ({current_model}) Score: {current_score:.4f} | Best ({best_candidate['model']}) Score: {best_score:.4f}")
 
-            if best_win_rate > (current_win_rate + win_rate_improvement_threshold):
+            if best_score > (current_score + score_improvement_threshold):
                 if (best_candidate['model'] != current_model) or (best_candidate['provider'] != current_provider):
-                    logger.info(f"🚀 Meta-Agent: PROMOTION! Switching {role} from {current_provider}/{current_model} to {best_candidate['provider']}/{best_candidate['model']} (WR +{best_win_rate - current_win_rate:.2%})")
+                    logger.info(f"🚀 Meta-Agent: PROMOTION! Switching {role} from {current_provider}/{current_model} to {best_candidate['provider']}/{best_candidate['model']} (Score +{best_score - current_score:.4f})")
 
                     new_roles_config[role] = {
                         "provider": best_candidate['provider'],
