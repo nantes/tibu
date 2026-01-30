@@ -28,7 +28,7 @@ class TestModularSentimentAnalyzer(unittest.TestCase):
         self.mock_read_sql = self.pd_read_sql_patcher.start()
 
         # Setup mocks
-        self.mock_read_sql.return_value = pd.DataFrame()
+        self.mock_read_sql.return_value = pd.DataFrame(columns=['sentiment_santiment', 'sentiment_vader'])
 
         # Configure mock connection context manager
         self.mock_conn = MagicMock()
