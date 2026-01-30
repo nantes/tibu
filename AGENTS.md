@@ -227,7 +227,8 @@ ollama pull llama3
 ## 8. Technical Debt & Maintenance
 
 ### ✅ Recent Fixes (Mantenimiento)
-1.  **Cerebro Profundo e Instinto Visual:** Se implementaron los nuevos sentidos `vision` (reconocimiento de patrones geométricos) y `llm` (análisis profundo vía Ollama) inspirados en la visión de IA avanzada para trading (Shark Tank).
+1.  **Command Control via Chat:** Implementada la capacidad de controlar el bot vía comandos de Telegram (`/status`, `/stop`, `/force`, `/ping`) mediante long polling y threading, mejorando la gestión operativa en tiempo real.
+2.  **Cerebro Profundo e Instinto Visual:** Se implementaron los nuevos sentidos `vision` (reconocimiento de patrones geométricos) y `llm` (análisis profundo vía Ollama) inspirados en la visión de IA avanzada para trading (Shark Tank).
 2.  **Aprendizaje Autónomo Reforzado:** El `optimizer.py` ahora calibra automáticamente 10 capas analíticas y posee un umbral de "supervivencia" más agresivo para descartar señales ruidosas.
 3.  **Migración de Base de Datos:** Se añadió lógica de migración automática en `DatabaseManager` para soportar nuevas columnas de señales sin perder datos históricos.
 4.  **Broker Interface Mismatch Fixed:** Se añadió el parámetro `price` a `BaseBroker.place_order` y `MexcBroker.place_order` para asegurar compatibilidad con `main.py` y el flujo de ejecución real.
@@ -268,7 +269,7 @@ ollama pull llama3
 *   *None identified at this moment.*
 
 ### 🚀 Future Roadmap (Profitability Improvements)
-*   **Command Control via Chat:** Implementar comandos para controlar el bot desde Telegram/Discord (ej. `/stop`, `/status`).
+*   **Dashboard de Control:** Crear una interfaz web (Streamlit/FastAPI) para visualizar métricas y logs en tiempo real.
 
 ---
 
