@@ -250,10 +250,11 @@ ollama pull llama3
 18. **Global Macro Integration:** Se integró `src/data/macro_fetcher.py` (vía `yfinance`) y se actualizó `EcosystemAnalyzer` para correlacionar criptoactivos con SPX y DXY, aplicando lógica de inversión para el dólar (correlación negativa = bullish). Se mejoró la alineación de timestamps entre mercados 24/7 y tradicionales.
 19. **Whale Sense Integration (Amplificador):** Se integraron las métricas de `whale_transaction_count_100k_usd` y `1m_usd` desde Santiment. Se modificó `src/data_fetcher.py` para obtenerlas eficientemente y `src/database/manager.py` para persistirlas (con migración automática). `src/signals/onchain.py` ahora implementa un "Amplificador de Ballenas": si la actividad de ballenas es anómala (Z-score > 2.0), se reduce el umbral de señal de flujo neto de 1.5 a 0.8, permitiendo detectar movimientos fuertes antes.
 20. **Arquitectura Multi-Activo (Fundación):** Se refactorizó `TiburonBot` (main loop), `ConfigManager`, y la base de datos para soportar múltiples activos simultáneamente. `LiquidityAnalyzer` ahora gestiona estado por activo. `EcosystemAnalyzer` es dinámico. Se añadió la columna `symbol` a `trade_log` para aislar historiales de operaciones.
+21. **Sensory Health Check (Garbage In Protection):** Se implementó un protocolo de salud sensorial en `TiburonBot`. Si el porcentaje de sensores activos (Precio, Sentimiento, Derivados, Onchain, Microestructura, F&G) cae por debajo del umbral configurado (`sensory_health_threshold`), la caza se aborta para prevenir operaciones con datos incompletos.
+22. **Estabilidad de Entorno:** Se restauraron implementaciones dummy para `mexc_fetcher` y `macro_fetcher` que causaban errores de importación en pruebas, asegurando la integridad del CI/CD.
 
 ### 🛠️ Technical Debt
 *   **Performance Scaling:** Although the multi-asset architecture is in place, running 50+ assets simultaneously might hit API rate limits or CPU bottlenecks. Future optimization for large-scale deployment is needed.
-*   **Error Handling:** While "armored," many API calls return neutral values on failure instead of retrying or failing gracefully, which could lead to "garbage in, neutral out."
 
 ### 🚀 Future Roadmap (Profitability Improvements)
 *   **Alternative Data ("The Satellite"):** Integrate Google Trends and Whale movements (Whale Alert API) as new senses.

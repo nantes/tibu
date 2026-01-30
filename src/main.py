@@ -372,7 +372,46 @@ class TiburonBot:
             logger.warning(f"Could not fetch Fear & Greed index after retries: {e}. Using neutral.")
             fng_value = None
         signals['fear_greed'] = get_fear_greed_signal(fng_value)
+
+        # --- SENSORY HEALTH CHECK (Protocolo de Salud Sensorial) ---
+        # Verificamos si los sentidos están funcionando antes de atacar.
+        # Si el depredador está ciego o sordo, no debe cazar.
+        active_sensors = 0
+        total_sensors = 6  # Price, Sentiment, Derivatives, Onchain, Microstructure, F&G
+
+        # 1. Price (Visual - Critical)
+        if not primary_df.empty:
+            active_sensors += 1
+
+        # 2. Sentiment (Auditory)
+        if santiment_data and ('sentiment' in santiment_data or 'social_volume' in santiment_data):
+            active_sensors += 1
+
+        # 3. Derivatives (Lateral Line)
+        if funding_rate_history and open_interest_history:
+            active_sensors += 1
+
+        # 4. On-chain (Smell)
+        if santiment_data and 'onchain' in santiment_data:
+             active_sensors += 1
+
+        # 5. Microstructure (Abyssal Vision)
+        if analyzer_instance:
+            active_sensors += 1
+
+        # 6. Fear & Greed (Ambience)
+        if fng_value is not None:
+            active_sensors += 1
+
+        health_score = active_sensors / total_sensors
+        health_threshold = self.config_manager.get_sensory_health_threshold()
         
+        logger.info(f"Sensory Health Score for {target_slug}: {health_score:.2f} ({active_sensors}/{total_sensors} sensors active). Threshold: {health_threshold}")
+
+        if health_score < health_threshold:
+            logger.warning(f"⛔ SENSORY HEALTH CRITICAL ({health_score:.2f} < {health_threshold}). Aborting hunt for {target_slug} to prevent zombie trading.")
+            return
+
         # Pass market_context to analyze for multi-timeframe checks
         final_decision = engine.analyze(signals, market_context=market_context)
         logger.info(f"--- TIBURON-01 FINAL DECISION: {final_decision} ---")

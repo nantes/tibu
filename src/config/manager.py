@@ -248,6 +248,10 @@ class ConfigManager:
         """Recupera la ventana de recepción para las solicitudes a MEXC."""
         return self._get_config_value("mexc_recv_window", 5000)
 
+    def get_sensory_health_threshold(self) -> float:
+        """Recupera el umbral de salud sensorial mínima para operar."""
+        return self._get_config_value("sensory_health_threshold", 0.5)
+
     def get_llm_config(self) -> dict:
         """Recupera la configuración para el Cerebro Profundo (LLM)."""
         return self._get_config_value("llm", {"model": "llama3", "enabled": True})
