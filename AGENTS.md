@@ -262,12 +262,13 @@ ollama pull llama3
 30. **Real MEXC & Macro Fetchers:** Se implementaron `src/data/mexc_fetcher.py` (vía `requests`) y `src/data/macro_fetcher.py` (vía `yfinance`) con lógica real, eliminando las implementaciones dummy. Incluyen manejo de errores robusto, reintentos (`retry_with_backoff`) y normalización de DataFrames (UTC index). Se añadieron tests unitarios exhaustivos en `tests/data/`.
 31. **Whale Alert Integration:** Se integró el sentido `whale_alert` utilizando la API de Whale Alert. Este analizador detecta grandes flujos netos de transacciones hacia/desde exchanges (Inflow = Bearish, Outflow = Bullish). Incluye `WhaleAlertFetcher` con reintentos y configuración de pesos en `config.json`.
 32. **Telegram Notifications (Observability):** Se implementó un sistema de notificaciones vía Telegram (`src/notification/telegram_bot.py`). Notifica eventos críticos: Ejecución de operaciones (Real/Paper), activación del Circuit Breaker y Fallos Críticos del sistema. Se utiliza `threading` para enviar mensajes de forma asíncrona (non-blocking) y se reintenta automáticamente en caso de fallo de red.
+33. **Discord Notifications (Observability):** Se implementó soporte para notificaciones vía Discord Webhooks (`src/notification/discord_bot.py`). Complementa el sistema de notificaciones permitiendo enviar alertas a canales de Discord. Funciona en paralelo con Telegram y utiliza `threading` para no bloquear el ciclo principal.
 
 ### 🛠️ Technical Debt
 *   *None identified at this moment.*
 
 ### 🚀 Future Roadmap (Profitability Improvements)
-*   **Discord Notifications:** Expand notification system to support Discord webhooks.
+*   **Command Control via Chat:** Implementar comandos para controlar el bot desde Telegram/Discord (ej. `/stop`, `/status`).
 
 ---
 
