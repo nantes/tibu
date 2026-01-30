@@ -1,6 +1,6 @@
 import requests
 import logging
-from typing import Optional
+from typing import Optional, List, Dict, Any
 from src.utils.decorators import retry_with_backoff
 
 logger = logging.getLogger(__name__)
@@ -40,3 +40,42 @@ def get_fear_and_greed_index() -> Optional[int]:
     except (ValueError, KeyError, IndexError) as e:
         logger.error(f"Error parsing Fear and Greed Index response: {e}", exc_info=True)
         return None
+
+@retry_with_backoff(retries=3)
+def get_fear_and_greed_history(limit: int = 0) -> List[Dict[str, Any]]:
+    """
+    Fetches historical Fear and Greed Index data.
+
+    Args:
+        limit (int): The number of days to fetch. 0 means all available history.
+
+    Returns:
+        List[Dict[str, Any]]: A list of dictionaries containing 'timestamp' (int) and 'value' (int).
+    """
+    logger.debug(f"Fetching Fear and Greed Index history (limit={limit})...")
+    try:
+        params = {"limit": limit, "format": "json"}
+        response = requests.get(FNG_API_URL, params=params, timeout=15)
+        response.raise_for_status()
+        data = response.json()
+
+        if "data" in data:
+            history = []
+            for item in data["data"]:
+                try:
+                    history.append({
+                        "timestamp": int(item["timestamp"]),
+                        "value": int(item["value"])
+                    })
+                except (ValueError, KeyError):
+                    continue
+
+            logger.info(f"Successfully fetched {len(history)} historical Fear and Greed data points.")
+            return history
+        else:
+            logger.warning("'data' array not found in Fear and Greed history response.")
+            return []
+
+    except requests.exceptions.RequestException as e:
+        logger.error(f"Error fetching Fear and Greed history: {e}", exc_info=True)
+        return []

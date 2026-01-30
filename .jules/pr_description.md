@@ -1,21 +1,24 @@
-## Backtest Data Self-Healing
+## Implement Fear & Greed Historical Persistence
 
 ### 🎯 Objetivo
-Habilitar la capacidad de auto-recuperación del motor de backtest (`BacktestEngine`) para que pueda regenerar el archivo maestro de datos (`data/master_ocean.csv`) a partir de la base de datos principal (`data/tiburon_lair.db`) si este no existe. Esto elimina una dependencia manual crítica y asegura que la optimización de estrategias pueda ejecutarse de forma autónoma.
+Habilitar la persistencia histórica del índice Fear & Greed en la base de datos para mejorar la fidelidad de las simulaciones de backtesting y la optimización de estrategias, resolviendo una deuda técnica crítica donde se asumía un valor neutral por defecto.
 
 ### 📝 Cambios Realizados
-- `src/backtesting/engine.py`:
-  - Se implementó el método `_generate_data_from_db` que se conecta a la base de datos SQLite real.
-  - Se añadió lógica para mapear las columnas de la DB (`market_data`) al formato esperado por el backtest (CSV), incluyendo el cálculo del sentimiento fusionado (`sentiment_balance_total`) y el manejo de datos faltantes (ej. Fear & Greed).
-  - Se modificó `_load_data` para intentar regenerar el archivo antes de fallar.
+- `src/fear_greed/fetcher.py`: Implementada `get_fear_and_greed_history` para obtener datos históricos.
+- `src/database/manager.py`: Modificado esquema de `market_data` para incluir `fear_greed_index` y actualizada `save_timeseries_data` para fusionar datos diarios de F&G con datos de mercado intradía.
+- `src/main.py`: Actualizado el ciclo de análisis para obtener y persistir el historial de F&G junto con otras métricas.
+- `src/backtesting/engine.py`: Actualizado `_generate_data_from_db` para leer y utilizar el valor real almacenado de F&G.
+- `tests/test_fng_persistence.py`: Test de integración para persistencia de DB.
+- `tests/backtesting/test_data_generation.py`: Test unitario para generación de datos de backtest.
 
 ### 🧪 Testing
-- Se creó y ejecutó un script de verificación (`tests/verify_data_generation.py`) que simuló la ausencia del archivo CSV y confirmó su correcta generación a partir de una base de datos temporal con datos de muestra.
-- Se ejecutaron los tests existentes (`tests/backtesting/test_engine.py`) para asegurar que no hubo regresiones en la funcionalidad del motor.
+- Se ejecutó `python -m pytest tests/test_fng_persistence.py` verificando que los datos de F&G se guardan y alinean correctamente por fecha en la base de datos SQLite.
+- Se ejecutó `python -m pytest tests/backtesting/test_data_generation.py` verificando que `BacktestEngine` genera correctamente el archivo CSV de datos maestros utilizando los valores de `fear_greed_index` de la DB.
 
 ### ⚠️ Notas
-- La regeneración de datos asume un valor neutral (50) para el índice Fear & Greed, ya que este dato no se está persistiendo históricamente en la base de datos actual. Esto se ha documentado como deuda técnica.
+- Los datos antiguos en la base de datos tendrán `NULL` en la columna `fear_greed_index` hasta que se reescriban o se implemente un backfill (marcado como deuda técnica menor).
+- La migración de base de datos es automática (agrega la columna si no existe).
 
 ### 🔗 Relacionado con
-- Technical Debt: Backtest Data Dependency (Resuelto)
-- Roadmap: Adaptive Strategy Selection (Habilitador)
+- Technical Debt: Fear & Greed Persistence
+- Roadmap: Profitability Improvements (Mejora de fidelidad de backtest)
