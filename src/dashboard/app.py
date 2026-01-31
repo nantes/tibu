@@ -285,7 +285,7 @@ elif page == "Agent Intelligence":
              df_pnl = get_cumulative_pnl_history()
 
              if not df_pnl.empty and selected_param:
-                 fig_corr = create_parameter_pnl_correlation_chart(df_evo, df_pnl, selected_param)
+                 fig_corr = create_parameter_pnl_correlation_chart(df_evo, df_pnl, selected_param, param_cols=param_cols)
                  st.plotly_chart(fig_corr, use_container_width=True)
              else:
                  st.warning("Not enough trade data to display PnL correlation.")

@@ -1,5 +1,21 @@
 # Memoria de Iteraciones
 
+## Última Iteración: 2026-02-02 (4)
+### Tarea elegida: Annotated Tooltips for Event Markers
+### Razón de elección:
+Sugerida en la memoria anterior. Mejora drásticamente la utilidad del gráfico de correlación de parámetros, permitiendo ver qué cambió exactamente en cada evento de optimización sin tener que consultar logs o bases de datos.
+### Cambios realizados:
+- `src/dashboard/charts.py`: Actualizado `create_parameter_pnl_correlation_chart` para aceptar `param_cols` e implementar lógica de generación de tooltips con diffs.
+- `src/dashboard/app.py`: Actualizado para pasar la lista de columnas de parámetros a la función de gráfico.
+- `tests/dashboard/test_charts.py`: Añadido test unitario `test_chart_hover_text_annotations` verificando la generación correcta de texto.
+### Problemas encontrados:
+- Problemas recurrentes con `pytest` no encontrando módulos instalados (`pandas`). Se resolvió usando `python3 -m pytest` y asegurando que las dependencias estén instaladas en el entorno correcto.
+### Ideas para próximas iteraciones:
+- **Regime-Specific PnL:** Filtrar la curva de PnL para mostrar solo el rendimiento obtenido durante un régimen específico.
+- **Interactive Drill-down:** Permitir hacer clic en un evento para ver un detalle completo de la optimización (ej. métricas de backtest que llevaron a esa decisión).
+
+---
+
 ## Última Iteración: 2026-02-02 (3)
 ### Tarea elegida: Event Markers on PnL Charts
 ### Razón de elección:
