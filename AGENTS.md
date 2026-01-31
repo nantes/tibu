@@ -227,7 +227,8 @@ ollama pull llama3
 ## 8. Technical Debt & Maintenance
 
 ### ✅ Recent Fixes (Mantenimiento)
-1.  **Command Control via Chat:** Implementada la capacidad de controlar el bot vía comandos de Telegram (`/status`, `/stop`, `/force`, `/ping`) mediante long polling y threading, mejorando la gestión operativa en tiempo real.
+1.  **Tiburon Oracle (Natural Language Query Interface):** Implementado un módulo de consulta (`src/oracle`) y CLI (`ask_oracle.py`) que permite interrogar al sistema sobre su estado y historial utilizando el motor LLM existente con precisión quirúrgica.
+2.  **Command Control via Chat:** Implementada la capacidad de controlar el bot vía comandos de Telegram (`/status`, `/stop`, `/force`, `/ping`) mediante long polling y threading, mejorando la gestión operativa en tiempo real.
 2.  **Cerebro Profundo e Instinto Visual:** Se implementaron los nuevos sentidos `vision` (reconocimiento de patrones geométricos) y `llm` (análisis profundo vía Ollama) inspirados en la visión de IA avanzada para trading (Shark Tank).
 2.  **Aprendizaje Autónomo Reforzado:** El `optimizer.py` ahora calibra automáticamente 10 capas analíticas y posee un umbral de "supervivencia" más agresivo para descartar señales ruidosas.
 3.  **Migración de Base de Datos:** Se añadió lógica de migración automática en `DatabaseManager` para soportar nuevas columnas de señales sin perder datos históricos.

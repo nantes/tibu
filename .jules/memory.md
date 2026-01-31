@@ -39,3 +39,17 @@
 - Inicialmente los tests fallaban por falta de dependencias (`pandas`) en el entorno de ejecución, se solucionó instalándolas.
 ### Ideas para próximas iteraciones:
 - Expandir la cobertura de tests del `MetaAgent` para simular un ciclo completo de optimización de principio a fin.
+
+## Última Iteración: 2026-01-31
+### Tarea elegida: Tiburon Oracle (Mejoras Propias/Roadmap)
+### Razón de elección: Solicitud explícita del usuario de implementar una interfaz de consulta en lenguaje natural ("precisión quirúrgica").
+### Cambios realizados:
+- **src/oracle/tiburon_oracle.py**: Implementada la clase `TiburonOracle` que orquesta consultas a la base de datos y al LLM.
+- **src/scripts/ask_oracle.py**: CLI para interactuar con el Oráculo.
+- **tests/oracle/test_tiburon_oracle.py**: Tests unitarios para la nueva funcionalidad.
+- **AGENTS.md**: Actualizado Roadmap y Recent Fixes.
+### Problemas encontrados:
+- `ModuleNotFoundError: No module named 'pandas'` al correr pytest. Se resolvió usando `python -m pytest`.
+### Ideas para próximas iteraciones:
+- Integrar el Oráculo en el Dashboard de Streamlit.
+- Permitir consultas sobre logs de análisis LLM pasados.
