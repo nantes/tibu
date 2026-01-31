@@ -30,6 +30,16 @@ class ConfigManager:
                 with open(config_path, 'r') as f:
                     cls._config = json.load(f)
 
+                # 3. Carga de Prompts (Cerebro Verbal)
+                prompts_path = project_root / "src" / "config" / "prompts.json"
+                if prompts_path.exists():
+                    with open(prompts_path, 'r', encoding='utf-8') as f:
+                        cls._prompts = json.load(f)
+                    logger.info(f"Prompts cargados desde: {prompts_path}")
+                else:
+                    cls._prompts = {}
+                    logger.warning(f"No se encontró archivo de prompts en {prompts_path}. Usando memoria vacía.")
+
                 logger.info("Configuración cargada en la memoria inmutable.")
                 logger.info("ConfigManager listo.")
 
@@ -284,6 +294,16 @@ class ConfigManager:
     def get_llm_config(self) -> dict:
         """Recupera la configuración para el Cerebro Profundo (LLM)."""
         return self._get_config_value("llm", {"model": "llama3", "enabled": True})
+
+    def get_prompt(self, key: str, default_text: str = "") -> str:
+        """
+        Recupera una plantilla de prompt por su clave.
+        Permite la evolución del lenguaje del agente.
+        """
+        if getattr(self, '_prompts', None) is None:
+            logger.warning("Intento de acceso a prompts antes de inicialización.")
+            return default_text
+        return self._prompts.get(key, default_text)
 
     def get_whale_alert_config(self) -> dict:
         """Recupera la configuración para la integración de Whale Alert."""
