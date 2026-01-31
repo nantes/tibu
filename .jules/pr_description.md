@@ -1,25 +1,19 @@
-## Externalización de Prompts LLM a Configuración
+## Adaptive Strategy Logic via Genetic Switches
 
 ### 🎯 Objetivo
-Desacoplar los prompts de "Cerebro Profundo" (LLM) del código fuente (`llm_analysis.py`) y moverlos a un archivo de configuración (`prompts.json`). Esto permite:
-1. Editar la personalidad y lógica de los agentes sin tocar código.
-2. Futura implementación de "Adaptive Strategy Selection" donde el Meta-Agent optimiza los prompts automáticamente.
-3. Facilitar la gestión de contextos largos y diferentes modelos.
+Enable the `MetaAgent` to evolve not just numerical parameters (e.g., RSI length) but also the *decision logic structure* itself. This allows the system to autonomously decide, for example, to disable the "Volatility Filter" in certain regimes or ignore "Echo Signals" if they prove detrimental, effectively selecting its own strategy architecture.
 
 ### 📝 Cambios Realizados
-- `src/config/prompts.json`: Nuevo archivo conteniendo los templates de prompts para Risk, Growth, Portfolio y Simple Analyst.
-- `src/config/manager.py`: Actualizado `ConfigManager` para cargar y servir estos prompts.
-- `src/signals/llm_analysis.py`: Refactorizado para usar `string.Template` y `ConfigManager.get_prompt()`.
-- `tests/config/test_prompts.py`: Nuevos tests para verificar la carga de configuración.
-- `tests/test_agentic_reasoning.py`: Actualización de tests unitarios existentes.
+- `src/strategies/confluence.py`: Refactored `ConfluenceStrategy` to accept optional boolean flags (`use_volatility_filter`, `use_echo_signal`, etc.) via `**kwargs`. Wraps key decision blocks in conditional checks.
+- `src/learning/parameter_optimizer.py`: Expanded the genetic algorithm's gene pool to include these boolean switches (ranges 0-1), allowing them to be mutated and selected based on fitness.
 
 ### 🧪 Testing
-- `tests/config/test_prompts.py`: Verificado que `ConfigManager` carga correctamente el JSON y maneja errores.
-- `tests/test_agentic_reasoning.py`: Verificado que la lógica de razonamiento sigue funcionando (con mocks actualizados).
-- `tests/test_new_llm_providers.py`: Verificado que no hay regresiones en proveedores.
+- Created `tests/strategies/test_adaptive_logic.py` to verify that toggling each flag correctly enables/disables the corresponding logic block (Volatility, Abyssal Override, Echo, Ecosystem Veto).
+- Ran existing `tests/backtesting/test_engine.py` and `tests/test_main.py` to ensure no regressions in the default behavior (defaults to enabled).
 
 ### ⚠️ Notas
-- Los prompts ahora usan sintaxis `$variable` (string.Template) en lugar de `{variable}` (f-string) para evitar conflictos con el formato JSON de las respuestas esperadas.
+- Default behavior remains unchanged (all switches default to 1/True).
+- These new parameters will appear in `config.json` under `optimized_parameters` after the next optimization cycle.
 
 ### 🔗 Relacionado con
 - Roadmap: Adaptive Strategy Selection (Logic)
