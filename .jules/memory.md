@@ -1,5 +1,22 @@
 # Memoria de Iteraciones
 
+## Última Iteración: 2026-01-31 (2)
+### Tarea elegida: Visualización de Estabilidad de Estrategia en Dashboard
+### Razón de elección: Mejora propia sugerida en memoria para aumentar la observabilidad del sistema de aprendizaje.
+### Cambios realizados:
+- `src/learning/parameter_optimizer.py`: Modificado para retornar fitness score.
+- `src/learning/meta_agent.py`: Modificado para persistir el score en `config.json`.
+- `src/dashboard/app.py`: Añadida sección de visualización de estabilidad.
+- `requirements.txt`: Añadidas dependencias de dashboard (`streamlit`, `plotly`).
+### Problemas encontrados:
+- Falta de dependencias en el entorno (`streamlit`, `pytest`, `pandas`). Se instalaron y añadieron a `requirements.txt`.
+- Dificultad para verificar cambios de frontend (Streamlit) en entorno headless. Se resolvió usando un script de Playwright con selectores relajados.
+### Ideas para próximas iteraciones:
+- Implementar alertas en el Dashboard cuando la estabilidad caiga por debajo de un umbral.
+- Hacer configurable el periodo de re-optimización desde el Dashboard.
+
+---
+
 ## Última Iteración: 2024-05-25
 ### Tarea elegida: Stability-Adjusted Fitness for Genetic Optimizer
 ### Razón de elección: Mejora sugerida en memoria ("Añadir métricas de estabilidad") y priorización de robustez sobre features. Reduce el riesgo de sobreajuste (overfitting).

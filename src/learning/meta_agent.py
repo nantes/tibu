@@ -310,16 +310,19 @@ class MetaAgent:
         for regime in regimes:
             logger.info(f"Meta-Agent: Optimizing parameters for {regime}...")
             try:
-                best_params = optimizer.optimize(regime)
+                best_params, best_fitness = optimizer.optimize(regime)
 
                 # Save to config
                 if best_params:
+                    # Inject stability score into params for observability
+                    best_params['_stability_score'] = round(best_fitness, 4)
+
                     # Compare with current? The optimizer returns the best found.
                     # We might want to check if it's better than current, but optimizer starts with random pop.
                     # Ideally optimizer should include current params in population.
                     # But for now, we trust the evolution.
                     self.config_manager.save_optimized_parameters(regime, best_params)
-                    logger.info(f"Meta-Agent: Saved optimized parameters for {regime}: {best_params}")
+                    logger.info(f"Meta-Agent: Saved optimized parameters for {regime}: {best_params} (Score: {best_fitness:.4f})")
             except Exception as e:
                 logger.error(f"Meta-Agent: Error optimizing parameters for {regime}: {e}", exc_info=True)
 
