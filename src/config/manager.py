@@ -368,4 +368,32 @@ class ConfigManager:
         except Exception as e:
             logger.error(f"Error saving optimized parameters to config.json: {e}")
 
+    def get_parameter_optimization_interval_hours(self) -> int:
+        """
+        Retrieves the interval (in hours) for running strategy parameter optimization.
+        """
+        return self._get_config_value("parameter_optimization_interval_hours", 24)
+
+    def get_last_parameter_optimization_timestamp(self) -> float:
+        """
+        Retrieves the timestamp of the last parameter optimization run.
+        """
+        return self._get_config_value("last_parameter_optimization_timestamp", 0.0)
+
+    def save_last_parameter_optimization_timestamp(self, timestamp: float):
+        """
+        Saves the timestamp of the completed parameter optimization to config.json.
+        """
+        self._config["last_parameter_optimization_timestamp"] = timestamp
+
+        script_dir = Path(__file__).parent
+        project_root = script_dir.parent.parent
+        config_path = project_root / "config.json"
+
+        try:
+            with open(config_path, 'w') as f:
+                json.dump(self._config, f, indent=4)
+        except Exception as e:
+            logger.error(f"Error saving last parameter optimization timestamp: {e}")
+
     # Añade aquí cualquier otro getter que necesites, siguiendo el mismo patrón.

@@ -766,6 +766,12 @@ class TiburonBot:
                         self.meta_agent.optimize_strategy()
                         self.meta_agent.optimize_roles()
 
+                        # Check for adaptive parameter optimization (heavy task)
+                        if self.meta_agent.should_optimize_parameters():
+                            logger.info("⏳ Starting Periodic Strategy Parameter Optimization (Adaptive Evolution)...")
+                            self.meta_agent.optimize_strategy_parameters()
+                            logger.info("✅ Strategy Parameter Optimization Completed.")
+
                         cycle_duration = self.performance_monitor.stop_timer("full_cycle")
                         self.performance_monitor.log_performance("Full Cycle", cycle_duration)
 

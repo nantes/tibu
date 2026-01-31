@@ -366,17 +366,20 @@ class TestMetaAgent(unittest.TestCase):
         # Setup mocks
         mock_optimizer_instance = mock_optimizer_cls.return_value
         # Return different params for different regimes to verify loop
+        # optimize returns (params, fitness)
         mock_optimizer_instance.optimize.side_effect = [
-            {"rsi_len": 14}, # Uptrend
-            {"rsi_len": 20}, # Downtrend
-            {"rsi_len": 25}  # Sideways
+            ({"rsi_len": 14}, 0.8), # Uptrend
+            ({"rsi_len": 20}, 0.7), # Downtrend
+            ({"rsi_len": 25}, 0.6)  # Sideways
         ]
+
+        self.mock_config_manager.get_parameter_optimization_interval_hours.return_value = 24
 
         agent = MetaAgent(config_manager=self.mock_config_manager)
         agent.optimize_strategy_parameters()
 
         # Check BacktestEngine initialized correctly
-        mock_engine_cls.assert_called_with(data_path="data/master_ocean.csv", db_path=":memory:")
+        mock_engine_cls.assert_called_with(data_path="data/master_ocean.csv", db_path=":memory:", data_freshness_hours=24)
 
         # Check Optimizer initialized correctly
         mock_optimizer_cls.assert_called_with(
@@ -394,12 +397,13 @@ class TestMetaAgent(unittest.TestCase):
         mock_optimizer_instance.optimize.assert_has_calls(expected_optimize_calls, any_order=True)
 
         # Check config saving
-        expected_save_calls = [
-            call("Uptrend", {"rsi_len": 14}),
-            call("Downtrend", {"rsi_len": 20}),
-            call("Sideways", {"rsi_len": 25})
-        ]
-        self.mock_config_manager.save_optimized_parameters.assert_has_calls(expected_save_calls, any_order=True)
+        # The params are modified with _stability_score inside the function
+        self.mock_config_manager.save_optimized_parameters.assert_any_call("Uptrend", {"rsi_len": 14, "_stability_score": 0.8})
+        self.mock_config_manager.save_optimized_parameters.assert_any_call("Downtrend", {"rsi_len": 20, "_stability_score": 0.7})
+        self.mock_config_manager.save_optimized_parameters.assert_any_call("Sideways", {"rsi_len": 25, "_stability_score": 0.6})
+
+        # Check timestamp save
+        self.mock_config_manager.save_last_parameter_optimization_timestamp.assert_called_once()
 
 if __name__ == '__main__':
     unittest.main()
