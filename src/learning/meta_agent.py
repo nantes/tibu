@@ -9,6 +9,7 @@ from src.learning.genetic import GeneticOptimizer
 from src.backtesting.engine import BacktestEngine
 from src.learning.parameter_optimizer import StrategyParameterOptimizer
 from src.database.manager import save_strategy_parameters
+from src.notification.telegram_bot import TelegramBot
 
 logger = logging.getLogger(__name__)
 
@@ -319,14 +320,31 @@ class MetaAgent:
         )
 
         regimes = ["Uptrend", "Downtrend", "Sideways"]
+        drift_alerts = []
+        DRIFT_THRESHOLD = 0.20 # 20% change triggers alert
 
         for regime in regimes:
             logger.info(f"Meta-Agent: Optimizing parameters for {regime}...")
             try:
+                # Capture old parameters for drift detection
+                old_params = self.config_manager.get_optimized_parameters(regime)
+
                 best_params, best_fitness = optimizer.optimize(regime)
 
                 # Save to config
                 if best_params:
+                    # Drift Detection Logic
+                    if old_params:
+                        for key, new_val in best_params.items():
+                            if key in old_params and isinstance(new_val, (int, float)) and key != '_stability_score':
+                                old_val = old_params[key]
+                                if isinstance(old_val, (int, float)) and old_val != 0:
+                                    change_pct = abs(new_val - old_val) / abs(old_val)
+                                    if change_pct > DRIFT_THRESHOLD:
+                                        msg = f"{regime}: {key} changed from {old_val} to {new_val} ({change_pct:.1%})"
+                                        drift_alerts.append(msg)
+                                        logger.warning(f"Meta-Agent: Parameter Drift Detected! {msg}")
+
                     # Inject stability score into params for observability
                     best_params['_stability_score'] = round(best_fitness, 4)
 
@@ -341,6 +359,19 @@ class MetaAgent:
                     logger.info(f"Meta-Agent: Saved optimized parameters for {regime}: {best_params} (Score: {best_fitness:.4f})")
             except Exception as e:
                 logger.error(f"Meta-Agent: Error optimizing parameters for {regime}: {e}", exc_info=True)
+
+        # Handle Drift Alerts
+        if drift_alerts:
+            alert_msg = "⚠️ *PARAMETER DRIFT DETECTED*\n" + "\n".join(drift_alerts)
+
+            telegram_config = self.config_manager.get_telegram_config()
+            if telegram_config.get("enabled"):
+                try:
+                    bot = TelegramBot(telegram_config["bot_token"], telegram_config["chat_id"])
+                    bot.send_message(alert_msg)
+                    logger.info("Meta-Agent: Sent drift alert via Telegram.")
+                except Exception as e:
+                    logger.error(f"Meta-Agent: Failed to send Telegram alert: {e}")
 
         # Update timestamp
         self.config_manager.save_last_parameter_optimization_timestamp(time.time())
