@@ -1,7 +1,7 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-from src.dashboard.data import get_trades_df, get_market_data_df, get_performance_metrics, get_llm_performance_metrics
+from src.dashboard.data import get_trades_df, get_market_data_df, get_performance_metrics, get_llm_performance_metrics, get_strategy_parameter_history
 from src.dashboard.utils import check_stability_and_alert
 from src.config.manager import ConfigManager
 from src.oracle.tiburon_oracle import TiburonOracle
@@ -240,6 +240,43 @@ elif page == "Agent Intelligence":
              st.plotly_chart(fig_stab, use_container_width=True)
     else:
         st.info("No strategy parameters available.")
+
+    # 5. Parameter Evolution
+    st.markdown("---")
+    st.subheader("Strategy Parameter Evolution")
+
+    evo_regime = st.selectbox("Select Regime for Evolution", ["Uptrend", "Downtrend", "Sideways"], key="evo_regime")
+
+    df_evo = get_strategy_parameter_history(regime=evo_regime)
+
+    if not df_evo.empty:
+        # Sort by datetime just in case
+        df_evo = df_evo.sort_values('datetime')
+
+        # Select numeric columns for plotting parameters (exclude metadata)
+        # We explicitly exclude known non-parameter columns
+        exclude_cols = ['id', 'timestamp', 'regime', 'parameters_json', 'datetime', 'score', '_stability_score']
+        # Also exclude columns that are not numeric
+        numeric_cols = df_evo.select_dtypes(include=['number']).columns.tolist()
+        param_cols = [c for c in numeric_cols if c not in exclude_cols]
+
+        if param_cols:
+             st.markdown(f"**Parameter Values over Time ({evo_regime})**")
+             # Melt the dataframe for px.line with color
+             df_melted = df_evo.melt(id_vars=['datetime'], value_vars=param_cols, var_name='Parameter', value_name='Value')
+
+             fig_evo = px.line(df_melted, x='datetime', y='Value', color='Parameter', title=f"Evolution of Strategy Parameters ({evo_regime})", markers=True)
+             st.plotly_chart(fig_evo, use_container_width=True)
+
+        # Plot Stability Score Evolution
+        if 'score' in df_evo.columns:
+             st.markdown(f"**Optimization Score / Stability over Time ({evo_regime})**")
+             fig_score = px.line(df_evo, x='datetime', y='score', title=f"Stability Score Evolution ({evo_regime})", markers=True)
+             fig_score.update_traces(line_color='green')
+             st.plotly_chart(fig_score, use_container_width=True)
+
+    else:
+        st.info(f"No optimization history found for regime '{evo_regime}'.")
 
 elif page == "Oracle":
     st.header("Tiburon Oracle: The Shark Speaks")

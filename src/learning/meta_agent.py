@@ -8,6 +8,7 @@ from src.config.manager import ConfigManager
 from src.learning.genetic import GeneticOptimizer
 from src.backtesting.engine import BacktestEngine
 from src.learning.parameter_optimizer import StrategyParameterOptimizer
+from src.database.manager import save_strategy_parameters
 
 logger = logging.getLogger(__name__)
 
@@ -330,6 +331,13 @@ class MetaAgent:
                     best_params['_stability_score'] = round(best_fitness, 4)
 
                     self.config_manager.save_optimized_parameters(regime, best_params)
+
+                    # Save history to DB
+                    try:
+                        save_strategy_parameters(regime, best_params, best_fitness, self.db_path)
+                    except Exception as e:
+                        logger.error(f"Meta-Agent: Failed to save parameter history to DB: {e}")
+
                     logger.info(f"Meta-Agent: Saved optimized parameters for {regime}: {best_params} (Score: {best_fitness:.4f})")
             except Exception as e:
                 logger.error(f"Meta-Agent: Error optimizing parameters for {regime}: {e}", exc_info=True)
