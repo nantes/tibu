@@ -539,8 +539,10 @@ class TiburonBot:
         current_price = market_context.get_current_price()
         if current_price:
             # Pass symbol to filter checks
-            check_and_update_trades(current_price, self.config_manager, symbol=mexc_symbol)
-            self.echo_analyzer.refresh_cache()
+            trades_updated = check_and_update_trades(current_price, self.config_manager, symbol=mexc_symbol)
+            if trades_updated:
+                logger.info(f"Trades updated for {target_slug}. Refreshing EchoAnalyzer cache.")
+                self.echo_analyzer.refresh_cache()
 
         # Removed global tasks from per-asset loop: analyze_performance() and adjust_weights()
         duration = self.performance_monitor.stop_timer(f"analysis_{target_slug}")

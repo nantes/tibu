@@ -181,6 +181,9 @@ class TestTiburonBot(unittest.TestCase):
         # Mock Liquidity Analyzer instance
         self.bot.liquidity_analyzers['bitcoin'] = MagicMock()
 
+        # Set check_and_update_trades return value to True to verify cache refresh
+        mock_check_trades.return_value = True
+
         # Act
         success = self.bot._run_analysis_cycle('bitcoin')
 
@@ -193,6 +196,79 @@ class TestTiburonBot(unittest.TestCase):
         self.bot.broker.place_sl_tp_order.assert_called() # Check SL/TP placement
         mock_record.assert_called()
         mock_check_trades.assert_called()
+        # Verify EchoAnalyzer cache refresh is called when trades are updated
+        self.bot.echo_analyzer.refresh_cache.assert_called()
+
+    @patch('src.main.get_all_metrics')
+    @patch('src.main.get_funding_rate_history')
+    @patch('src.main.get_open_interest_history')
+    @patch('src.main.get_mexc_candles')
+    @patch('src.main.detect_market_regime')
+    @patch('src.main.STRATEGY_MAP')
+    @patch('src.main.AnalysisEngine')
+    @patch('src.main.calculate_position_size')
+    @patch('src.main.record_trade')
+    @patch('src.main.check_and_update_trades')
+    @patch('src.main.analyze_performance')
+    @patch('src.main.get_vision_signal')
+    @patch('src.main.get_fear_and_greed_index')
+    @patch('src.main.get_fear_greed_signal')
+    @patch('src.main.analyze_derivatives_data')
+    @patch('src.main.get_derivatives_signal')
+    @patch('src.main.analyze_onchain_data')
+    @patch('src.main.get_onchain_signal')
+    @patch('src.main.get_normalized_atr')
+    @patch('src.main.get_volatility_signal')
+    @patch('src.main.get_microstructure_signal')
+    @patch('src.main.save_llm_analysis_log')
+    @patch('src.main.save_timeseries_data')
+    def test_run_analysis_cycle_no_trade_update(self, mock_save_ts, mock_save_llm, mock_get_micro, mock_get_vol, mock_get_norm_atr,
+                                            mock_get_onchain_sig, mock_analyze_onchain, mock_get_deriv_sig, mock_analyze_deriv,
+                                            mock_get_fg_sig, mock_get_fg_idx, mock_get_vision,
+                                            mock_analyze_perf, mock_check_trades, mock_record, mock_calc_size,
+                                            mock_engine_cls, mock_strategies, mock_detect_regime,
+                                            mock_get_candles, mock_get_oi, mock_get_fr, mock_get_metrics):
+        """Test a full analysis cycle where no trades are updated, ensuring cache is NOT refreshed."""
+
+        # Mock Data (Minimal setup for success)
+        mock_get_metrics.return_value = {
+            'ohlcv': [{'datetime': '2023-01-01', 'open': 90, 'high': 110, 'low': 80, 'close': 100, 'volume': 1000}],
+            'sentiment': {'fused_score': 0.5},
+            'onchain': {},
+            'social_volume': 100
+        }
+        mock_get_fr.return_value = [{'fundingRate': 0.001}]
+        mock_get_oi.return_value = [{'openInterest': 100000}]
+        mock_get_candles.return_value = pd.DataFrame({
+            'open': [90], 'high': [110], 'low': [80], 'close': [100], 'volume': [1000]
+        })
+        mock_get_fg_idx.return_value = 50
+        mock_detect_regime.return_value = "UPTREND"
+        self.bot.broker.place_order.return_value = {'orderId': '12345'}
+
+        mock_strategy = MagicMock()
+        mock_strategies.get.return_value = MagicMock(return_value=mock_strategy)
+        mock_engine_instance = MagicMock()
+        mock_engine_cls.return_value = mock_engine_instance
+        mock_engine_instance.get_technical_signal.return_value = 1
+        mock_engine_instance.analyze.return_value = "LONG"
+        mock_calc_size.return_value = 0.5
+        self.bot.llm_analyzer.get_llm_signal.return_value = {"decision": "LONG", "trace": []}
+        self.bot.satellite_analyzer.get_satellite_signal.return_value = 0
+        self.bot.whale_alert_analyzer.get_signal.return_value = 0
+        self.bot.liquidity_analyzers['bitcoin'] = MagicMock()
+
+        # Set check_and_update_trades return value to False
+        mock_check_trades.return_value = False
+
+        # Act
+        success = self.bot._run_analysis_cycle('bitcoin')
+
+        # Assert
+        self.assertTrue(success)
+        mock_check_trades.assert_called()
+        # Verify EchoAnalyzer cache refresh is NOT called
+        self.bot.echo_analyzer.refresh_cache.assert_not_called()
 
     @patch('src.main.get_all_metrics')
     @patch('src.main.get_mexc_candles')
