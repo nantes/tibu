@@ -13,13 +13,15 @@ class StrategyParameterOptimizer:
     Optimizes strategy parameters (like rsi_len, sma_len) using a Genetic Algorithm
     and running backtests to evaluate fitness.
     """
-    def __init__(self, backtest_engine: 'BacktestEngine', population_size=10, generations=5, mutation_rate=0.2, crossover_rate=0.5, elite_size=2):
+    def __init__(self, backtest_engine: 'BacktestEngine', population_size=10, generations=5, mutation_rate=0.2, crossover_rate=0.5, elite_size=2, n_folds=3, stability_penalty=0.5):
         self.backtest_engine = backtest_engine
         self.population_size = population_size
         self.generations = generations
         self.mutation_rate = mutation_rate
         self.crossover_rate = crossover_rate
         self.elite_size = elite_size
+        self.n_folds = n_folds
+        self.stability_penalty = stability_penalty
         self.current_regime = None
 
         # Parameter Ranges
@@ -105,26 +107,61 @@ class StrategyParameterOptimizer:
 
     def _evaluate_fitness(self, params: Dict[str, int]) -> float:
         """
-        Runs a backtest with the given parameters and returns a fitness score.
-        Score = Total Return * (1 - Max Drawdown)
+        Runs backtests using K-Fold Block Cross-Validation and returns a stability-adjusted fitness score.
+        Score = Mean(Score_i) - (Std(Score_i) * stability_penalty)
         """
-        # Run backtest with overrides
-        # We must wrap the parameters in a dict keyed by the regime, so BacktestConfigManager detects it properly
+        df = self.backtest_engine.df
+        if df is None or df.empty:
+            return -float('inf')
+
+        total_rows = len(df)
+        if total_rows < 100 or self.n_folds <= 1:
+            return self._run_single_backtest(params, None, None)
+
+        scores = []
+        start_time = df.index.min()
+        end_time = df.index.max()
+        total_duration = end_time - start_time
+        fold_duration = total_duration / self.n_folds
+
+        for i in range(self.n_folds):
+            fold_start = start_time + (fold_duration * i)
+            fold_end = start_time + (fold_duration * (i + 1))
+
+            # Ensure last fold covers everything up to end
+            if i == self.n_folds - 1:
+                fold_end = end_time
+
+            score = self._run_single_backtest(params, fold_start, fold_end)
+            if score != -float('inf'):
+                scores.append(score)
+
+        if not scores:
+            return -float('inf')
+
+        mean_score = sum(scores) / len(scores)
+        std_dev = 0
+        if len(scores) > 1:
+            variance = sum((x - mean_score) ** 2 for x in scores) / (len(scores) - 1)
+            std_dev = variance ** 0.5
+
+        # Stability Adjusted Fitness
+        fitness = mean_score - (std_dev * self.stability_penalty)
+        return fitness
+
+    def _run_single_backtest(self, params, start_date, end_date):
         overrides = {self.current_regime: params} if self.current_regime else params
-        results = self.backtest_engine.run(strategy_params_overrides=overrides, learning_enabled=False)
+        results = self.backtest_engine.run(strategy_params_overrides=overrides, learning_enabled=False, start_date=start_date, end_date=end_date)
 
         if not results:
             return -float('inf')
 
         total_return = results.get('total_return', 0)
-        max_drawdown = results.get('max_drawdown', 0) / 100.0 # Convert from percentage 0-100 to 0-1
+        max_drawdown = results.get('max_drawdown', 0) / 100.0
 
-        # Penalize negative returns heavily
         if total_return < 0:
             return total_return * (1 + max_drawdown)
 
-        # Reward return, penalize drawdown
-        # Risk-Adjusted Return
         score = total_return * (1 - max_drawdown)
         return score
 

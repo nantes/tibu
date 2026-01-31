@@ -1,5 +1,22 @@
 # Memoria de Iteraciones
 
+## Última Iteración: 2024-05-25
+### Tarea elegida: Stability-Adjusted Fitness for Genetic Optimizer
+### Razón de elección: Mejora sugerida en memoria ("Añadir métricas de estabilidad") y priorización de robustez sobre features. Reduce el riesgo de sobreajuste (overfitting).
+### Cambios realizados:
+- `src/backtesting/engine.py`: Se añadió soporte para `start_date` y `end_date` en `run` para permitir simulaciones en ventanas de tiempo específicas.
+- `src/learning/parameter_optimizer.py`: Se implementó K-Fold Block Cross-Validation en `_evaluate_fitness`. Ahora calcula la media y desviación estándar de los resultados a través de los folds y aplica una penalización por inestabilidad.
+- `tests/learning/test_stability.py`: Nuevo test para verificar que las estrategias estables obtienen mejor puntuación que las inestables.
+- `tests/backtesting/test_engine.py`: Tests actualizados para validar el filtrado de fechas.
+### Problemas encontrados:
+- Regresión en `tests/learning/test_integration_genetic.py` debido a que el mock del DataFrame no tenía `__len__` ni `empty` configurados correctamente para la nueva lógica de folds. Se solucionó configurando el mock adecuadamente.
+- El test de `test_overrides` en `test_engine.py` fallaba porque la configuración real (`config.json`) contenía valores para el régimen de prueba; se corrigió apuntando a un régimen inexistente.
+### Ideas para próximas iteraciones:
+- Visualizar la métrica de estabilidad en el Dashboard (Agent Intelligence).
+- Hacer configurable el número de folds (`n_folds`) desde `config.json`.
+
+---
+
 ## Última Iteración: 2024-05-24
 ### Tarea elegida: Integración del Oráculo en el Dashboard
 ### Razón de elección: Continuación natural de la implementación del Oráculo. Permite una interacción mucho más rica y accesible con el sistema a través de la interfaz visual existente.

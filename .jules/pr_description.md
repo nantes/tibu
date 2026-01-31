@@ -1,24 +1,22 @@
-## Dashboard Oracle Integration & Enhanced Context
+## Stability-Adjusted Fitness for Genetic Optimizer
 
 ### 🎯 Objetivo
-Integrar el "Tiburon Oracle" en el Dashboard de Streamlit para proporcionar una interfaz de chat interactiva que permita a los usuarios interrogar al sistema sobre su estado, operaciones y razonamiento interno. Además, expandir el contexto del Oráculo para incluir los logs de análisis LLM recientes, permitiendo preguntas sobre "por qué" se tomó una decisión específica.
+Reducir el riesgo de sobreajuste (overfitting) en la optimización de parámetros de estrategia. Al penalizar estrategias que funcionan bien en promedio pero que son muy volátiles entre diferentes periodos, fomentamos la robustez y consistencia a largo plazo.
 
 ### 📝 Cambios Realizados
-- `src/dashboard/app.py`: Añadida página "Oracle" con interfaz de chat (Session State).
-- `src/oracle/tiburon_oracle.py`:
-    - Implementado `_get_recent_llm_logs` para recuperar trazas de razonamiento.
-    - Actualizado `ask` para inyectar estos logs en el contexto del sistema.
-- `tests/oracle/test_tiburon_oracle.py`: Actualizados tests unitarios para cubrir la nueva funcionalidad.
-- `AGENTS.md`: Documentada la mejora en "Recent Fixes".
+- `src/backtesting/engine.py`: `BacktestEngine.run` ahora acepta argumentos opcionales `start_date` y `end_date` para ejecutar simulaciones en ventanas de tiempo específicas. Se añadió lógica de filtrado del DataFrame.
+- `src/learning/parameter_optimizer.py`: Se actualizó `StrategyParameterOptimizer` para implementar K-Fold Cross-Validation (con `n_folds=3` por defecto). La función de fitness ahora penaliza la desviación estándar de los resultados: `Fitness = Mean - (StdDev * stability_penalty)`.
+- `tests/learning/test_stability.py`: Nuevo test unitario que verifica matemáticamente que el sistema prefiere estrategias estables.
+- `tests/backtesting/test_engine.py`: Se actualizó para testear el filtrado por fechas y se corrigió un test obsoleto (`test_overrides`).
 
 ### 🧪 Testing
-- **Unit Tests:** `python -m pytest tests/oracle/test_tiburon_oracle.py` (Passed).
-- **Manual Verification:** Revisión de código para asegurar integración correcta de Streamlit UI y lógica de backend.
+- Se ejecutó `python -m pytest tests/learning/test_stability.py` para validar la lógica de penalización.
+- Se ejecutó `python -m pytest tests/backtesting/test_engine.py` para asegurar que el motor de backtest funciona correctamente con y sin fechas.
+- Se ejecutó `python -m pytest tests/learning/test_integration_genetic.py` para asegurar que no hubo regresiones en el flujo completo.
 
 ### ⚠️ Notas
-- Requiere que la tabla `llm_analysis_logs` exista (ya implementada en iteraciones anteriores).
-- El dashboard mantiene el historial de chat solo durante la sesión actual del navegador.
+- El tiempo de optimización aumentará proporcionalmente al número de folds (x3 por defecto), pero la calidad de los parámetros encontrados debería ser superior.
 
 ### 🔗 Relacionado con
-- Roadmap: Integrar el Oráculo en el Dashboard de Streamlit.
-- Roadmap: Permitir consultas sobre logs de análisis LLM pasados.
+- Technical Debt: Mejora de robustez de optimización.
+- Roadmap: Profitability Improvements (Adaptive Strategy Selection).
