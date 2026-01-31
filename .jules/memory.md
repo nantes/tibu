@@ -1,5 +1,18 @@
 # Memoria de Iteraciones
 
+## Última Iteración: 2024-05-24
+### Tarea elegida: Tiburon Oracle Persona (Alma del Tiburón)
+### Razón de elección: Solicitud explícita del usuario para dar "alma" y personalidad de tiburón (odio a perder dinero, acumulación) al Oráculo.
+### Cambios realizados:
+- `src/oracle/tiburon_oracle.py`: Se modificó el prompt del método `ask` para inyectar la persona "TIBURÓN-01".
+### Problemas encontrados:
+- Ninguno bloqueante. Un falso negativo en el script de verificación manual por sensibilidad a mayúsculas/minúsculas ("Money is blood" vs "money is blood").
+### Ideas para próximas iteraciones:
+- Refinar la personalidad basándose en feedback de uso real.
+- Permitir que la personalidad evolucione según el rendimiento (más arrogante si gana, más analítico si pierde).
+
+---
+
 ## Última Iteración: 2024-05-23 (3)
 ### Tarea elegida: Implementación de tests de integración para el Optimizador Genético
 ### Razón de elección: Se identificó en la iteración anterior como una mejora necesaria ("Implementar tests de integración reales con datos simulados") para asegurar que el algoritmo genético converge y se integra correctamente con el motor de backtest.
