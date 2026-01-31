@@ -1,5 +1,24 @@
 # Memoria de Iteraciones
 
+## Última Iteración: 2026-02-02
+### Tarea elegida: Graphical Parameter Evolution
+### Razón de elección:
+Mejorar la observabilidad de la adaptación del sistema. El roadmap sugería visualizar cómo evolucionan los parámetros en el tiempo, lo cual es vital para entender si el bot está "aprendiendo" o si los parámetros son inestables.
+### Cambios realizados:
+- `src/database/manager.py`: Añadida tabla `strategy_parameter_history` y función `save_strategy_parameters`.
+- `src/learning/meta_agent.py`: Actualizado `optimize_strategy_parameters` para guardar historial en DB.
+- `src/dashboard/data.py`: Añadido `get_strategy_parameter_history` para recuperar datos.
+- `src/dashboard/app.py`: Añadida sección "Strategy Parameter Evolution" con gráficos de parámetros y score de estabilidad usando Plotly.
+- `tests/learning/test_history_recording.py`: Añadido test unitario e integración para verificar el guardado de historial.
+### Problemas encontrados:
+- Falta de `pandas` en el entorno de pruebas inicial, resuelto instalando dependencias.
+- Dificultad para visualizar el Dashboard en entorno headless, resuelto usando Playwright para tomar capturas de pantalla de verificación.
+### Ideas para próximas iteraciones:
+- Alerting on Parameter Drift: Notificar si un parámetro cambia drásticamente en poco tiempo.
+- Correlación de Parámetros con PnL: Superponer la curva de PnL con los cambios de parámetros para ver causalidad.
+
+---
+
 ## Última Iteración: 2026-02-01
 ### Tarea elegida: Adaptive Optimization of Risk & Volatility (Parameters)
 ### Razón de elección:

@@ -1,23 +1,20 @@
-## Adaptive Optimization of Risk & Volatility Parameters
+## Graphical Parameter Evolution Dashboard
 
 ### 🎯 Objetivo
-Permitir que el sistema autónomo optimice dinámicamente sus parámetros de gestión de riesgo (Multiplicadores ATR para SL/TP) y filtros de volatilidad, adaptándolos a cada régimen de mercado (Uptrend, Downtrend, Sideways). Anteriormente, estos valores eran estáticos o hardcoded, limitando la adaptabilidad del bot.
+Visualizar la evolución histórica de los parámetros de estrategia optimizados (ej. `rsi_len`, `sma_len`, `sl_atr_multiplier`) y su puntuación de estabilidad en el Dashboard. Esto permite a los operadores entender cómo el sistema se está adaptando a los diferentes regímenes de mercado a lo largo del tiempo.
 
 ### 📝 Cambios Realizados
-- `src/learning/parameter_optimizer.py`: Refactorización mayor para soportar optimización de parámetros de punto flotante (`float`). Se añadieron `sl_atr_multiplier`, `tp_atr_multiplier`, `volatility_min_threshold` y `volatility_max_threshold` al espacio genético.
-- `src/backtesting/engine.py`: Se eliminó la deuda técnica de umbrales de volatilidad hardcoded (0.5, 5.0). Ahora respeta los overrides de parámetros optimizados durante las simulaciones.
-- `src/main.py`: `TiburonBot` ahora inyecta los parámetros optimizados en `_execute_trade` y en la generación de señales de volatilidad, asegurando que la ejecución en vivo refleje la evolución aprendida.
-- `tests/learning/test_optimizer_floats.py`: Nuevos tests unitarios para verificar la mutación e inicialización de floats.
-- `tests/backtesting/test_engine_overrides.py`: Nuevos tests de integración para verificar que el motor de backtest aplica correctamente los overrides.
+- `src/database/manager.py`: Se añadió la tabla `strategy_parameter_history` y la función `save_strategy_parameters` para persistir cada ciclo de optimización.
+- `src/learning/meta_agent.py`: Se integró el guardado en DB dentro del flujo de `optimize_strategy_parameters`.
+- `src/dashboard/data.py`: Implementado `get_strategy_parameter_history` para recuperar y parsear el historial JSON.
+- `src/dashboard/app.py`: Añadida la sección "Strategy Parameter Evolution" bajo "Agent Intelligence", con gráficos interactivos de Plotly.
 
 ### 🧪 Testing
-- Se ejecutaron nuevos tests `tests/learning/test_optimizer_floats.py` pasando correctamente.
-- Se ejecutaron tests de regresión `tests/backtesting/test_engine.py` y `tests/test_main.py` pasando correctamente.
-- Se verificó mediante `test_engine_overrides.py` que los valores inyectados realmente alteran la lógica de cálculo (llamadas a mocks).
+- **Unit/Integration Tests:** `tests/learning/test_history_recording.py` verifica que los parámetros se guardan correctamente en la DB al ejecutar la optimización (mocked).
+- **Frontend Verification:** Se utilizó un script de Playwright (`verify_dashboard.py`) para navegar al Dashboard local, seleccionar la nueva sección y tomar capturas de pantalla, confirmando que los gráficos se renderizan correctamente.
 
 ### ⚠️ Notas
-- Este cambio hace que la gestión de riesgo sea dinámica y dependiente de la optimización periódica. Si la optimización converge a valores extremos (ej. SL muy ajustado), podría afectar el rendimiento. Los rangos se han limitado conservadoramente (SL mult 1.0-5.0).
+- Requiere ejecutar migraciones de DB (automáticas al iniciar).
 
 ### 🔗 Relacionado con
-- Technical Debt: Hardcoded volatility thresholds in BacktestEngine.
-- Roadmap: Expand adaptive optimization to other "hard" parameters.
+- Roadmap: Graphical Parameter Evolution

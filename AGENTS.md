@@ -303,13 +303,13 @@ ollama pull llama3
 66. **Configurable Timeframe Alignment (Optimization):** Se hicieron configurables los umbrales de RSI (Overbought/Oversold) para la alineación multi-temporal en `ConfluenceStrategy`. Anteriormente estaban hardcoded (70/30). Ahora se pueden optimizar vía `StrategyParameterOptimizer` (Genetic Algorithm) e inyectar dinámicamente tanto en Backtesting como en Ejecución en Vivo. Esto permite que el sistema adapte sus vetos de tendencia secundaria a las condiciones del mercado.
 67. **Visualize Effective Strategy Parameters:** Se actualizó el Dashboard (`src/dashboard/app.py`) para visualizar los parámetros de estrategia *activos* por régimen ("Uptrend", "Downtrend", "Sideways"). Anteriormente solo mostraba parámetros optimizados si existían, dejando invisible la configuración por defecto o mixta. Ahora fusiona valores por defecto del código, configuración base (`config.json`) y overrides optimizados para mostrar la "verdad" de lo que está ejecutando el bot.
 68. **Adaptive Optimization of Risk & Volatility:** Se expandió `StrategyParameterOptimizer` en `src/learning/parameter_optimizer.py` para incluir parámetros de punto flotante: multiplicadores de ATR (`sl_atr_multiplier`, `tp_atr_multiplier`) y umbrales de volatilidad (`volatility_min_threshold`, `volatility_max_threshold`). Se actualizó `BacktestEngine` y `TiburonBot` para permitir la inyección y override dinámico de estos valores desde la configuración optimizada, permitiendo que el bot adapte su gestión de riesgo y filtros de volatilidad a cada régimen de mercado.
+69. **Graphical Parameter Evolution (Observability):** Se implementó la persistencia histórica de parámetros optimizados en `strategy_parameter_history` (`src/database/manager.py`) y su visualización en el Dashboard (`src/dashboard/app.py`). Ahora se muestra un gráfico de líneas con la evolución de cada parámetro (ej. RSI length) y el puntaje de estabilidad a lo largo del tiempo, permitiendo analizar tendencias en la adaptación del bot a los regímenes de mercado.
 
 ### 🛠️ Technical Debt
 *   **Legacy Data in Market Data:** (Resuelto) Se implementó el script de backfill.
 
 ### 🚀 Future Roadmap (Profitability Improvements)
 *   **Adaptive Strategy Selection (Logic):** Expandir el Meta-Agent para que pueda sugerir cambios en la lógica de decisión, no solo parámetros y pesos.
-*   **Graphical Parameter Evolution:** Añadir visualización gráfica de la evolución de los parámetros optimizados en el tiempo en el Dashboard.
 
 ---
 

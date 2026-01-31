@@ -1,6 +1,7 @@
 import sqlite3
 import pandas as pd
 import logging
+import json
 from datetime import datetime, timedelta, timezone
 from src.database.manager import DB_FILE
 
@@ -164,4 +165,50 @@ def get_llm_performance_metrics(lookback_days: int = 30) -> pd.DataFrame:
 
     except Exception as e:
         logger.error(f"Error evaluating LLM performance: {e}")
+        return pd.DataFrame()
+
+
+def get_strategy_parameter_history(regime: str = None) -> pd.DataFrame:
+    """
+    Fetches the history of optimized strategy parameters.
+    Returns a DataFrame with columns: [id, timestamp, regime, score, datetime, param1, param2, ...]
+    """
+    try:
+        query = "SELECT * FROM strategy_parameter_history"
+        params = []
+        if regime:
+            query += " WHERE regime = ?"
+            params.append(regime)
+        query += " ORDER BY timestamp ASC"
+
+        with get_connection() as conn:
+            df = pd.read_sql_query(query, conn, params=tuple(params))
+
+        if df.empty:
+            return pd.DataFrame()
+
+        # Parse JSON parameters
+        expanded_rows = []
+        for _, row in df.iterrows():
+            row_dict = row.to_dict()
+            try:
+                params_dict = json.loads(row['parameters_json'])
+                row_dict.update(params_dict)
+            except Exception:
+                pass
+            expanded_rows.append(row_dict)
+
+        df_final = pd.DataFrame(expanded_rows)
+
+        # Convert timestamp to datetime
+        if 'timestamp' in df_final.columns:
+            df_final['datetime'] = pd.to_datetime(df_final['timestamp'], unit='s')
+
+        return df_final
+
+    except Exception as e:
+        # If the table doesn't exist yet (before first run/migration), this might fail gracefully
+        if "no such table" in str(e):
+            return pd.DataFrame()
+        logger.error(f"Error fetching parameter history: {e}")
         return pd.DataFrame()

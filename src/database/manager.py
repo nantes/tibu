@@ -107,6 +107,17 @@ def _create_tables(conn):
         )
     """)
 
+    # Strategy Parameter Optimization History
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS strategy_parameter_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            timestamp INTEGER NOT NULL,
+            regime TEXT NOT NULL,
+            parameters_json TEXT NOT NULL,
+            score REAL
+        )
+    """)
+
     # --- MIGRACIÓN DE COLUMNAS (Para DBs existentes) ---
     for table, columns in {
         "trade_log": ["echo", "ecosystem", "vision", "llm", "symbol", "session_id", "exit_price", "pnl_percent"],
@@ -346,3 +357,22 @@ def save_llm_analysis_log(session_id: str, symbol: str, trace_data: list, db_fil
 
         conn.commit()
     logger.debug(f"Saved {len(trace_data)} LLM log entries for session {session_id}.")
+
+
+def save_strategy_parameters(regime: str, params: dict, score: float, db_file: str = DB_FILE):
+    """
+    Saves the optimized strategy parameters to the history table.
+    """
+    logger.debug(f"Executing {__name__}.save_strategy_parameters for regime {regime}...")
+
+    timestamp = int(time.time())
+    params_json = json.dumps(params, ensure_ascii=False)
+
+    with sqlite3.connect(db_file) as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO strategy_parameter_history (timestamp, regime, parameters_json, score)
+            VALUES (?, ?, ?, ?)
+        """, (timestamp, regime, params_json, score))
+        conn.commit()
+    logger.debug(f"Saved optimized parameters for {regime} (Score: {score}).")
