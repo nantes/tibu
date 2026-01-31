@@ -25,7 +25,7 @@ class TestBacktestConfigManager(unittest.TestCase):
         self.assertEqual(params["rsi_len"], 10)
 
         # Test non-overridden regime
-        params_none = self.config.get_optimized_parameters("Downtrend")
+        params_none = self.config.get_optimized_parameters("NonExistentRegime")
         self.assertEqual(params_none, {})
 
     def test_delegation(self):
@@ -106,6 +106,33 @@ class TestBacktestEngine(unittest.TestCase):
         # So it should run for ~100 iterations.
         # Just check it ran.
         self.assertTrue(len(results["equity_curve"]) > 0)
+
+    @patch("src.backtesting.engine.SimulationBroker")
+    @patch("src.backtesting.engine.EchoAnalyzer")
+    def test_run_simulation_with_dates(self, mock_echo, mock_broker):
+        """Test the run method with date filtering."""
+        broker_instance = mock_broker.return_value
+        broker_instance.get_usdt_balance.return_value = 10000.0
+        broker_instance._read_wallet.return_value = {'assets': {}}
+
+        # We need to mock get_sma_periods to return small values so the slice is enough
+        # We can't easily mock ConfigManager methods directly via self.engine.config unless we wrap them.
+        # But we can patch the method on the class ConfigManager or on the instance logic.
+
+        # Let's use a context manager to patch ConfigManager.get_sma_periods
+        with patch("src.config.manager.ConfigManager.get_sma_periods", return_value=(5, 10)):
+             start_date = pd.Timestamp("2023-01-02")
+             end_date = pd.Timestamp("2023-01-05")
+
+             results = self.engine.run(learning_enabled=False, start_date=start_date, end_date=end_date)
+
+             self.assertIsNotNone(results)
+             # Range is 3 days + 1 = 4 days approx (depends on hours).
+             # 2, 3, 4, 5.
+             # 2023-01-02 00:00 to 2023-01-05 00:00
+             # Data is hourly.
+
+             self.assertTrue(len(results["equity_curve"]) > 0)
 
     def test_run_missing_file(self):
         """Test run handles missing file gracefully."""

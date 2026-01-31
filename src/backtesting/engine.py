@@ -220,12 +220,14 @@ class BacktestEngine:
         logging.getLogger('src.data.context').setLevel(logging.WARNING)
         logging.getLogger('src.signals').setLevel(logging.WARNING)
 
-    def run(self, strategy_params_overrides: dict = None, learning_enabled: bool = False):
+    def run(self, strategy_params_overrides: dict = None, learning_enabled: bool = False, start_date: datetime = None, end_date: datetime = None):
         """
         Runs the backtest simulation.
 
         :param strategy_params_overrides: Optional dict to override optimized parameters per regime.
         :param learning_enabled: Whether to enable MetaAgent learning (slow).
+        :param start_date: Optional start datetime for the simulation.
+        :param end_date: Optional end datetime for the simulation.
         """
         if self.df is None or self.df.empty:
             self.logger.critical("No data loaded. Cannot run backtest.")
@@ -237,6 +239,16 @@ class BacktestEngine:
 
         # Use a copy to prevent side effects between runs if we modify it
         df = self.df.copy()
+
+        # Filter by date if requested
+        if start_date:
+            df = df[df.index >= start_date]
+        if end_date:
+            df = df[df.index <= end_date]
+
+        if df.empty:
+            self.logger.warning(f"No data in range {start_date} - {end_date}")
+            return None
 
         # Reset wallet
         wallet_file = self.config.get_simulation_wallet_path()
