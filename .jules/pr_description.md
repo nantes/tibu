@@ -1,23 +1,27 @@
-## Implementación de Tests de Integración Genética
+## Tiburon Oracle: Interfaz de Consulta en Lenguaje Natural
 
 ### 🎯 Objetivo
-Validar la integración robusta entre el `StrategyParameterOptimizer` (Algoritmo Genético) y el `BacktestEngine` (Motor de Simulación), asegurando que el ciclo de optimización funciona correctamente y produce parámetros válidos sin utilizar mocks completos. Esto responde a la necesidad identificada de verificar la convergencia y estabilidad del sistema de aprendizaje.
+Implementar "Tiburon Oracle", un módulo que permite realizar consultas en lenguaje natural sobre el estado del sistema, operaciones recientes y datos de mercado, proporcionando respuestas precisas y basadas en datos ("precisión quirúrgica") utilizando el motor LLM existente.
 
 ### 📝 Cambios Realizados
-- `tests/learning/test_integration_genetic.py`: Nuevo archivo de prueba.
-    - Implementa `TestIntegrationGenetic` con setup de datos sintéticos (OHLCV randomizado).
-    - `test_full_optimization_cycle`: Ejecuta el optimizador con una población pequeña (4 individuos, 2 generaciones) contra una instancia real de `BacktestEngine`, validando la estructura y rangos de los parámetros resultantes.
-    - `test_optimizer_mechanics`: Utiliza un mock parcial de `BacktestEngine.run` para inyectar valores de fitness deterministas y verificar que el algoritmo genético selecciona correctamente los individuos con mejor desempeño.
+- `src/oracle/tiburon_oracle.py`: Nueva clase `TiburonOracle` que:
+    - Recupera contexto quirúrgico de `trade_log` (últimas 10 operaciones) y `market_data` (snapshot actual).
+    - Calcula métricas de rendimiento en tiempo real.
+    - Construye un prompt especializado para el LLM que fuerza respuestas basadas estrictamente en los datos proporcionados.
+- `src/scripts/ask_oracle.py`: Script CLI para facilitar la interacción con el Oráculo (ej. `python -m src.scripts.ask_oracle "Cómo está el PnL?"`).
+- `tests/oracle/test_tiburon_oracle.py`: Pruebas unitarias completas mockeando la base de datos y el LLM.
+- `AGENTS.md`: Documentación actualizada.
 
 ### 🧪 Testing
-- Se ejecutó `python -m pytest tests/learning/test_integration_genetic.py` exitosamente.
-- Tiempo de ejecución: ~62s (debido a la simulación completa de múltiples individuos).
-- Se verificó que el optimizador maneja correctamente los datos y no falla ante series temporales sintéticas.
+- Se implementaron pruebas unitarias (`tests/oracle/test_tiburon_oracle.py`) que verifican:
+    - Recuperación correcta de datos (trades, market, performance).
+    - Construcción correcta del prompt para el LLM.
+    - Manejo de respuestas del LLM.
+- Ejecutado con `python -m pytest tests/oracle/test_tiburon_oracle.py` (Passed).
 
 ### ⚠️ Notas
-- Requiere las dependencias estándar del proyecto (`pandas`, `pandas_ta`, `numpy`).
-- No introduce cambios en el código productivo, solo cobertura de pruebas.
+- Reutiliza `src.signals.llm_analysis.LLMAnalyzer` para la comunicación con el LLM, aprovechando la configuración existente de proveedores (Ollama, OpenAI, etc.).
+- Requiere que la base de datos `data/tiburon_lair.db` esté inicializada (maneja casos vacíos elegantemente).
 
 ### 🔗 Relacionado con
-- Technical Debt: Falta de cobertura de integración para componentes de aprendizaje.
-- Roadmap: Adaptive Strategy Selection (aseguramiento de calidad para futuras expansiones).
+- Roadmap: Tiburon Oracle (Natural Language Query Interface)
