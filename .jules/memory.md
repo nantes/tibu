@@ -1,6 +1,20 @@
 # Memoria de Iteraciones
 
-## Última Iteración: 2025-05-20
+## Última Iteración: 2025-05-20 (2)
+### Tarea elegida: Logic Switch Visualization (Dashboard)
+### Razón de elección: Completar la observabilidad de la funcionalidad anterior (Adaptive Strategy Logic Switches) para facilitar la auditoría.
+### Cambios realizados:
+- `src/dashboard/charts.py`: Added `create_logic_state_heatmap` using `px.imshow`.
+- `src/dashboard/app.py`: Updated to use the new heatmap for boolean params and format them as emojis in the table.
+- `tests/dashboard/test_charts_logic.py`: Added unit tests for the new chart function.
+### Problemas encontrados:
+- Missing `pytest` and `plotly` dependencies in the environment (resolved by installing from requirements.txt).
+### Ideas para próximas iteraciones:
+- Implement "Prompt Optimization" (Roadmap).
+
+---
+
+## Iteración: 2025-05-20 (1)
 ### Tarea elegida: Adaptive Strategy Selection (Logic)
 ### Razón de elección: Roadmap item to allow the Meta-Agent to suggest changes in decision logic, increasing adaptability.
 ### Cambios realizados:
