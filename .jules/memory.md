@@ -1,5 +1,21 @@
 # Memoria de Iteraciones
 
+## Última Iteración: 2026-02-02 (6)
+### Tarea elegida: EchoAnalyzer Efficiency Optimization
+### Razón de elección:
+Identificada como Deuda Técnica crítica en la iteración anterior y en `AGENTS.md`. `EchoAnalyzer.refresh_cache()` reconstruía el índice FAISS en cada ciclo para cada activo, lo que es ineficiente (O(N) * Assets). Refactorizarlo para actualizar solo cuando hay cambios reales en los trades mejora la escalabilidad del sistema.
+### Cambios realizados:
+- `src/broker/position_manager.py`: Modificada `check_and_update_trades` para retornar un booleano indicando si alguna operación cambió de estado (PENDING -> WIN/LOSS).
+- `src/main.py`: Actualizada `_run_analysis_cycle` para capturar este retorno y ejecutar `self.echo_analyzer.refresh_cache()` condicionalmente.
+- `tests/test_main.py`: Actualizados tests unitarios para verificar que la caché se refresca solo cuando debe y no cuando no hay cambios.
+### Problemas encontrados:
+- Ninguno significativo. La lógica fue sencilla y los tests confirmaron el comportamiento esperado.
+### Ideas para próximas iteraciones:
+- **Async FAISS Updates:** Si el índice crece mucho, mover `refresh_cache` a un hilo separado para no bloquear el ciclo principal incluso cuando hay actualizaciones.
+- **Database Indexing:** Verificar índices en `trade_log` para optimizar la consulta de trades pendientes.
+
+---
+
 ## Última Iteración: 2026-02-02 (5)
 ### Tarea elegida: System Health Monitoring (Observability)
 ### Razón de elección:
