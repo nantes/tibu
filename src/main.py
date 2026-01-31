@@ -427,8 +427,9 @@ class TiburonBot:
         onchain_metrics = analyze_onchain_data(all_data)
         signals['onchain'] = get_onchain_signal(onchain_metrics)
         
-        min_volatility = self.config_manager.get_volatility_min_threshold()
-        max_volatility = self.config_manager.get_volatility_max_threshold()
+        # Use optimized parameters for volatility if available, else config defaults
+        min_volatility = optimized_params.get('volatility_min_threshold', self.config_manager.get_volatility_min_threshold())
+        max_volatility = optimized_params.get('volatility_max_threshold', self.config_manager.get_volatility_max_threshold())
         normalized_atr = get_normalized_atr(market_context)
         signals['volatility'] = get_volatility_signal(normalized_atr, min_volatility, max_volatility)
         
@@ -533,7 +534,7 @@ class TiburonBot:
         logger.info(f"--- TIBURON-01 FINAL DECISION: {final_decision} ---")
 
         if final_decision in ['LONG', 'SHORT']:
-            self._execute_trade(final_decision, market_context.price_df, signals, current_regime, target_slug, session_id)
+            self._execute_trade(final_decision, market_context.price_df, signals, current_regime, target_slug, optimized_params, session_id)
 
         current_price = market_context.get_current_price()
         if current_price:
@@ -547,8 +548,10 @@ class TiburonBot:
         logger.debug(f"TiburonBot._run_analysis_cycle for {target_slug} completed successfully.")
         return True
 
-    def _execute_trade(self, final_decision, price_df, signals, current_regime, target_slug, session_id=None):
+    def _execute_trade(self, final_decision, price_df, signals, current_regime, target_slug, optimized_params=None, session_id=None):
         logger.debug(f"Decision is {final_decision} for {target_slug}. Preparing to execute trade.")
+        if optimized_params is None:
+             optimized_params = {}
         entry_price = price_df['close'].iloc[-1] if not price_df.empty else None
         if not entry_price:
             logger.error("Could not determine entry price, skipping trade execution.")
@@ -567,8 +570,8 @@ class TiburonBot:
                 atr_col = cols[0]
                 atr_value = price_df[atr_col].iloc[-1]
                 if not pd.isna(atr_value) and atr_value > 0:
-                    sl_mult = self.config_manager.get_sl_atr_multiplier()
-                    tp_mult = self.config_manager.get_tp_atr_multiplier()
+                    sl_mult = optimized_params.get('sl_atr_multiplier', self.config_manager.get_sl_atr_multiplier())
+                    tp_mult = optimized_params.get('tp_atr_multiplier', self.config_manager.get_tp_atr_multiplier())
 
                     if final_decision == 'LONG':
                         stop_loss_price = entry_price - (atr_value * sl_mult)

@@ -1,7 +1,7 @@
 import random
 import logging
 import pandas as pd
-from typing import Dict, List, Tuple, TYPE_CHECKING
+from typing import Dict, List, Tuple, TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from src.backtesting.engine import BacktestEngine
@@ -25,16 +25,22 @@ class StrategyParameterOptimizer:
         self.current_regime = None
 
         # Parameter Ranges
+        # Note: If values are float, the optimizer will treat them as continuous parameters.
         self.param_ranges = {
             "rsi_len": (7, 21),
             "sma_len": (10, 200),
             "bband_len": (10, 50),
             "confluence_n_signals": (1, 3),
             "secondary_rsi_overbought": (65, 85),
-            "secondary_rsi_oversold": (15, 35)
+            "secondary_rsi_oversold": (15, 35),
+            # Floating point parameters
+            "volatility_min_threshold": (0.5, 3.0),
+            "volatility_max_threshold": (3.0, 15.0),
+            "sl_atr_multiplier": (1.0, 5.0),
+            "tp_atr_multiplier": (1.0, 10.0)
         }
 
-    def optimize(self, regime: str) -> Tuple[Dict[str, int], float]:
+    def optimize(self, regime: str) -> Tuple[Dict[str, Any], float]:
         """
         Runs the genetic optimization for a specific regime.
         Returns (best_params, best_fitness).
@@ -99,16 +105,20 @@ class StrategyParameterOptimizer:
         logger.info(f"Optimization complete. Best Params: {best_individual} (Fitness: {best_fitness:.2f})")
         return best_individual, best_fitness
 
-    def _initialize_population(self) -> List[Dict[str, int]]:
+    def _initialize_population(self) -> List[Dict[str, Any]]:
         population = []
         for _ in range(self.population_size):
             individual = {}
             for param, (min_val, max_val) in self.param_ranges.items():
-                individual[param] = random.randint(min_val, max_val)
+                if isinstance(min_val, float) or isinstance(max_val, float):
+                    val = random.uniform(min_val, max_val)
+                    individual[param] = round(val, 2)
+                else:
+                    individual[param] = random.randint(min_val, max_val)
             population.append(individual)
         return population
 
-    def _evaluate_fitness(self, params: Dict[str, int]) -> float:
+    def _evaluate_fitness(self, params: Dict[str, Any]) -> float:
         """
         Runs backtests using K-Fold Block Cross-Validation and returns a stability-adjusted fitness score.
         Score = Mean(Score_i) - (Std(Score_i) * stability_penalty)
@@ -189,8 +199,17 @@ class StrategyParameterOptimizer:
         for key in mutated:
             if random.random() < self.mutation_rate:
                 min_val, max_val = self.param_ranges[key]
-                # Small random change
-                change = random.choice([-1, 1, -2, 2])
-                new_val = mutated[key] + change
-                mutated[key] = max(min_val, min(max_val, new_val))
+
+                if isinstance(min_val, float) or isinstance(max_val, float):
+                    # Float mutation: Add gaussian noise or small step
+                    step = (max_val - min_val) * 0.1 # 10% of range step
+                    change = random.uniform(-step, step)
+                    new_val = mutated[key] + change
+                    mutated[key] = round(max(min_val, min(max_val, new_val)), 2)
+                else:
+                    # Integer mutation
+                    change = random.choice([-1, 1, -2, 2])
+                    new_val = mutated[key] + change
+                    mutated[key] = max(min_val, min(max_val, new_val))
+
         return mutated
