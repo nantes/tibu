@@ -1,24 +1,26 @@
-## Implement Fear & Greed Historical Persistence
+## feat: Implement Fear & Greed Backfill Script
 
 ### 🎯 Objetivo
-Habilitar la persistencia histórica del índice Fear & Greed en la base de datos para mejorar la fidelidad de las simulaciones de backtesting y la optimización de estrategias, resolviendo una deuda técnica crítica donde se asumía un valor neutral por defecto.
+Resolver la deuda técnica identificada en `AGENTS.md` ("Legacy Data in Market Data"). Las filas antiguas en la tabla `market_data` tenían valores `NULL` para `fear_greed_index` ya que esta columna se añadió recientemente. Este PR introduce un script para poblar estos valores utilizando datos históricos de la API de Fear & Greed.
 
 ### 📝 Cambios Realizados
-- `src/fear_greed/fetcher.py`: Implementada `get_fear_and_greed_history` para obtener datos históricos.
-- `src/database/manager.py`: Modificado esquema de `market_data` para incluir `fear_greed_index` y actualizada `save_timeseries_data` para fusionar datos diarios de F&G con datos de mercado intradía.
-- `src/main.py`: Actualizado el ciclo de análisis para obtener y persistir el historial de F&G junto con otras métricas.
-- `src/backtesting/engine.py`: Actualizado `_generate_data_from_db` para leer y utilizar el valor real almacenado de F&G.
-- `tests/test_fng_persistence.py`: Test de integración para persistencia de DB.
-- `tests/backtesting/test_data_generation.py`: Test unitario para generación de datos de backtest.
+- `src/scripts/backfill_fng.py`: Nuevo script utilitario que:
+  - Descarga el historial completo del índice Fear & Greed.
+  - Identifica filas en `market_data` con `fear_greed_index IS NULL`.
+  - Mapea los timestamps de mercado a fechas UTC y asigna el valor diario de F&G correspondiente.
+  - Soporta modo `--dry-run` para verificación segura.
+- `tests/scripts/test_backfill_fng.py`: Suite de pruebas unitarias que verifica:
+  - Correcta actualización de la base de datos (mockeada).
+  - Manejo de fechas y timestamps.
+  - Funcionalidad del modo dry-run.
 
 ### 🧪 Testing
-- Se ejecutó `python -m pytest tests/test_fng_persistence.py` verificando que los datos de F&G se guardan y alinean correctamente por fecha en la base de datos SQLite.
-- Se ejecutó `python -m pytest tests/backtesting/test_data_generation.py` verificando que `BacktestEngine` genera correctamente el archivo CSV de datos maestros utilizando los valores de `fear_greed_index` de la DB.
+- Se ejecutaron pruebas unitarias con `pytest tests/scripts/test_backfill_fng.py`, verificando que el script actualiza correctamente los valores nulos basándose en la fecha simulada.
+- Se verificó la instalación de dependencias y la estructura del proyecto.
 
 ### ⚠️ Notas
-- Los datos antiguos en la base de datos tendrán `NULL` en la columna `fear_greed_index` hasta que se reescriban o se implemente un backfill (marcado como deuda técnica menor).
-- La migración de base de datos es automática (agrega la columna si no existe).
+- Este script está diseñado para ejecutarse manualmente una vez (`python src/scripts/backfill_fng.py`) para sanear la base de datos histórica.
+- No introduce cambios en el bucle principal de trading (`TiburonBot`).
 
 ### 🔗 Relacionado con
-- Technical Debt: Fear & Greed Persistence
-- Roadmap: Profitability Improvements (Mejora de fidelidad de backtest)
+- Technical Debt: Legacy Data in Market Data (Resuelto)
