@@ -37,7 +37,14 @@ class StrategyParameterOptimizer:
             "volatility_min_threshold": (0.5, 3.0),
             "volatility_max_threshold": (3.0, 15.0),
             "sl_atr_multiplier": (1.0, 5.0),
-            "tp_atr_multiplier": (1.0, 10.0)
+            "tp_atr_multiplier": (1.0, 10.0),
+            # Logic Switches (0=False, 1=True)
+            "use_volatility_filter": (0, 1),
+            "use_abyssal_override": (0, 1),
+            "use_echo_signal": (0, 1),
+            "use_sentiment_frenzy": (0, 1),
+            "use_ecosystem_veto": (0, 1),
+            "use_timeframe_alignment": (0, 1)
         }
 
     def optimize(self, regime: str) -> Tuple[Dict[str, Any], float]:

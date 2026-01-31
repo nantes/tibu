@@ -22,6 +22,13 @@ class ConfluenceStrategy(BaseStrategy):
         :param fng_aggression_factor: The factor by which to adjust the threshold based on F&G signal.
         :param secondary_rsi_overbought: RSI threshold for secondary timeframe overbought check (default 70).
         :param secondary_rsi_oversold: RSI threshold for secondary timeframe oversold check (default 30).
+        :param kwargs: Additional parameters (logic switches):
+            - use_volatility_filter (0/1)
+            - use_abyssal_override (0/1)
+            - use_echo_signal (0/1)
+            - use_sentiment_frenzy (0/1)
+            - use_ecosystem_veto (0/1)
+            - use_timeframe_alignment (0/1)
         """
         logger.debug(f"Executing {__name__}.ConfluenceStrategy.__init__...")
         self.weights = weights
@@ -31,6 +38,7 @@ class ConfluenceStrategy(BaseStrategy):
         self.fng_aggression_factor = fng_aggression_factor
         self.secondary_rsi_overbought = secondary_rsi_overbought
         self.secondary_rsi_oversold = secondary_rsi_oversold
+        self.params = kwargs
         logger.debug(f"{__name__}.ConfluenceStrategy.__init__ completed. Secondary RSI Limits: {self.secondary_rsi_oversold}/{self.secondary_rsi_overbought}")
 
     def _check_timeframe_alignment(self, market_context: MarketDataContext, primary_decision: str) -> bool:
@@ -91,26 +99,39 @@ class ConfluenceStrategy(BaseStrategy):
         """
         logger.debug(f"Executing {__name__}.analyze...")
 
+        # --- Logic Switches (Adaptive Strategy) ---
+        use_volatility_filter = self.params.get('use_volatility_filter', 1)
+        use_abyssal_override = self.params.get('use_abyssal_override', 1)
+        use_echo_signal = self.params.get('use_echo_signal', 1)
+        use_sentiment_frenzy = self.params.get('use_sentiment_frenzy', 1)
+        use_ecosystem_veto = self.params.get('use_ecosystem_veto', 1)
+        use_timeframe_alignment = self.params.get('use_timeframe_alignment', 1)
+
         # --- Volatility Filter ---
-        if market_data.get('volatility', 1) == 0:
+        if use_volatility_filter and market_data.get('volatility', 1) == 0:
             logger.info("Volatility filter activated. Market conditions unfavorable. Decision: NEUTRAL.")
             logger.debug(f"{__name__}.analyze completed. Result: NEUTRAL")
             return 'NEUTRAL'
 
         # --- Abyssal Vision Override ---
         # If the microstructure sense detects a clear, actionable wall, it has absolute authority.
-        microstructure_signal = market_data.get('microstructure', 0)
-        if microstructure_signal == 1:
-            logger.info("ABYSSAL VISION OVERRIDE: Strong support wall detected. Forcing LONG decision.")
-            return 'LONG'
-        if microstructure_signal == -1:
-            logger.info("ABYSSAL VISION OVERRIDE: Strong resistance wall detected. Forcing SHORT decision.")
-            return 'SHORT'
+        if use_abyssal_override:
+            microstructure_signal = market_data.get('microstructure', 0)
+            if microstructure_signal == 1:
+                logger.info("ABYSSAL VISION OVERRIDE: Strong support wall detected. Forcing LONG decision.")
+                return 'LONG'
+            if microstructure_signal == -1:
+                logger.info("ABYSSAL VISION OVERRIDE: Strong resistance wall detected. Forcing SHORT decision.")
+                return 'SHORT'
 
         # --- Generate Echo Signal ---
-        logger.debug("Generating echo signal...")
-        market_data['echo'] = self.echo_analyzer.generate_signal(market_data)
-        logger.info(f"Echo signal generated: {market_data['echo']}")
+        if use_echo_signal:
+            logger.debug("Generating echo signal...")
+            market_data['echo'] = self.echo_analyzer.generate_signal(market_data)
+            logger.info(f"Echo signal generated: {market_data['echo']}")
+        else:
+            logger.debug("Echo signal disabled by adaptive strategy.")
+            market_data['echo'] = 0
 
         # --- Generate Ecosystem Signal ---
         if 'ecosystem' not in market_data:
@@ -125,7 +146,7 @@ class ConfluenceStrategy(BaseStrategy):
         local_weights = self.weights.copy()
         sentiment_data = market_data.get('sentiment', {'frenzy_mode_active': False})
 
-        if isinstance(sentiment_data, dict) and sentiment_data.get('frenzy_mode_active', False):
+        if use_sentiment_frenzy and isinstance(sentiment_data, dict) and sentiment_data.get('frenzy_mode_active', False):
             config = ConfigManager()
             frenzy_multiplier = config.get_sentiment_config().get("frenzy_multiplier", 1.5)
             original_weight = local_weights.get('sentiment', 0)
@@ -156,7 +177,7 @@ class ConfluenceStrategy(BaseStrategy):
             return 'NEUTRAL'
 
         # --- Ecosystem Veto ---
-        if market_data.get('ecosystem') == -1:
+        if use_ecosystem_veto and market_data.get('ecosystem') == -1:
             penalty = total_weight
             score -= penalty
             logger.info(f"ECOSYSTEM VETO: Divergence detected. Penalizing score by {penalty}. New score: {score}")
@@ -183,9 +204,10 @@ class ConfluenceStrategy(BaseStrategy):
 
         # --- Multi-Timeframe Alignment Check (New Layer) ---
         if result != "NEUTRAL" and market_context:
-            if not self._check_timeframe_alignment(market_context, result):
-                logger.info(f"TIMEFRAME ALIGNMENT FAILED. Downgrading decision from {result} to NEUTRAL.")
-                result = "NEUTRAL"
+            if use_timeframe_alignment:
+                if not self._check_timeframe_alignment(market_context, result):
+                    logger.info(f"TIMEFRAME ALIGNMENT FAILED. Downgrading decision from {result} to NEUTRAL.")
+                    result = "NEUTRAL"
 
         logger.debug(f"{__name__}.analyze completed. Result: {result}")
         return result
