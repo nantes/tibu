@@ -1,5 +1,19 @@
 # Memoria de Iteraciones
 
+## Última Iteración: 2026-01-31
+### Tarea elegida: Visualize Active Strategy Parameters per Regime in Dashboard
+### Razón de elección:
+Mejorar la observabilidad del sistema adaptativo. El Dashboard anterior solo mostraba los parámetros si habían sido optimizados, pero no mostraba los valores por defecto que el bot usa realmente cuando no hay optimización o cuando esta es parcial. Esto dificultaba saber qué lógica exacta estaba ejecutando el bot.
+### Cambios realizados:
+- `src/dashboard/app.py`: Refactoricé la sección "Agent Intelligence" para calcular y mostrar una tabla con los parámetros fusionados (Hardcoded Defaults + Config Defaults + Optimized Overrides) para cada régimen.
+### Problemas encontrados:
+- Falta de dependencias en el entorno (`pytest`), resuelto instalando `requirements.txt`.
+### Ideas para próximas iteraciones:
+- Añadir visualización gráfica de la evolución de estos parámetros en el tiempo.
+- Permitir la edición manual de estos parámetros desde el Dashboard (requiere autenticación/seguridad).
+
+---
+
 ## Última Iteración: 2024-05-24
 ### Tarea elegida: Configurable Timeframe Alignment (Optimization)
 ### Razón de elección:
