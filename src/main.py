@@ -380,6 +380,7 @@ class TiburonBot:
 
         logger.debug("Analyzing all layers...")
         regime_weights = self.config_manager.get_weights_for_regime(regime=current_regime)
+        optimized_params = self.config_manager.get_optimized_parameters(regime=current_regime)
 
         strategy_config = self.config_manager.get_strategy_config()
         strategy_name = strategy_config.get("name")
@@ -390,6 +391,9 @@ class TiburonBot:
             logger.critical(f"Strategy '{strategy_name}' not found in STRATEGY_MAP. Aborting.")
             return False
 
+        # Merge optimized parameters (e.g. secondary_rsi_overbought) into strategy params
+        strategy_params.update(optimized_params)
+
         strategy_params['weights'] = regime_weights
         strategy_params['echo_analyzer'] = self.echo_analyzer
         strategy_params['ecosystem_analyzer'] = self.ecosystem_analyzer
@@ -399,7 +403,8 @@ class TiburonBot:
         engine = AnalysisEngine(strategy=strategy_instance)
 
         signals = {}
-        signals['technical'] = engine.get_technical_signal(market_context)
+        # Pass optimized parameters to technical signal generation (e.g. rsi_len)
+        signals['technical'] = engine.get_technical_signal(market_context, params=optimized_params)
         derivatives_metrics = analyze_derivatives_data(all_data)
         signals['derivatives'] = get_derivatives_signal(derivatives_metrics)
         
