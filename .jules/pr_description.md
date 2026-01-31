@@ -1,22 +1,17 @@
-## feat: make timeframe alignment thresholds configurable and fix parameter injection
+## Visualize Effective Strategy Parameters in Dashboard
 
 ### 🎯 Objetivo
-Hacer configurables los umbrales de RSI (Overbought/Oversold) utilizados en la alineación de marcos temporales secundarios (`ConfluenceStrategy`) para permitir su optimización adaptativa. Además, corregir un bug crítico donde los parámetros optimizados (ej. `rsi_len`) no se estaban inyectando en la estrategia durante la ejecución en vivo ni en el backtesting.
+Mejorar la observabilidad del Dashboard permitiendo a los operadores humanos ver **exactamente** qué parámetros de estrategia (RSI length, SMA length, umbrales, etc.) están activos para cada régimen de mercado (Uptrend, Downtrend, Sideways), independientemente de si provienen de valores por defecto del código, configuración manual o optimización genética.
 
 ### 📝 Cambios Realizados
-- `src/strategies/confluence.py`: Se reemplazaron los valores hardcoded (70/30) por parámetros de instancia `secondary_rsi_overbought` y `secondary_rsi_oversold` con defaults seguros.
-- `src/learning/parameter_optimizer.py`: Se añadieron los nuevos parámetros al espacio de búsqueda genética.
-- `src/backtesting/engine.py`: Se actualizó el bucle de simulación para inyectar correctamente los parámetros optimizados (overrides) en el constructor de la estrategia.
-- `src/main.py`: Se actualizó el ciclo de análisis para recuperar e inyectar los parámetros optimizados desde `ConfigManager` hacia la estrategia y la generación de señales técnicas.
+- `src/dashboard/app.py`: Se refactorizó la lógica de visualización en la sección "Agent Intelligence".
+    - Se definieron los valores por defecto del código (`DEFAULT_STRATEGY_PARAMS`) que coinciden con `src/signals/technical.py` y `src/strategies/confluence.py`.
+    - Se implementó una lógica de fusión: Defaults Código -> Defaults Config -> Overrides Optimizados.
+    - Se muestra ahora una tabla completa con los valores efectivos en lugar de solo mostrar overrides o nada.
 
 ### 🧪 Testing
-- Se creó `tests/backtesting/test_parameter_injection.py` validando que `ConfluenceStrategy` cambia su decisión de veto basada en los umbrales configurados.
-- Se ejecutó `tests/backtesting/test_engine.py` para asegurar no regresión en el motor de backtest.
-- Se ejecutó `tests/test_main.py` para verificar la estabilidad del bucle principal.
-
-### ⚠️ Notas
-- Este cambio habilita que el sistema aprenda cuándo ser más agresivo o conservador con la tendencia secundaria.
+- `python -m pytest tests/dashboard/`: Verificado que no hay regresiones en la lógica del dashboard.
+- Syntax Check: Verificado que `src/dashboard/app.py` es válido y puede importarse.
 
 ### 🔗 Relacionado con
-- Technical Debt: Hardcoded values in Strategy logic.
-- Bug Fix: Optimized parameters ignored in execution.
+- Roadmap: Mejora de observabilidad y transparencia del Meta-Agent.

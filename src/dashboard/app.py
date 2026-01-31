@@ -164,36 +164,66 @@ elif page == "Agent Intelligence":
     else:
         st.info("No agent performance data available yet. Requires completed trades with LLM logs.")
 
-    # 4. Strategy Optimization Stability
-    st.subheader("Strategy Optimization Stability")
+    # 4. Active Strategy Parameters by Regime
+    st.subheader("Active Strategy Parameters by Regime")
 
-    # Manually fetch optimized parameters using the public method
-    # Since there isn't a direct "get_all_optimized_parameters", we might need to iterate regimes
-    # or access the config dictionary directly if exposed, but standard getter is better.
-    # ConfigManager has get_optimized_parameters(regime), but we want all.
-    # Let's check if we can get the whole config or iterate known regimes.
+    # Define Hardcoded Defaults (Base Truth)
+    # These match the default values in src/signals/technical.py and src/strategies/confluence.py
+    DEFAULT_STRATEGY_PARAMS = {
+        "rsi_len": 14,
+        "sma_len": 50,
+        "bband_len": 20,
+        "confluence_n_signals": 2,
+        "confluence_threshold": 0.7,
+        "fng_aggression_factor": 0.1,
+        "secondary_rsi_overbought": 70,
+        "secondary_rsi_oversold": 30
+    }
+
+    # Fetch Configured Defaults from config.json
+    strategy_config = config.get_strategy_config()
+    base_params = strategy_config.get("params", {})
 
     regimes = ["Uptrend", "Downtrend", "Sideways"]
     opt_data = []
 
     for regime in regimes:
-        params = config.get_optimized_parameters(regime)
-        if params:
-            # Flatten dict
-            row = {"Regime": regime}
-            row.update(params)
-            # Rename _stability_score for display
-            if '_stability_score' in row:
-                row['Stability Score'] = row.pop('_stability_score')
-            else:
-                row['Stability Score'] = "N/A"
-            opt_data.append(row)
+        # Start with Code Defaults
+        current_params = DEFAULT_STRATEGY_PARAMS.copy()
+
+        # Merge Config Defaults (overrides code defaults)
+        current_params.update(base_params)
+
+        # Merge Optimized Parameters (overrides config defaults)
+        optimized = config.get_optimized_parameters(regime)
+        if optimized:
+            current_params.update(optimized)
+
+        # Prepare row for display
+        row = {"Regime": regime}
+
+        # Extract stability score for special handling
+        if '_stability_score' in current_params:
+            row['Stability Score'] = current_params.pop('_stability_score')
+        elif optimized and '_stability_score' in optimized:
+             # In case it wasn't merged into params properly but exists in optimized dict
+             row['Stability Score'] = optimized.get('_stability_score')
+        else:
+            row['Stability Score'] = "N/A"
+
+        row.update(current_params)
+        opt_data.append(row)
 
     if opt_data:
         df_opt = pd.DataFrame(opt_data)
+
+        # Move Regime to first column if possible (it is by construction of dict, but ensuring order)
+        cols = ['Regime', 'Stability Score'] + [c for c in df_opt.columns if c not in ['Regime', 'Stability Score']]
+        df_opt = df_opt[cols]
+
         st.dataframe(df_opt, use_container_width=True)
 
-        # Convert to numeric, coercing errors
+        # Visualization of Stability Score
         df_opt['Stability Score Numeric'] = pd.to_numeric(df_opt['Stability Score'], errors='coerce')
 
         # Check for low stability and alert
@@ -209,7 +239,7 @@ elif page == "Agent Intelligence":
              )
              st.plotly_chart(fig_stab, use_container_width=True)
     else:
-        st.info("No optimized strategy parameters found.")
+        st.info("No strategy parameters available.")
 
 elif page == "Oracle":
     st.header("Tiburon Oracle: The Shark Speaks")
