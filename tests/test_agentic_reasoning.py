@@ -7,6 +7,19 @@ from src.signals.llm_analysis import LLMAnalyzer, LLMProvider
 @pytest.fixture
 def mock_config_manager():
     with patch("src.signals.llm_analysis.ConfigManager") as mock:
+        mock_instance = mock.return_value
+        # Default mock for get_prompt to return a valid template string
+        def get_prompt_side_effect(key, default=""):
+            prompts = {
+                "risk_analyst": "GESTOR DE RIESGOS: $asset $regime",
+                "growth_analyst": "ANALISTA DE CRECIMIENTO: $asset",
+                "portfolio_manager": "GESTOR DE PORTAFOLIO: $risk_analysis",
+                "simple_analyst": "SIMPLE ANALYST: $asset",
+                "sentiment_analyst": "SENTIMENT: $asset"
+            }
+            return prompts.get(key, default)
+
+        mock_instance.get_prompt.side_effect = get_prompt_side_effect
         yield mock
 
 @pytest.fixture
