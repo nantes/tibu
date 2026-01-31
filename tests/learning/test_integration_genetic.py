@@ -86,6 +86,9 @@ class TestIntegrationGenetic(unittest.TestCase):
         """
         # Mock engine
         mock_engine = MagicMock()
+        # Ensure df is not empty so validation passes
+        mock_engine.df.empty = False
+        mock_engine.df.__len__.return_value = 50 # Force fallback to single run
 
         optimizer = StrategyParameterOptimizer(
             backtest_engine=mock_engine,
@@ -94,7 +97,7 @@ class TestIntegrationGenetic(unittest.TestCase):
         )
 
         # Define a deterministic fitness function based on params
-        def side_effect_run(strategy_params_overrides=None, learning_enabled=False):
+        def side_effect_run(strategy_params_overrides=None, learning_enabled=False, start_date=None, end_date=None):
             # Check what params were passed
             # Structure is {regime: {params}}
             regime_key = list(strategy_params_overrides.keys())[0]
