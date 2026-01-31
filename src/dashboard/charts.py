@@ -1,4 +1,5 @@
 import plotly.graph_objects as go
+import plotly.express as px
 from plotly.subplots import make_subplots
 import pandas as pd
 
@@ -116,5 +117,61 @@ def create_parameter_pnl_correlation_chart(df_evo: pd.DataFrame, df_pnl: pd.Data
     fig.update_xaxes(title_text="Date")
     fig.update_yaxes(title_text=param_name, secondary_y=False)
     fig.update_yaxes(title_text="Cumulative PnL (Multiplier)", secondary_y=True)
+
+    return fig
+
+def create_logic_state_heatmap(df_evo: pd.DataFrame, logic_cols: list) -> go.Figure:
+    """
+    Creates a heatmap visualization for boolean logic switches over time.
+    X-axis: Time
+    Y-axis: Logic Switch Name
+    Color: Red (0/OFF) or Green (1/ON)
+    """
+    if df_evo.empty or not logic_cols:
+         return go.Figure()
+
+    # Filter data
+    # Ensure logic_cols exist in dataframe
+    valid_cols = [c for c in logic_cols if c in df_evo.columns]
+    if not valid_cols:
+        return go.Figure()
+
+    df_logic = df_evo[['datetime'] + valid_cols].copy()
+
+    # Sort
+    df_logic = df_logic.sort_values('datetime')
+
+    # Transpose for Heatmap: Rows = Logic Switches, Cols = Time
+    # set_index to datetime so transpose uses it as columns
+    df_pivot = df_logic.set_index('datetime')[valid_cols].transpose()
+
+    # Create Heatmap
+    # x = timestamps (columns of pivoted df)
+    # y = switch names (index of pivoted df)
+    # z = values
+
+    fig = px.imshow(
+        df_pivot,
+        x=df_pivot.columns,
+        y=df_pivot.index,
+        color_continuous_scale=[[0, 'red'], [1, 'green']],
+        zmin=0,
+        zmax=1,
+        labels=dict(x="Optimization Event", y="Logic Module", color="State")
+    )
+
+    # Update Layout
+    fig.update_layout(
+        title="Evolution of Adaptive Logic Architecture (Green=ON, Red=OFF)",
+        xaxis_title="Optimization Event",
+        yaxis_title="Logic Module",
+        coloraxis_showscale=False # Hide color bar as it's binary
+    )
+
+    # Custom hover template
+    # %{x} is time, %{y} is switch name, %{z} is value
+    fig.update_traces(
+        hovertemplate="<b>%{y}</b><br>Time: %{x}<br>State: %{z}<extra></extra>"
+    )
 
     return fig

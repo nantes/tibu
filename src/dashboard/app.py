@@ -5,13 +5,23 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from src.dashboard.data import get_trades_df, get_market_data_df, get_performance_metrics, get_llm_performance_metrics, get_strategy_parameter_history, get_cumulative_pnl_history, get_system_metrics
 from src.dashboard.utils import check_stability_and_alert
-from src.dashboard.charts import create_parameter_pnl_correlation_chart
+from src.dashboard.charts import create_parameter_pnl_correlation_chart, create_logic_state_heatmap
 from src.config.manager import ConfigManager
 from src.oracle.tiburon_oracle import TiburonOracle
 
 st.set_page_config(page_title="TIBURÓN-01 Dashboard", layout="wide")
 
 st.title("TIBURÓN-01: Autonomous Architect Dashboard")
+
+# Constants
+LOGIC_SWITCHES = [
+    "use_volatility_filter",
+    "use_abyssal_override",
+    "use_echo_signal",
+    "use_sentiment_frenzy",
+    "use_ecosystem_veto",
+    "use_timeframe_alignment"
+]
 
 # Sidebar
 page = st.sidebar.selectbox("Navigation", ["Overview", "Performance", "Market Data", "Agent Intelligence", "System Health", "Oracle"])
@@ -180,7 +190,14 @@ elif page == "Agent Intelligence":
         "confluence_threshold": 0.7,
         "fng_aggression_factor": 0.1,
         "secondary_rsi_overbought": 70,
-        "secondary_rsi_oversold": 30
+        "secondary_rsi_oversold": 30,
+        # Default Logic Switches (from ConfluenceStrategy)
+        "use_volatility_filter": 1,
+        "use_abyssal_override": 1,
+        "use_echo_signal": 1,
+        "use_sentiment_frenzy": 1,
+        "use_ecosystem_veto": 1,
+        "use_timeframe_alignment": 1
     }
 
     # Fetch Configured Defaults from config.json
@@ -219,6 +236,12 @@ elif page == "Agent Intelligence":
 
     if opt_data:
         df_opt = pd.DataFrame(opt_data)
+
+        # Format Logic Switches for Display
+        for col in df_opt.columns:
+            if col in LOGIC_SWITCHES:
+                # 1 -> ✅, 0 -> ❌
+                df_opt[col] = df_opt[col].apply(lambda x: "✅" if x == 1 else "❌")
 
         # Move Regime to first column if possible (it is by construction of dict, but ensuring order)
         cols = ['Regime', 'Stability Score'] + [c for c in df_opt.columns if c not in ['Regime', 'Stability Score']]
@@ -261,14 +284,18 @@ elif page == "Agent Intelligence":
         exclude_cols = ['id', 'timestamp', 'regime', 'parameters_json', 'datetime', 'score', '_stability_score']
         # Also exclude columns that are not numeric
         numeric_cols = df_evo.select_dtypes(include=['number']).columns.tolist()
-        param_cols = [c for c in numeric_cols if c not in exclude_cols]
+
+        # Split into Continuous Params and Logic Switches
+        all_params = [c for c in numeric_cols if c not in exclude_cols]
+        logic_cols = [c for c in all_params if c in LOGIC_SWITCHES]
+        param_cols = [c for c in all_params if c not in LOGIC_SWITCHES]
 
         if param_cols:
-             st.markdown(f"**Parameter Values over Time ({evo_regime})**")
+             st.markdown(f"**Continuous Parameters over Time ({evo_regime})**")
 
              # 1. General Evolution Chart (All parameters)
              df_melted = df_evo.melt(id_vars=['datetime'], value_vars=param_cols, var_name='Parameter', value_name='Value')
-             fig_evo = px.line(df_melted, x='datetime', y='Value', color='Parameter', title=f"Evolution of Strategy Parameters ({evo_regime})", markers=True)
+             fig_evo = px.line(df_melted, x='datetime', y='Value', color='Parameter', title=f"Evolution of Numerical Parameters ({evo_regime})", markers=True)
              st.plotly_chart(fig_evo, use_container_width=True)
 
              # 2. Correlation with PnL (Dual Axis)
@@ -289,6 +316,11 @@ elif page == "Agent Intelligence":
                  st.plotly_chart(fig_corr, use_container_width=True)
              else:
                  st.warning("Not enough trade data to display PnL correlation.")
+
+        if logic_cols:
+            st.markdown(f"**Adaptive Logic Architecture ({evo_regime})**")
+            fig_logic = create_logic_state_heatmap(df_evo, logic_cols)
+            st.plotly_chart(fig_logic, use_container_width=True)
 
         # Plot Stability Score Evolution
         if 'score' in df_evo.columns:
