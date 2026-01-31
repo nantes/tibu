@@ -95,6 +95,28 @@ class TiburonOracle:
             logger.error(f"Error calculating performance summary: {e}")
             return {}
 
+    def _get_recent_llm_logs(self, limit: int = 5) -> list:
+        """Fetches the most recent LLM analysis logs."""
+        try:
+            with sqlite3.connect(self.db_path) as conn:
+                # Check if table exists
+                cursor = conn.cursor()
+                cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='llm_analysis_logs';")
+                if not cursor.fetchone():
+                    return []
+
+                query = f"""
+                    SELECT timestamp, provider, model, role, output
+                    FROM llm_analysis_logs
+                    ORDER BY id DESC
+                    LIMIT {limit}
+                """
+                df = pd.read_sql_query(query, conn)
+                return df.to_dict(orient='records')
+        except Exception as e:
+            logger.error(f"Error fetching recent LLM logs: {e}")
+            return []
+
     def ask(self, question: str) -> str:
         """
         Asks the Oracle a question.
@@ -104,6 +126,7 @@ class TiburonOracle:
             "recent_trades": self._get_recent_trades(),
             "market_snapshot": self._get_market_snapshot(),
             "performance": self._get_performance_summary(),
+            "recent_llm_logs": self._get_recent_llm_logs(),
             "system_config": {
                 "strategy": self.config_manager.get_strategy_config(),
                 "trading_mode": self.config_manager.get_trading_mode(),

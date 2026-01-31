@@ -1,6 +1,21 @@
 # Memoria de Iteraciones
 
 ## Última Iteración: 2024-05-24
+### Tarea elegida: Integración del Oráculo en el Dashboard
+### Razón de elección: Continuación natural de la implementación del Oráculo. Permite una interacción mucho más rica y accesible con el sistema a través de la interfaz visual existente.
+### Cambios realizados:
+- `src/dashboard/app.py`: Se añadió una nueva página "Oracle" con una interfaz de chat (Streamlit Chat UI) que mantiene el historial de la sesión.
+- `src/oracle/tiburon_oracle.py`: Se añadió el método `_get_recent_llm_logs` y se incluyó en el contexto del prompt, permitiendo al Oráculo responder preguntas sobre el razonamiento interno de los agentes (Risk/Growth/Portfolio).
+- `tests/oracle/test_tiburon_oracle.py`: Se actualizaron los mocks y se añadió un test para la nueva funcionalidad de logs.
+### Problemas encontrados:
+- Ninguno significativo. La aplicación de parches en `app.py` requirió cuidado para asegurar que las importaciones y la lógica de navegación se insertaran correctamente.
+### Ideas para próximas iteraciones:
+- Añadir gráficos interactivos generados por el Oráculo (Text-to-Chart).
+- Implementar "streaming" de respuestas para una sensación más conversacional.
+
+---
+
+## Última Iteración: 2024-05-24
 ### Tarea elegida: Tiburon Oracle Persona (Alma del Tiburón)
 ### Razón de elección: Solicitud explícita del usuario para dar "alma" y personalidad de tiburón (odio a perder dinero, acumulación) al Oráculo.
 ### Cambios realizados:
