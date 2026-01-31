@@ -1,4 +1,5 @@
 import pytest
+import pandas as pd
 from unittest.mock import MagicMock, patch
 from src.learning.parameter_optimizer import StrategyParameterOptimizer
 
@@ -11,6 +12,11 @@ def mock_backtest_engine():
         "max_drawdown": 5.0,
         "win_rate": 60.0
     }
+    # Mock df to avoid empty check failure and ensure single run path
+    df_mock = MagicMock()
+    df_mock.empty = False
+    df_mock.__len__.return_value = 50 # Less than 100 to trigger single run logic
+    engine.df = df_mock
     return engine
 
 def test_initialization(mock_backtest_engine):
@@ -32,9 +38,12 @@ def test_evaluate_fitness(mock_backtest_engine):
     score = optimizer._evaluate_fitness(params)
 
     # Assert run was called with correct overrides
+    # Because len(df) = 50 < 100, it runs single backtest with start_date=None, end_date=None
     mock_backtest_engine.run.assert_called_with(
         strategy_params_overrides={"Uptrend": params},
-        learning_enabled=False
+        learning_enabled=False,
+        start_date=None,
+        end_date=None
     )
 
     # Score = 10 * (1 - 0.05) = 9.5
@@ -57,7 +66,11 @@ def test_optimize_flow(mock_backtest_engine):
         elite_size=1
     )
 
-    best_params = optimizer.optimize("Uptrend")
+    best_result = optimizer.optimize("Uptrend")
+
+    # It returns a tuple now
+    assert isinstance(best_result, tuple)
+    best_params, best_fitness = best_result
 
     assert isinstance(best_params, dict)
     assert "rsi_len" in best_params

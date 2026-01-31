@@ -1,20 +1,21 @@
-## Graphical Parameter Evolution Dashboard
+## Alerting on Parameter Drift
 
 ### 🎯 Objetivo
-Visualizar la evolución histórica de los parámetros de estrategia optimizados (ej. `rsi_len`, `sma_len`, `sl_atr_multiplier`) y su puntuación de estabilidad en el Dashboard. Esto permite a los operadores entender cómo el sistema se está adaptando a los diferentes regímenes de mercado a lo largo del tiempo.
+Mejorar la observabilidad y seguridad del sistema adaptativo implementando un sistema de alertas cuando los parámetros de estrategia optimizados (ej. RSI length) cambian drásticamente entre iteraciones. Esto permite al operador humano detectar cambios radicales en el comportamiento del bot (Drift) que podrían indicar inestabilidad o condiciones de mercado extremas.
 
 ### 📝 Cambios Realizados
-- `src/database/manager.py`: Se añadió la tabla `strategy_parameter_history` y la función `save_strategy_parameters` para persistir cada ciclo de optimización.
-- `src/learning/meta_agent.py`: Se integró el guardado en DB dentro del flujo de `optimize_strategy_parameters`.
-- `src/dashboard/data.py`: Implementado `get_strategy_parameter_history` para recuperar y parsear el historial JSON.
-- `src/dashboard/app.py`: Añadida la sección "Strategy Parameter Evolution" bajo "Agent Intelligence", con gráficos interactivos de Plotly.
+- `src/learning/meta_agent.py`: Actualizado el método `optimize_strategy_parameters` para comparar los nuevos parámetros optimizados con los anteriores. Si el cambio porcentual supera el umbral del 20%, se envía una alerta vía Telegram.
+- `tests/test_meta_agent.py`: Añadido test `test_optimize_strategy_parameters_detects_drift_and_alerts` para verificar la lógica de detección de drift y el envío de alertas.
+- `tests/learning/test_parameter_optimizer.py`: Actualizados los tests para reflejar que `StrategyParameterOptimizer.optimize` ahora retorna una tupla `(params, fitness)` y corregido un bug en el test de fitness debido a cambios previos en K-Fold CV.
 
 ### 🧪 Testing
-- **Unit/Integration Tests:** `tests/learning/test_history_recording.py` verifica que los parámetros se guardan correctamente en la DB al ejecutar la optimización (mocked).
-- **Frontend Verification:** Se utilizó un script de Playwright (`verify_dashboard.py`) para navegar al Dashboard local, seleccionar la nueva sección y tomar capturas de pantalla, confirmando que los gráficos se renderizan correctamente.
+- Se ejecutaron los tests unitarios con `pytest`:
+    - `tests/test_meta_agent.py`: Verificado que la alerta se envía correctamente cuando el cambio es > 20% y no se envía cuando es menor o nulo.
+    - `tests/learning/test_parameter_optimizer.py`: Verificado que el optimizador funciona correctamente y los tests pasan.
 
 ### ⚠️ Notas
-- Requiere ejecutar migraciones de DB (automáticas al iniciar).
+- Requiere que las notificaciones de Telegram estén habilitadas en `config.json` para recibir las alertas.
 
 ### 🔗 Relacionado con
-- Roadmap: Graphical Parameter Evolution
+- Technical Debt: Fix regression in `test_parameter_optimizer.py`.
+- Roadmap: Observabilidad del sistema adaptativo.

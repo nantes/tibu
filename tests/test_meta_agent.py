@@ -405,5 +405,69 @@ class TestMetaAgent(unittest.TestCase):
         # Check timestamp save
         self.mock_config_manager.save_last_parameter_optimization_timestamp.assert_called_once()
 
+    @patch('src.learning.meta_agent.TelegramBot')
+    @patch('src.learning.meta_agent.StrategyParameterOptimizer')
+    @patch('src.learning.meta_agent.BacktestEngine')
+    @patch('src.learning.meta_agent.os.path.exists')
+    @patch('src.learning.meta_agent.sqlite3.connect')
+    def test_optimize_strategy_parameters_detects_drift_and_alerts(self, mock_connect, mock_path_exists, mock_engine_cls, mock_optimizer_cls, mock_telegram_bot_cls):
+        mock_connect.return_value.__enter__.return_value = self.conn
+        mock_path_exists.return_value = True
+
+        # Setup Optimizer Mocks
+        mock_optimizer_instance = mock_optimizer_cls.return_value
+
+        # Scenario:
+        # Uptrend: RSI 14 -> 20 (Change 42% > 20% Threshold) -> Drift Alert
+        # Downtrend: RSI 20 -> 21 (Change 5% < 20% Threshold) -> No Alert
+        # Sideways: RSI 30 -> 30 (No Change) -> No Alert
+
+        mock_optimizer_instance.optimize.side_effect = [
+            ({"rsi_len": 20}, 0.8), # Uptrend
+            ({"rsi_len": 21}, 0.7), # Downtrend
+            ({"rsi_len": 30}, 0.6)  # Sideways
+        ]
+
+        # Mock existing config parameters (Old Params)
+        # We need to mock get_optimized_parameters to return specific values for each regime
+
+        def side_effect_get_optimized(regime):
+            if regime == "Uptrend":
+                return {"rsi_len": 14} # Old: 14, New: 20
+            elif regime == "Downtrend":
+                return {"rsi_len": 20} # Old: 20, New: 21
+            elif regime == "Sideways":
+                return {"rsi_len": 30} # Old: 30, New: 30
+            return {}
+
+        self.mock_config_manager.get_optimized_parameters.side_effect = side_effect_get_optimized
+        self.mock_config_manager.get_parameter_optimization_interval_hours.return_value = 24
+
+        # Mock Telegram Config
+        self.mock_config_manager.get_telegram_config.return_value = {
+            "enabled": True,
+            "bot_token": "fake_token",
+            "chat_id": "fake_chat_id"
+        }
+
+        # Setup Telegram Bot Mock
+        mock_bot_instance = mock_telegram_bot_cls.return_value
+
+        agent = MetaAgent(config_manager=self.mock_config_manager)
+        agent.optimize_strategy_parameters()
+
+        # Verify Telegram Alert was sent
+        mock_telegram_bot_cls.assert_called_with("fake_token", "fake_chat_id")
+        mock_bot_instance.send_message.assert_called_once()
+
+        # Verify content of the message
+        call_args = mock_bot_instance.send_message.call_args
+        message = call_args[0][0]
+
+        self.assertIn("PARAMETER DRIFT DETECTED", message)
+        self.assertIn("Uptrend: rsi_len changed from 14 to 20", message)
+        self.assertNotIn("Downtrend", message) # Should not be in alert
+        self.assertNotIn("Sideways", message) # Should not be in alert
+
 if __name__ == '__main__':
     unittest.main()
