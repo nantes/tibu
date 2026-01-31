@@ -29,7 +29,9 @@ class StrategyParameterOptimizer:
             "rsi_len": (7, 21),
             "sma_len": (10, 200),
             "bband_len": (10, 50),
-            "confluence_n_signals": (1, 3)
+            "confluence_n_signals": (1, 3),
+            "secondary_rsi_overbought": (65, 85),
+            "secondary_rsi_oversold": (15, 35)
         }
 
     def optimize(self, regime: str) -> Tuple[Dict[str, int], float]:

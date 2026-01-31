@@ -1,30 +1,20 @@
+# Memoria de Iteraciones
 
-## Última Iteración: 2026-02-01
-### Tarea elegida: Strategy Stability Alerts (Dashboard)
-### Razón de elección: Mejora sugerida en memoria para aumentar la observabilidad de la estabilidad de la estrategia y alertar proactivamente sobre riesgos.
+## Última Iteración: 2024-05-24
+### Tarea elegida: Configurable Timeframe Alignment (Optimization)
+### Razón de elección:
+Detecté deuda técnica en `ConfluenceStrategy` donde los umbrales de alineación temporal (RSI secundario) estaban hardcoded (70/30). Además, descubrí que los parámetros optimizados por `StrategyParameterOptimizer` no se estaban inyectando correctamente en la estrategia durante la ejecución en vivo ni en el backtesting, lo que hacía inútil la optimización adaptativa.
 ### Cambios realizados:
-- `src/dashboard/utils.py`: Nueva función `check_stability_and_alert` para encapsular la lógica de alerta.
-- `src/dashboard/app.py`: Integración de la alerta en la página "Agent Intelligence".
-- `tests/dashboard/test_dashboard_alerts.py`: Tests unitarios para la lógica de alerta.
+- `src/strategies/confluence.py`: Actualicé `__init__` y `_check_timeframe_alignment` para aceptar y usar `secondary_rsi_overbought` y `secondary_rsi_oversold` configurables.
+- `src/learning/parameter_optimizer.py`: Añadí los nuevos parámetros al espacio de búsqueda del algoritmo genético.
+- `src/backtesting/engine.py`: Modifiqué `run` para fusionar los parámetros optimizados con la configuración de la estrategia antes de instanciarla.
+- `src/main.py`: Modifiqué `_run_analysis_cycle` para recuperar los parámetros optimizados del `ConfigManager` e inyectarlos tanto en `get_technical_signal` como en la instanciación de la estrategia.
+- `tests/backtesting/test_parameter_injection.py`: Creé un test específico para verificar que la estrategia respeta los nuevos umbrales.
 ### Problemas encontrados:
-- Dificultad para instalar todas las dependencias (`pytest`) en el entorno de ejecución de tests. Se solucionó instalando `requirements.txt`.
-- Para la verificación visual (frontend) sin interacción manual, se inyectaron temporalmente datos falsos en `app.py` y se verificó con un script de Playwright.
+- La falta de dependencias (`pytest`, `pandas`, etc.) en el entorno inicial requirió instalación.
+- Confirmación de que `BacktestEngine` y `TiburonBot` no estaban propagando los parámetros optimizados correctamente.
 ### Ideas para próximas iteraciones:
-- Permitir configurar el umbral de alerta desde el propio Dashboard.
-- Enviar notificaciones de Telegram/Discord cuando la estabilidad caiga, no solo visualización en Dashboard.
+- Expandir la optimización adaptativa a otros parámetros "duros" en el sistema (ej. umbrales de volatilidad, multiplicadores de ATR).
+- Visualizar en el Dashboard qué parámetros específicos están activos para cada régimen.
 
-## Última Iteración: 2026-02-01
-### Tarea elegida: Adaptive Strategy Integration (Loop)
-### Razón de elección: Completar la funcionalidad "Adaptive Strategy Selection" (Item 55) que estaba implementada pero desconectada del bucle principal, y resolver el problema de datos obsoletos en el backtest.
-### Cambios realizados:
-- `src/backtesting/engine.py`: Se añadió verificación de frescura del archivo de datos (`data_freshness_hours`) y regeneración automática desde DB.
-- `src/config/manager.py`: Se añadieron métodos para gestionar intervalos y timestamps de optimización.
-- `src/learning/meta_agent.py`: Se implementó lógica `should_optimize_parameters` y se actualizó `optimize_strategy_parameters` para persistir el timestamp y usar el engine actualizado.
-- `src/main.py`: Se integró la llamada condicional en el ciclo `FULL`.
-- `tests/test_meta_agent.py`: Se actualizaron los tests para reflejar los nuevos argumentos y llamadas.
-- `tests/scripts/test_data_freshness.py`: Script temporal para verificar la lógica de regeneración de datos.
-### Problemas encontrados:
-- Los tests unitarios fallaron inicialmente porque `BacktestEngine` esperaba argumentos nuevos y los mocks devolvían diccionarios en lugar de tuplas para `optimize`.
-### Ideas para próximas iteraciones:
-- Ejecutar la optimización de parámetros en un hilo separado para no bloquear el bucle de trading principal durante la ejecución del algoritmo genético.
-- Permitir la configuración dinámica de los rangos de parámetros a optimizar.
+---
