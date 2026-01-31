@@ -1,5 +1,21 @@
 # Memoria de Iteraciones
 
+## Última Iteración: 2026-02-02 (7)
+### Tarea elegida: Database Index Optimization
+### Razón de elección:
+Identificada como Deuda Técnica necesaria para la escalabilidad. Tablas críticas como `trade_log` y `market_data` carecían de índices en columnas usadas frecuentemente (`timestamp`, `session_id`, `outcome`), lo que degradaría el rendimiento de `EchoAnalyzer` y el Dashboard a medida que crece el histórico.
+### Cambios realizados:
+- `src/database/manager.py`: Modificada `_create_tables` para añadir `CREATE INDEX IF NOT EXISTS` en `trade_log`, `market_data`, `trade_signatures` y `llm_analysis_logs`. Se aseguró que la creación de índices ocurra *después* de la migración de columnas para evitar errores de inicio.
+- `tests/database/test_indices.py`: Creado nuevo test unitario para verificar la existencia de índices y la ejecución correcta de queries.
+### Problemas encontrados:
+- Inicialmente coloqué la creación de índices antes de la migración de columnas, lo que habría causado un fallo si una columna indexada aún no existía. Detectado en revisión y corregido moviendo el bloque al final.
+- `pytest` no estaba instalado en el entorno de ejecución, se resolvió instalando dependencias.
+### Ideas para próximas iteraciones:
+- **Async FAISS Updates:** Mover la actualización de FAISS a un hilo separado.
+- **Regime-Specific PnL:** Filtrar PnL por régimen en el Dashboard.
+
+---
+
 ## Última Iteración: 2026-02-02 (6)
 ### Tarea elegida: EchoAnalyzer Efficiency Optimization
 ### Razón de elección:
@@ -80,7 +96,7 @@ Sugerida en la memoria anterior y alineada con mejorar la observabilidad del sis
 - El entorno de pruebas inicial no tenía `pandas` instalado, se resolvió reinstalando `requirements.txt`.
 - La verificación frontend requirió crear una base de datos dummy temporal para renderizar los gráficos, ya que no había datos reales.
 ### Ideas para próximas iteraciones:
-- **Event Markers on Charts:** Añadir marcadores en el gráfico de PnL que indiquen exactamente cuándo ocurrió una re-optimización.
+- **Event Markers on Charts:** Añadir marcadores en el gráfico de PnL que indiquen exactamente cuándo ocurrieron una re-optimización.
 - **Regime-Specific PnL:** Filtrar la curva de PnL para mostrar solo el rendimiento obtenido durante un régimen específico (actualmente es global).
 
 ---
