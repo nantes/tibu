@@ -163,6 +163,50 @@ elif page == "Agent Intelligence":
     else:
         st.info("No agent performance data available yet. Requires completed trades with LLM logs.")
 
+    # 4. Strategy Optimization Stability
+    st.subheader("Strategy Optimization Stability")
+
+    # Manually fetch optimized parameters using the public method
+    # Since there isn't a direct "get_all_optimized_parameters", we might need to iterate regimes
+    # or access the config dictionary directly if exposed, but standard getter is better.
+    # ConfigManager has get_optimized_parameters(regime), but we want all.
+    # Let's check if we can get the whole config or iterate known regimes.
+
+    regimes = ["Uptrend", "Downtrend", "Sideways"]
+    opt_data = []
+
+    for regime in regimes:
+        params = config.get_optimized_parameters(regime)
+        if params:
+            # Flatten dict
+            row = {"Regime": regime}
+            row.update(params)
+            # Rename _stability_score for display
+            if '_stability_score' in row:
+                row['Stability Score'] = row.pop('_stability_score')
+            else:
+                row['Stability Score'] = "N/A"
+            opt_data.append(row)
+
+    if opt_data:
+        df_opt = pd.DataFrame(opt_data)
+        st.dataframe(df_opt, use_container_width=True)
+
+        # Convert to numeric, coercing errors
+        df_opt['Stability Score Numeric'] = pd.to_numeric(df_opt['Stability Score'], errors='coerce')
+
+        if not df_opt['Stability Score Numeric'].dropna().empty:
+             fig_stab = px.bar(
+                df_opt,
+                x="Regime",
+                y="Stability Score Numeric",
+                title="Strategy Stability Score by Regime (Higher is Better)",
+                color="Regime"
+             )
+             st.plotly_chart(fig_stab, use_container_width=True)
+    else:
+        st.info("No optimized strategy parameters found.")
+
 elif page == "Oracle":
     st.header("Tiburon Oracle: The Shark Speaks")
     st.info("Ask questions about the system state, recent trades, or market analysis.")

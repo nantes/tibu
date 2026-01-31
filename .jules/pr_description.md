@@ -1,22 +1,22 @@
-## Stability-Adjusted Fitness for Genetic Optimizer
+## Visualización de Estabilidad de Optimización de Estrategia
 
 ### 🎯 Objetivo
-Reducir el riesgo de sobreajuste (overfitting) en la optimización de parámetros de estrategia. Al penalizar estrategias que funcionan bien en promedio pero que son muy volátiles entre diferentes periodos, fomentamos la robustez y consistencia a largo plazo.
+Habilitar la visualización de la métrica de "estabilidad" (fitness score) del optimizador de parámetros de estrategia en el Dashboard (página "Agent Intelligence"). Esto proporciona transparencia sobre la calidad y robustez de los parámetros evolucionados para cada régimen de mercado.
 
 ### 📝 Cambios Realizados
-- `src/backtesting/engine.py`: `BacktestEngine.run` ahora acepta argumentos opcionales `start_date` y `end_date` para ejecutar simulaciones en ventanas de tiempo específicas. Se añadió lógica de filtrado del DataFrame.
-- `src/learning/parameter_optimizer.py`: Se actualizó `StrategyParameterOptimizer` para implementar K-Fold Cross-Validation (con `n_folds=3` por defecto). La función de fitness ahora penaliza la desviación estándar de los resultados: `Fitness = Mean - (StdDev * stability_penalty)`.
-- `tests/learning/test_stability.py`: Nuevo test unitario que verifica matemáticamente que el sistema prefiere estrategias estables.
-- `tests/backtesting/test_engine.py`: Se actualizó para testear el filtrado por fechas y se corrigió un test obsoleto (`test_overrides`).
+- `src/learning/parameter_optimizer.py`: Se modificó el método `optimize` para retornar una tupla `(best_params, best_fitness)` en lugar de solo los parámetros.
+- `src/learning/meta_agent.py`: Se actualizó `optimize_strategy_parameters` para recibir la tupla y guardar el score de fitness como `_stability_score` dentro de los parámetros optimizados en `config.json`.
+- `tests/learning/test_integration_genetic.py`: Se actualizó el test de integración para manejar la nueva firma de retorno de `optimize`.
+- `src/dashboard/app.py`: Se añadió una nueva sección "Strategy Optimization Stability" en la página "Agent Intelligence" que lee, tabula y grafica los scores de estabilidad desde la configuración.
+- `requirements.txt`: Se añadieron `streamlit` y `plotly` como dependencias explícitas.
 
 ### 🧪 Testing
-- Se ejecutó `python -m pytest tests/learning/test_stability.py` para validar la lógica de penalización.
-- Se ejecutó `python -m pytest tests/backtesting/test_engine.py` para asegurar que el motor de backtest funciona correctamente con y sin fechas.
-- Se ejecutó `python -m pytest tests/learning/test_integration_genetic.py` para asegurar que no hubo regresiones en el flujo completo.
+- Se ejecutó `python -m pytest tests/learning/test_integration_genetic.py` para verificar que el cambio en la firma de `optimize` funciona correctamente y no rompe la integración.
+- Se verificó visualmente el dashboard utilizando un script de Playwright (`verify_dashboard.py`) que confirmó la presencia de la nueva sección "Strategy Optimization Stability".
+- Se comprobó que el código maneja correctamente la ausencia de scores (mostrando "N/A").
 
 ### ⚠️ Notas
-- El tiempo de optimización aumentará proporcionalmente al número de folds (x3 por defecto), pero la calidad de los parámetros encontrados debería ser superior.
+- Este cambio introduce un campo "oculto" (`_stability_score`) en `config.json` dentro de `optimized_parameters`. `BacktestEngine` ignora este campo extra, por lo que no afecta la lógica de trading.
 
 ### 🔗 Relacionado con
-- Technical Debt: Mejora de robustez de optimización.
-- Roadmap: Profitability Improvements (Adaptive Strategy Selection).
+- Mejoras Propias: Visualización de métricas internas en el Dashboard.

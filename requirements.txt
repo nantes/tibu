@@ -19,3 +19,5 @@ pytrends
 lxml
 anthropic
 google-genai
+streamlit
+plotly
