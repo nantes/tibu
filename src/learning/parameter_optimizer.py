@@ -32,9 +32,10 @@ class StrategyParameterOptimizer:
             "confluence_n_signals": (1, 3)
         }
 
-    def optimize(self, regime: str) -> Dict[str, int]:
+    def optimize(self, regime: str) -> Tuple[Dict[str, int], float]:
         """
         Runs the genetic optimization for a specific regime.
+        Returns (best_params, best_fitness).
         """
         self.current_regime = regime
         logger.info(f"Starting Parameter Optimization for regime '{regime}'...")
@@ -94,7 +95,7 @@ class StrategyParameterOptimizer:
             population = next_population
 
         logger.info(f"Optimization complete. Best Params: {best_individual} (Fitness: {best_fitness:.2f})")
-        return best_individual
+        return best_individual, best_fitness
 
     def _initialize_population(self) -> List[Dict[str, int]]:
         population = []

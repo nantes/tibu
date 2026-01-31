@@ -66,9 +66,10 @@ class TestIntegrationGenetic(unittest.TestCase):
         # Since data is random, trades might be rare.
         # But even if 0 trades, it returns metrics (-inf fitness or 0).
 
-        best_params = optimizer.optimize(regime="Uptrend")
+        best_params, best_fitness = optimizer.optimize(regime="Uptrend")
 
         self.assertIsInstance(best_params, dict)
+        self.assertIsInstance(best_fitness, float)
 
         # Check keys
         expected_keys = ["rsi_len", "sma_len", "bband_len", "confluence_n_signals"]
@@ -118,7 +119,7 @@ class TestIntegrationGenetic(unittest.TestCase):
 
         mock_engine.run.side_effect = side_effect_run
 
-        best_params = optimizer.optimize(regime="TestRegime")
+        best_params, best_fitness = optimizer.optimize(regime="TestRegime")
 
         # The best params should be the ones with the highest RSI length within the range (21)
         # Genetic algorithms are stochastic, so it might not find the GLOBAL optimum in 2 generations
