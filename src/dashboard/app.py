@@ -1,7 +1,9 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-from src.dashboard.data import get_trades_df, get_market_data_df, get_performance_metrics, get_llm_performance_metrics, get_strategy_parameter_history
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+from src.dashboard.data import get_trades_df, get_market_data_df, get_performance_metrics, get_llm_performance_metrics, get_strategy_parameter_history, get_cumulative_pnl_history
 from src.dashboard.utils import check_stability_and_alert
 from src.config.manager import ConfigManager
 from src.oracle.tiburon_oracle import TiburonOracle
@@ -262,11 +264,66 @@ elif page == "Agent Intelligence":
 
         if param_cols:
              st.markdown(f"**Parameter Values over Time ({evo_regime})**")
-             # Melt the dataframe for px.line with color
-             df_melted = df_evo.melt(id_vars=['datetime'], value_vars=param_cols, var_name='Parameter', value_name='Value')
 
+             # 1. General Evolution Chart (All parameters)
+             df_melted = df_evo.melt(id_vars=['datetime'], value_vars=param_cols, var_name='Parameter', value_name='Value')
              fig_evo = px.line(df_melted, x='datetime', y='Value', color='Parameter', title=f"Evolution of Strategy Parameters ({evo_regime})", markers=True)
              st.plotly_chart(fig_evo, use_container_width=True)
+
+             # 2. Correlation with PnL (Dual Axis)
+             st.markdown("### 📊 Correlation: Parameters vs PnL Impact")
+             st.info("Analyze how parameter changes align with the system's profitability curve.")
+
+             col_sel1, col_sel2 = st.columns([1, 3])
+             with col_sel1:
+                selected_param = st.selectbox("Select Parameter to Correlate", param_cols, key="pnl_param_corr")
+
+             # Fetch PnL History
+             # We fetch generally, but we could filter by timeframe if needed.
+             # PnL is global, not per regime (unless we stored regime in PnL, which we do in trade_log, but for simplicity we look at global equity)
+             df_pnl = get_cumulative_pnl_history()
+
+             if not df_pnl.empty and selected_param:
+                 # Create Dual-Axis Chart
+                 fig_corr = make_subplots(specs=[[{"secondary_y": True}]])
+
+                 # Add Parameter Trace (Step Line)
+                 fig_corr.add_trace(
+                     go.Scatter(
+                         x=df_evo['datetime'],
+                         y=df_evo[selected_param],
+                         name=f"{selected_param} (Left)",
+                         mode='lines+markers',
+                         line=dict(shape='hv', width=3),
+                         marker=dict(size=8)
+                     ),
+                     secondary_y=False,
+                 )
+
+                 # Add PnL Trace (Continuous Line)
+                 fig_corr.add_trace(
+                     go.Scatter(
+                         x=df_pnl['datetime'],
+                         y=df_pnl['cumulative_pnl'],
+                         name="Cumulative PnL (Right)",
+                         mode='lines',
+                         line=dict(color='green', width=2, dash='dot')
+                     ),
+                     secondary_y=True,
+                 )
+
+                 # Layout Updates
+                 fig_corr.update_layout(
+                     title_text=f"Correlation: {selected_param} vs Cumulative PnL",
+                     hovermode="x unified"
+                 )
+                 fig_corr.update_xaxes(title_text="Date")
+                 fig_corr.update_yaxes(title_text=selected_param, secondary_y=False)
+                 fig_corr.update_yaxes(title_text="Cumulative PnL (Multiplier)", secondary_y=True)
+
+                 st.plotly_chart(fig_corr, use_container_width=True)
+             else:
+                 st.warning("Not enough trade data to display PnL correlation.")
 
         # Plot Stability Score Evolution
         if 'score' in df_evo.columns:
