@@ -27,3 +27,21 @@
 - Falta de persistencia histórica del índice Fear & Greed en la base de datos, lo que obligó a usar un valor por defecto (50) en los datos regenerados. Se documentó como nueva deuda técnica.
 ### Ideas para próximas iteraciones:
 - Añadir tabla o columna para historizar Fear & Greed y mejorar la fidelidad del backtest.
+
+---
+
+## Última Iteración: 2026-02-07 (2)
+### Tarea elegida: Fear & Greed Historical Persistence
+### Razón de elección: Resolver la deuda técnica identificada en la iteración anterior para mejorar la fidelidad del backtesting y la optimización de estrategias que dependen del sentimiento de mercado.
+### Cambios realizados:
+- `src/fear_greed/fetcher.py`: Implementada la función `get_fear_and_greed_history` para obtener datos históricos de la API.
+- `src/database/manager.py`: Añadida la columna `fear_greed_index` a la tabla `market_data` y actualizada la lógica de `save_timeseries_data` para fusionar y persistir el historial de F&G.
+- `src/main.py`: Integrada la llamada a `get_fear_and_greed_history` en el bucle principal y su paso a `save_timeseries_data`.
+- `src/backtesting/engine.py`: Actualizado `_generate_data_from_db` para utilizar la columna `fear_greed_index` almacenada en lugar de un valor estático por defecto.
+- `tests/test_fng_persistence.py`: Creado test de integración para verificar la correcta persistencia y fusión de datos.
+- `tests/backtesting/test_data_generation.py`: Creado test unitario para verificar que el motor de backtest genera correctamente el CSV con los datos de F&G.
+### Problemas encontrados:
+- Problemas iniciales con `pytest` no encontrando módulos debido a discrepancias en el entorno virtual, resuelto invocando `python -m pytest`.
+- Problemas al mockear `ConfigManager` en los tests debido a su naturaleza Singleton, resuelto parcheando métodos de instancia en lugar de la clase.
+### Ideas para próximas iteraciones:
+- Implementar un script de backfill para poblar datos históricos de F&G en registros antiguos si es necesario.

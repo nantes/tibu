@@ -44,7 +44,7 @@ from src.signals.vision import get_vision_signal
 from src.signals.satellite import SatelliteAnalyzer
 from src.signals.whale_alert import WhaleAlertAnalyzer
 from src.signals.llm_analysis import LLMAnalyzer
-from src.fear_greed.fetcher import get_fear_and_greed_index
+from src.fear_greed.fetcher import get_fear_and_greed_index, get_fear_and_greed_history
 from src.signals.fear_greed import get_fear_greed_signal
 from src.onchain.analyzer import analyze_onchain_data
 from src.volatility.analyzer import get_normalized_atr, get_volatility_signal
@@ -286,7 +286,7 @@ class TiburonBot:
         logger.info("--- Ciclo ligero completado. El depredador sigue acechando. ---")
         logger.debug("TiburonBot.run_light_cycle completed successfully.")
 
-    def _run_analysis_cycle(self, target_slug: str, pre_fetched_data: dict = None) -> bool:
+    def _run_analysis_cycle(self, target_slug: str, pre_fetched_data: dict = None, fear_greed_history: list = None) -> bool:
         """
         Runs a single, complete analysis and trading cycle for a specific asset.
         Returns:
@@ -417,7 +417,7 @@ class TiburonBot:
             fused_sentiment_score = raw_sentiment_signal.get('fused_score', 0.0) if isinstance(raw_sentiment_signal, dict) else raw_sentiment_signal
             # NOTE: DB logging might need adjustment if all_data doesn't exactly match Santiment structure in Intraday mode
             # But we keep it as is for now since Santiment data is still fetched.
-            save_timeseries_data(mexc_symbol, all_data, fused_sentiment_score)
+            save_timeseries_data(mexc_symbol, all_data, fused_sentiment_score, fear_greed_history=fear_greed_history)
         
         onchain_metrics = analyze_onchain_data(all_data)
         signals['onchain'] = get_onchain_signal(onchain_metrics)
@@ -721,12 +721,15 @@ class TiburonBot:
                         logger.info("Fetching batch metrics for all targets...")
                         batch_data = get_batch_metrics(target_slugs)
 
+                        logger.info("Fetching Fear & Greed history...")
+                        fng_history = get_fear_and_greed_history(limit=300)
+
                         failure_count = 0
                         total_assets = len(target_slugs)
 
                         for slug in target_slugs:
                              try:
-                                 success = self._run_analysis_cycle(slug, pre_fetched_data=batch_data.get(slug))
+                                 success = self._run_analysis_cycle(slug, pre_fetched_data=batch_data.get(slug), fear_greed_history=fng_history)
                                  if not success:
                                      failure_count += 1
                              except Exception as e:

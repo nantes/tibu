@@ -168,8 +168,10 @@ class BacktestEngine:
                 else:
                     df['funding_rates_aggregated'] = 0
 
-                # Default Fear & Greed if missing
-                if 'fear_greed' not in df.columns:
+                # Map Fear & Greed from DB column
+                if 'fear_greed_index' in df.columns:
+                    df['fear_greed'] = df['fear_greed_index'].fillna(50)
+                elif 'fear_greed' not in df.columns:
                     df['fear_greed'] = 50
 
                 # Ecosystem: ethereum_close

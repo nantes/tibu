@@ -38,6 +38,7 @@ def _create_tables(conn):
             exchange_outflow REAL,
             whale_tx_100k REAL,
             whale_tx_1m REAL,
+            fear_greed_index REAL,
             UNIQUE(timestamp, symbol)
         )
     """)
@@ -110,7 +111,7 @@ def _create_tables(conn):
     for table, columns in {
         "trade_log": ["echo", "ecosystem", "vision", "llm", "symbol", "session_id", "exit_price", "pnl_percent"],
         "trade_signatures": ["echo_signal", "ecosystem_signal", "vision_signal", "llm_signal"],
-        "market_data": ["whale_tx_100k", "whale_tx_1m"]
+        "market_data": ["whale_tx_100k", "whale_tx_1m", "fear_greed_index"]
     }.items():
         for col in columns:
             try:
@@ -149,9 +150,16 @@ def initialize_database(db_path: str = DB_FILE, connection: sqlite3.Connection =
             _create_tables(conn)
     logger.debug(f"{__name__}.initialize_database completed.")
 
-def save_timeseries_data(symbol: str, data: dict, vader_score: float, db_file: str = DB_FILE):
+def save_timeseries_data(symbol: str, data: dict, vader_score: float, fear_greed_history: list = None, db_file: str = DB_FILE):
     """
     Processes and saves the complete timeseries data into the database.
+
+    Args:
+        symbol: The asset symbol (e.g., BTCUSDT).
+        data: Dictionary containing timeseries data (OHLCV, etc.).
+        vader_score: The current fused sentiment score.
+        fear_greed_history: Optional list of dictionaries [{'timestamp': int, 'value': int}] for Fear & Greed Index.
+        db_file: Path to the database file.
     """
     logger.debug(f"Executing {__name__}.save_timeseries_data for symbol {symbol}...")
     if not data or not data.get('ohlcv'):
@@ -204,6 +212,36 @@ def save_timeseries_data(symbol: str, data: dict, vader_score: float, db_file: s
         'whale_1m': 'whale_tx_1m'
     }, inplace=True)
 
+    # Process Fear & Greed History if provided
+    if fear_greed_history:
+        try:
+            fng_df = pd.DataFrame(fear_greed_history)
+            if not fng_df.empty and 'timestamp' in fng_df.columns and 'value' in fng_df.columns:
+                # Convert F&G timestamp (unix int) to datetime
+                fng_df['datetime'] = pd.to_datetime(fng_df['timestamp'], unit='s')
+
+                # We normalize both to date to join, assuming daily F&G
+                fng_df['date'] = fng_df['datetime'].dt.date
+                merged_df['date'] = merged_df.index.date
+
+                # Prepare F&G for merge: keep date and value, rename value
+                fng_to_merge = fng_df[['date', 'value']].rename(columns={'value': 'fear_greed_index'})
+                # Drop duplicates just in case
+                fng_to_merge = fng_to_merge.drop_duplicates(subset=['date'])
+
+                # Merge
+                merged_df = merged_df.reset_index().merge(fng_to_merge, on='date', how='left').set_index('datetime')
+
+                # Cleanup
+                if 'date' in merged_df.columns:
+                    merged_df.drop(columns=['date'], inplace=True)
+            else:
+                 merged_df['fear_greed_index'] = None
+        except Exception as e:
+            logger.error(f"Error merging Fear & Greed history: {e}")
+            merged_df['fear_greed_index'] = None
+    else:
+        merged_df['fear_greed_index'] = None
 
     # Prepare data for insertion
     merged_df['timestamp'] = (merged_df.index.astype(int) / 10**9).astype(int)
@@ -213,7 +251,8 @@ def save_timeseries_data(symbol: str, data: dict, vader_score: float, db_file: s
         'sentiment_santiment', 'sentiment_vader', 'onchain_netflow',
         'derivatives_open_interest', 'funding_rate', 'social_volume',
         'exchange_inflow', 'exchange_outflow',
-        'whale_tx_100k', 'whale_tx_1m'
+        'whale_tx_100k', 'whale_tx_1m',
+        'fear_greed_index'
     ]
 
     for col in db_columns:
@@ -226,7 +265,7 @@ def save_timeseries_data(symbol: str, data: dict, vader_score: float, db_file: s
         cursor = conn.cursor()
         for _, row in final_df.iterrows():
             cursor.execute("""
-                INSERT OR IGNORE INTO market_data VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT OR IGNORE INTO market_data VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, tuple(row))
         conn.commit()
     logger.info(f"DB Manager: Saved {len(final_df)} rows of timeseries data for {symbol}.")
