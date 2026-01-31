@@ -289,9 +289,10 @@ ollama pull llama3
 55. **Adaptive Strategy Selection (Parameters):** Se implementó `StrategyParameterOptimizer` en `src/learning/parameter_optimizer.py` y se integró en `MetaAgent`. Ahora el sistema puede evolucionar no solo los pesos, sino también los parámetros de los indicadores técnicos (ej. `rsi_len`, `sma_len`) mediante algoritmos genéticos y backtesting simulado. Se actualizó `BacktestEngine` para pre-cargar datos y mejorar el rendimiento de la optimización.
 56. **Backtest Data Self-Healing:** Se implementó el método `_generate_data_from_db` en `BacktestEngine` (`src/backtesting/engine.py`). Si el archivo de datos históricos (`data/master_ocean.csv`) no existe, el motor ahora es capaz de regenerarlo automáticamente extrayendo y procesando datos de `data/tiburon_lair.db`, asegurando la continuidad de las operaciones de optimización y backtesting sin intervención manual.
 57. **Fear & Greed Historical Persistence:** Se implementó la persistencia histórica del índice Fear & Greed en la tabla `market_data` (`src/database/manager.py`) y la lógica de recuperación (`src/fear_greed/fetcher.py`). El motor de backtest (`src/backtesting/engine.py`) ahora utiliza estos datos históricos en lugar de un valor por defecto, mejorando significativamente la fidelidad de las simulaciones que dependen del sentimiento de mercado.
+58. **Fear & Greed Backfill Script:** Implementado `src/scripts/backfill_fng.py` para poblar datos históricos faltantes del índice Fear & Greed en la tabla `market_data`. El script mapea timestamps a fechas UTC y consulta la historia completa de F&G para actualizar registros nulos, asegurando integridad de datos para backtesting.
 
 ### 🛠️ Technical Debt
-*   **Legacy Data in Market Data:** Las filas antiguas en `market_data` tendrán `NULL` en `fear_greed_index`. Se podría implementar un script de backfill único si se requiere historia profunda inmediata.
+*   **Legacy Data in Market Data:** (Resuelto) Se implementó el script de backfill.
 
 ### 🚀 Future Roadmap (Profitability Improvements)
 *   **Adaptive Strategy Selection (Logic):** Expandir el Meta-Agent para que pueda sugerir cambios en la lógica de decisión, no solo parámetros y pesos.
