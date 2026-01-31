@@ -2,6 +2,7 @@ import sqlite3
 import pandas as pd
 import logging
 import os
+import time
 from datetime import datetime, timedelta, timezone
 from src.config.manager import ConfigManager
 from src.learning.genetic import GeneticOptimizer
@@ -277,6 +278,20 @@ class MetaAgent:
         else:
             logger.info("Meta-Agent: Strategy Optimization complete. No changes required.")
 
+    def should_optimize_parameters(self) -> bool:
+        """
+        Checks if it's time to run the strategy parameter optimization.
+        """
+        last_run = self.config_manager.get_last_parameter_optimization_timestamp()
+        interval_hours = self.config_manager.get_parameter_optimization_interval_hours()
+
+        # If never run (0.0), run it.
+        if last_run == 0.0:
+            return True
+
+        elapsed_hours = (time.time() - last_run) / 3600
+        return elapsed_hours >= interval_hours
+
     def optimize_strategy_parameters(self):
         """
         Periodically runs a genetic algorithm to optimize strategy parameters (e.g. RSI length)
@@ -284,17 +299,14 @@ class MetaAgent:
         """
         logger.info("Meta-Agent: Starting Strategy Parameter Optimization Protocol...")
 
-        # Determine data path. Using a default for now or should be configurable.
-        # Assuming we can use the same data file as backtesting usually does.
-        # Ideally, this file should be updated with recent data.
+        # Determine data path.
         data_path = "data/master_ocean.csv"
 
-        if not os.path.exists(data_path):
-             logger.warning(f"Meta-Agent: Data file {data_path} not found. Skipping parameter optimization. ensure 'data/master_ocean.csv' exists.")
-             return
-
+        # We rely on BacktestEngine's new freshness check to regenerate data if needed
         # Use in-memory DB for the temporary backtest environment to avoid locking main DB
-        backtest_engine = BacktestEngine(data_path=data_path, db_path=":memory:")
+        # Set data freshness to 24h (or match optimization interval)
+        freshness = self.config_manager.get_parameter_optimization_interval_hours()
+        backtest_engine = BacktestEngine(data_path=data_path, db_path=":memory:", data_freshness_hours=freshness)
 
         optimizer = StrategyParameterOptimizer(
             backtest_engine,
@@ -317,14 +329,13 @@ class MetaAgent:
                     # Inject stability score into params for observability
                     best_params['_stability_score'] = round(best_fitness, 4)
 
-                    # Compare with current? The optimizer returns the best found.
-                    # We might want to check if it's better than current, but optimizer starts with random pop.
-                    # Ideally optimizer should include current params in population.
-                    # But for now, we trust the evolution.
                     self.config_manager.save_optimized_parameters(regime, best_params)
                     logger.info(f"Meta-Agent: Saved optimized parameters for {regime}: {best_params} (Score: {best_fitness:.4f})")
             except Exception as e:
                 logger.error(f"Meta-Agent: Error optimizing parameters for {regime}: {e}", exc_info=True)
+
+        # Update timestamp
+        self.config_manager.save_last_parameter_optimization_timestamp(time.time())
 
 if __name__ == "__main__":
     # Test run
