@@ -308,9 +308,10 @@ ollama pull llama3
 72. **Parameter vs PnL Correlation (Observability):** Se añadió al Dashboard (`src/dashboard/app.py`) un gráfico de doble eje para correlacionar la evolución de parámetros de estrategia con el PnL acumulado. Esto permite visualizar el impacto de los cambios adaptativos en la rentabilidad del sistema. Incluye función `get_cumulative_pnl_history` en `src/dashboard/data.py` y tests de integración.
 73. **Event Markers on PnL Charts (Causality):** Se mejoró el gráfico de correlación en el Dashboard (`src/dashboard/app.py`) añadiendo líneas verticales (Event Markers) que indican visualmente cuándo ocurrieron los eventos de optimización. Esto facilita analizar la causalidad entre cambios de parámetros y cambios en la pendiente de la curva de PnL. Se refactorizó la lógica de gráficos a `src/dashboard/charts.py` y se añadieron tests unitarios.
 74. **Annotated Tooltips for Event Markers:** Se mejoró la visualización de la evolución de parámetros en el Dashboard (`src/dashboard/charts.py`). Ahora, al pasar el cursor sobre los marcadores de eventos de optimización, se muestra un tooltip detallado que lista exactamente qué parámetros cambiaron y en qué magnitud (diff), facilitando el análisis de causalidad.
+75. **System Health Monitoring (Observability):** Se implementó un sistema de monitoreo de salud en el Dashboard (`src/dashboard/app.py`) respaldado por la tabla `system_metrics` en la base de datos. Permite visualizar el uso de CPU, Memoria y tiempos de ejecución de ciclos en tiempo real, mejorando la capacidad de diagnóstico de escalabilidad y estabilidad del sistema.
 
 ### 🛠️ Technical Debt
-*   **Legacy Data in Market Data:** (Resuelto) Se implementó el script de backfill.
+*   **EchoAnalyzer Efficiency:** `refresh_cache` se llama incondicionalmente en cada ciclo por activo en `src/main.py`, lo que reconstruye el índice FAISS innecesariamente (O(N) * Assets). Debe refactorizarse para actualizarse solo cuando se cierra una operación real.
 
 ### 🚀 Future Roadmap (Profitability Improvements)
 *   **Adaptive Strategy Selection (Logic):** Expandir el Meta-Agent para que pueda sugerir cambios en la lógica de decisión, no solo parámetros y pesos.

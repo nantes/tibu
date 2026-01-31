@@ -118,6 +118,18 @@ def _create_tables(conn):
         )
     """)
 
+    # System Health Metrics
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS system_metrics (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            timestamp INTEGER,
+            cpu_percent REAL,
+            memory_mb REAL,
+            context TEXT,
+            execution_time REAL
+        )
+    """)
+
     # --- MIGRACIÓN DE COLUMNAS (Para DBs existentes) ---
     for table, columns in {
         "trade_log": ["echo", "ecosystem", "vision", "llm", "symbol", "session_id", "exit_price", "pnl_percent"],
@@ -376,3 +388,20 @@ def save_strategy_parameters(regime: str, params: dict, score: float, db_file: s
         """, (timestamp, regime, params_json, score))
         conn.commit()
     logger.debug(f"Saved optimized parameters for {regime} (Score: {score}).")
+
+
+def save_system_metrics(cpu_percent: float, memory_mb: float, context: str, execution_time: float = None, db_file: str = DB_FILE):
+    """
+    Saves system performance metrics to the database.
+    """
+    timestamp = int(time.time())
+    try:
+        with sqlite3.connect(db_file) as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                INSERT INTO system_metrics (timestamp, cpu_percent, memory_mb, context, execution_time)
+                VALUES (?, ?, ?, ?, ?)
+            """, (timestamp, cpu_percent, memory_mb, context, execution_time))
+            conn.commit()
+    except Exception as e:
+        logger.error(f"Error saving system metrics: {e}")

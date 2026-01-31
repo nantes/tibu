@@ -3,7 +3,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
-from src.dashboard.data import get_trades_df, get_market_data_df, get_performance_metrics, get_llm_performance_metrics, get_strategy_parameter_history, get_cumulative_pnl_history
+from src.dashboard.data import get_trades_df, get_market_data_df, get_performance_metrics, get_llm_performance_metrics, get_strategy_parameter_history, get_cumulative_pnl_history, get_system_metrics
 from src.dashboard.utils import check_stability_and_alert
 from src.dashboard.charts import create_parameter_pnl_correlation_chart
 from src.config.manager import ConfigManager
@@ -14,7 +14,7 @@ st.set_page_config(page_title="TIBURÓN-01 Dashboard", layout="wide")
 st.title("TIBURÓN-01: Autonomous Architect Dashboard")
 
 # Sidebar
-page = st.sidebar.selectbox("Navigation", ["Overview", "Performance", "Market Data", "Agent Intelligence", "Oracle"])
+page = st.sidebar.selectbox("Navigation", ["Overview", "Performance", "Market Data", "Agent Intelligence", "System Health", "Oracle"])
 
 # Refresh button
 if st.sidebar.button("Refresh Data"):
@@ -299,6 +299,68 @@ elif page == "Agent Intelligence":
 
     else:
         st.info(f"No optimization history found for regime '{evo_regime}'.")
+
+elif page == "System Health":
+    st.header("System Health & Observability")
+
+    df_metrics = get_system_metrics(limit=1000)
+
+    if not df_metrics.empty:
+        # 1. KPI Cards (Current Status)
+        latest = df_metrics.iloc[-1]
+
+        # Calculate Averages for Summary
+        full_cycles = df_metrics[df_metrics['context'] == 'Full Cycle']
+        avg_full_cycle_time = full_cycles['execution_time'].mean() if not full_cycles.empty else 0
+
+        col1, col2, col3 = st.columns(3)
+        col1.metric("Current CPU Usage", f"{latest['cpu_percent']:.1f}%")
+        col2.metric("Current Memory", f"{latest['memory_mb']:.0f} MB")
+        col3.metric("Avg Full Cycle Time", f"{avg_full_cycle_time:.2f} s")
+
+        st.markdown("---")
+
+        # 2. Resource Usage Chart (Dual Axis)
+        st.subheader("Resource Usage Over Time")
+        fig_res = make_subplots(specs=[[{"secondary_y": True}]])
+
+        fig_res.add_trace(
+            go.Scatter(x=df_metrics['datetime'], y=df_metrics['cpu_percent'], name="CPU %", line=dict(color='firebrick')),
+            secondary_y=False
+        )
+        fig_res.add_trace(
+            go.Scatter(x=df_metrics['datetime'], y=df_metrics['memory_mb'], name="Memory (MB)", line=dict(color='royalblue')),
+            secondary_y=True
+        )
+
+        fig_res.update_layout(
+            title_text="CPU vs Memory Usage",
+            xaxis_title="Time",
+            yaxis_title="CPU %",
+            yaxis2_title="Memory (MB)"
+        )
+        st.plotly_chart(fig_res, use_container_width=True)
+
+        # 3. Execution Time Chart
+        st.subheader("Cycle Execution Duration")
+
+        # We can color by context to distinguish Full Cycle from Asset Analysis
+        fig_time = px.scatter(
+            df_metrics,
+            x='datetime',
+            y='execution_time',
+            color='context',
+            title="Execution Time Distribution by Context",
+            labels={'execution_time': 'Duration (seconds)', 'context': 'Operation Type'}
+        )
+        # Add a trendline if possible, but scatter is good for identifying outliers
+        st.plotly_chart(fig_time, use_container_width=True)
+
+        with st.expander("View Raw System Logs"):
+            st.dataframe(df_metrics.sort_values('datetime', ascending=False), use_container_width=True)
+
+    else:
+        st.info("No system metrics available yet. Run the bot to generate telemetry.")
 
 elif page == "Oracle":
     st.header("Tiburon Oracle: The Shark Speaks")
