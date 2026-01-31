@@ -21,6 +21,7 @@ def test_initialization(mock_backtest_engine):
 
 def test_evaluate_fitness(mock_backtest_engine):
     optimizer = StrategyParameterOptimizer(mock_backtest_engine)
+    optimizer.current_regime = "Uptrend"
     params = {"rsi_len": 14}
 
     # Positive return
@@ -29,6 +30,13 @@ def test_evaluate_fitness(mock_backtest_engine):
         "max_drawdown": 5.0 # 5% -> 0.05
     }
     score = optimizer._evaluate_fitness(params)
+
+    # Assert run was called with correct overrides
+    mock_backtest_engine.run.assert_called_with(
+        strategy_params_overrides={"Uptrend": params},
+        learning_enabled=False
+    )
+
     # Score = 10 * (1 - 0.05) = 9.5
     assert score == 9.5
 

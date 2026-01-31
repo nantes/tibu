@@ -20,6 +20,7 @@ class StrategyParameterOptimizer:
         self.mutation_rate = mutation_rate
         self.crossover_rate = crossover_rate
         self.elite_size = elite_size
+        self.current_regime = None
 
         # Parameter Ranges
         self.param_ranges = {
@@ -33,6 +34,7 @@ class StrategyParameterOptimizer:
         """
         Runs the genetic optimization for a specific regime.
         """
+        self.current_regime = regime
         logger.info(f"Starting Parameter Optimization for regime '{regime}'...")
 
         # 1. Initialize Population
@@ -107,7 +109,9 @@ class StrategyParameterOptimizer:
         Score = Total Return * (1 - Max Drawdown)
         """
         # Run backtest with overrides
-        results = self.backtest_engine.run(strategy_params_overrides=params, learning_enabled=False)
+        # We must wrap the parameters in a dict keyed by the regime, so BacktestConfigManager detects it properly
+        overrides = {self.current_regime: params} if self.current_regime else params
+        results = self.backtest_engine.run(strategy_params_overrides=overrides, learning_enabled=False)
 
         if not results:
             return -float('inf')
