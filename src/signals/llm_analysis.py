@@ -289,10 +289,20 @@ class LLMAnalyzer:
 
     def _generate_risk_analysis_prompt(self, context_data: dict) -> str:
         """
-        Agent 1: Risk Manager (Paranoid).
-        Focuses purely on downside risks, technical breakdowns, and bearish signals.
+        Agent 1: Risk Manager (Adaptive).
+        Focuses on risks, with style adapted by optimizer (Paranoid vs Rational).
         """
-        template_str = self.config_manager.get_prompt("risk_analyst")
+        regime = context_data.get('regime')
+        optimized_params = self.config_manager.get_optimized_parameters(regime) if regime else {}
+        style = optimized_params.get("risk_analyst_style", "paranoid")
+
+        prompt_key = f"risk_analyst_{style}"
+        template_str = self.config_manager.get_prompt(prompt_key)
+
+        if not template_str:
+            logger.warning(f"Prompt key '{prompt_key}' not found. Falling back to default 'risk_analyst'.")
+            template_str = self.config_manager.get_prompt("risk_analyst")
+
         params = {
             'asset': context_data.get('asset', 'el activo'),
             'regime': context_data.get('regime', 'Desconocido'),
@@ -308,10 +318,20 @@ class LLMAnalyzer:
 
     def _generate_opportunity_analysis_prompt(self, context_data: dict) -> str:
         """
-        Agent 2: Growth Analyst (Degen/Aggressive).
-        Focuses purely on upside potential, breakouts, and bullish catalysts.
+        Agent 2: Growth Analyst (Adaptive).
+        Focuses on upside potential, with style adapted by optimizer (Aggressive vs Sustainable).
         """
-        template_str = self.config_manager.get_prompt("growth_analyst")
+        regime = context_data.get('regime')
+        optimized_params = self.config_manager.get_optimized_parameters(regime) if regime else {}
+        style = optimized_params.get("growth_analyst_style", "aggressive")
+
+        prompt_key = f"growth_analyst_{style}"
+        template_str = self.config_manager.get_prompt(prompt_key)
+
+        if not template_str:
+            logger.warning(f"Prompt key '{prompt_key}' not found. Falling back to default 'growth_analyst'.")
+            template_str = self.config_manager.get_prompt("growth_analyst")
+
         params = {
             'asset': context_data.get('asset', 'el activo'),
             'regime': context_data.get('regime', 'Desconocido'),
