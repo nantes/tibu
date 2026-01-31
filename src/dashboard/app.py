@@ -3,13 +3,14 @@ import pandas as pd
 import plotly.express as px
 from src.dashboard.data import get_trades_df, get_market_data_df, get_performance_metrics, get_llm_performance_metrics
 from src.config.manager import ConfigManager
+from src.oracle.tiburon_oracle import TiburonOracle
 
 st.set_page_config(page_title="TIBURÓN-01 Dashboard", layout="wide")
 
 st.title("TIBURÓN-01: Autonomous Architect Dashboard")
 
 # Sidebar
-page = st.sidebar.selectbox("Navigation", ["Overview", "Performance", "Market Data", "Agent Intelligence"])
+page = st.sidebar.selectbox("Navigation", ["Overview", "Performance", "Market Data", "Agent Intelligence", "Oracle"])
 
 # Refresh button
 if st.sidebar.button("Refresh Data"):
@@ -161,3 +162,36 @@ elif page == "Agent Intelligence":
 
     else:
         st.info("No agent performance data available yet. Requires completed trades with LLM logs.")
+
+elif page == "Oracle":
+    st.header("Tiburon Oracle: The Shark Speaks")
+    st.info("Ask questions about the system state, recent trades, or market analysis.")
+
+    # Initialize chat history
+    if "messages" not in st.session_state:
+        st.session_state.messages = []
+
+    # Display chat messages from history on app rerun
+    for message in st.session_state.messages:
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
+
+    # React to user input
+    if prompt := st.chat_input("Ask the Oracle..."):
+        # Display user message in chat message container
+        st.chat_message("user").markdown(prompt)
+        # Add user message to chat history
+        st.session_state.messages.append({"role": "user", "content": prompt})
+
+        with st.chat_message("assistant"):
+            with st.spinner("The Shark is thinking..."):
+                try:
+                    oracle = TiburonOracle()
+                    response = oracle.ask(prompt)
+                    st.markdown(response)
+                except Exception as e:
+                    st.error(f"Error consulting Oracle: {e}")
+                    response = f"Error: {e}"
+
+        # Add assistant response to chat history
+        st.session_state.messages.append({"role": "assistant", "content": response})
