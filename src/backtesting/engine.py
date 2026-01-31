@@ -61,7 +61,9 @@ class BacktestConfigManager(ConfigManager):
     def get_optimized_parameters(self, regime: str) -> dict:
         # Check for overrides
         if "optimized_parameters" in self._overrides:
-            return self._overrides["optimized_parameters"].get(regime, {})
+            overrides = self._overrides["optimized_parameters"]
+            if regime in overrides:
+                return overrides[regime]
         return self._real_config.get_optimized_parameters(regime)
 
     def __getattr__(self, name):
