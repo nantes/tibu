@@ -76,6 +76,30 @@ class TestTiburonOracle(unittest.TestCase):
         self.assertEqual(summary['win_rate'], 50.0)
         self.assertEqual(summary['total_pnl_percent'], 1.0)
 
+    @patch('src.oracle.tiburon_oracle.sqlite3.connect')
+    @patch('src.oracle.tiburon_oracle.pd.read_sql_query')
+    def test_get_recent_llm_logs(self, mock_read_sql, mock_connect):
+        # Setup mock data
+        mock_df = pd.DataFrame([{
+            'timestamp': 1234567890,
+            'provider': 'ollama',
+            'model': 'llama3',
+            'role': 'risk_analyst',
+            'output': 'Risk high.'
+        }])
+        mock_read_sql.return_value = mock_df
+
+        # Mock cursor
+        mock_conn = MagicMock()
+        mock_cursor = MagicMock()
+        mock_cursor.fetchone.return_value = ("llm_analysis_logs",)
+        mock_conn.cursor.return_value = mock_cursor
+        mock_connect.return_value.__enter__.return_value = mock_conn
+
+        logs = self.oracle._get_recent_llm_logs()
+        self.assertEqual(len(logs), 1)
+        self.assertEqual(logs[0]['role'], 'risk_analyst')
+
     def test_ask(self):
         # Mock LLM response
         expected_answer = "The last trade was a WIN."
@@ -85,6 +109,7 @@ class TestTiburonOracle(unittest.TestCase):
         self.oracle._get_recent_trades = MagicMock(return_value=[])
         self.oracle._get_market_snapshot = MagicMock(return_value={})
         self.oracle._get_performance_summary = MagicMock(return_value={})
+        self.oracle._get_recent_llm_logs = MagicMock(return_value=[])
 
         answer = self.oracle.ask("What was the last trade?")
 
