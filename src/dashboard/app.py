@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 from src.dashboard.data import get_trades_df, get_market_data_df, get_performance_metrics, get_llm_performance_metrics
+from src.dashboard.utils import check_stability_and_alert
 from src.config.manager import ConfigManager
 from src.oracle.tiburon_oracle import TiburonOracle
 
@@ -194,6 +195,9 @@ elif page == "Agent Intelligence":
 
         # Convert to numeric, coercing errors
         df_opt['Stability Score Numeric'] = pd.to_numeric(df_opt['Stability Score'], errors='coerce')
+
+        # Check for low stability and alert
+        check_stability_and_alert(df_opt)
 
         if not df_opt['Stability Score Numeric'].dropna().empty:
              fig_stab = px.bar(
