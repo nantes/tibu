@@ -1,27 +1,14 @@
-## Tiburon Oracle: Interfaz de Consulta en Lenguaje Natural
+## Tiburon Oracle Persona Injection
 
 ### 🎯 Objetivo
-Implementar "Tiburon Oracle", un módulo que permite realizar consultas en lenguaje natural sobre el estado del sistema, operaciones recientes y datos de mercado, proporcionando respuestas precisas y basadas en datos ("precisión quirúrgica") utilizando el motor LLM existente.
+Dotar al Oráculo de TIBURÓN-01 de una personalidad distintiva alineada con la identidad del sistema: un tiburón financiero obsesionado con la acumulación y la eficiencia, que detesta perder dinero.
 
 ### 📝 Cambios Realizados
-- `src/oracle/tiburon_oracle.py`: Nueva clase `TiburonOracle` que:
-    - Recupera contexto quirúrgico de `trade_log` (últimas 10 operaciones) y `market_data` (snapshot actual).
-    - Calcula métricas de rendimiento en tiempo real.
-    - Construye un prompt especializado para el LLM que fuerza respuestas basadas estrictamente en los datos proporcionados.
-- `src/scripts/ask_oracle.py`: Script CLI para facilitar la interacción con el Oráculo (ej. `python -m src.scripts.ask_oracle "Cómo está el PnL?"`).
-- `tests/oracle/test_tiburon_oracle.py`: Pruebas unitarias completas mockeando la base de datos y el LLM.
-- `AGENTS.md`: Documentación actualizada.
+- `src/oracle/tiburon_oracle.py`: Actualizado el System Prompt en el método `ask` para definir la persona "TIBURÓN-01".
 
 ### 🧪 Testing
-- Se implementaron pruebas unitarias (`tests/oracle/test_tiburon_oracle.py`) que verifican:
-    - Recuperación correcta de datos (trades, market, performance).
-    - Construcción correcta del prompt para el LLM.
-    - Manejo de respuestas del LLM.
-- Ejecutado con `python -m pytest tests/oracle/test_tiburon_oracle.py` (Passed).
-
-### ⚠️ Notas
-- Reutiliza `src.signals.llm_analysis.LLMAnalyzer` para la comunicación con el LLM, aprovechando la configuración existente de proveedores (Ollama, OpenAI, etc.).
-- Requiere que la base de datos `data/tiburon_lair.db` esté inicializada (maneja casos vacíos elegantemente).
+- `python -m pytest tests/oracle/test_tiburon_oracle.py`: Tests existentes pasaron (validan estructura JSON).
+- Verificación manual (script temporal): Se confirmó visualmente que el prompt generado incluye la descripción de la persona: "You are TIBURÓN-01... You detest losing money—money is blood."
 
 ### 🔗 Relacionado con
-- Roadmap: Tiburon Oracle (Natural Language Query Interface)
+- Mejoras propias / Solicitud de usuario.
