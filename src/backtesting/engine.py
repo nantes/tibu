@@ -366,11 +366,15 @@ class BacktestEngine:
             signals['ecosystem'] = 1 if (btc_change > 0 and eth_change > 0) else (0 if btc_change * eth_change >= 0 else -1)
             signals['microstructure'] = 0
 
+            # Merge default strategy params with optimized params for the current regime
+            strategy_params = strategy_config.get("params", {}).copy()
+            strategy_params.update(params)
+
             strategy_instance = strategy_class(
                 weights=weights,
                 echo_analyzer=echo_analyzer,
                 ecosystem_analyzer=None,
-                **strategy_config.get("params", {})
+                **strategy_params
             )
             final_decision = strategy_instance.analyze(signals)
 

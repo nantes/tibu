@@ -11,7 +11,7 @@ class ConfluenceStrategy(BaseStrategy):
     A strategy that combines multiple signals (confluence) to make a decision.
     Now supports Multi-Timeframe Alignment Checks.
     """
-    def __init__(self, weights: dict, echo_analyzer, ecosystem_analyzer, confluence_threshold: float = 0.7, fng_aggression_factor: float = 0.1):
+    def __init__(self, weights: dict, echo_analyzer, ecosystem_analyzer, confluence_threshold: float = 0.7, fng_aggression_factor: float = 0.1, secondary_rsi_overbought: int = 70, secondary_rsi_oversold: int = 30, **kwargs):
         """
         Initializes the ConfluenceStrategy.
 
@@ -20,6 +20,8 @@ class ConfluenceStrategy(BaseStrategy):
         :param ecosystem_analyzer: An instance of the EcosystemAnalyzer.
         :param confluence_threshold: The base score threshold to trigger a trade.
         :param fng_aggression_factor: The factor by which to adjust the threshold based on F&G signal.
+        :param secondary_rsi_overbought: RSI threshold for secondary timeframe overbought check (default 70).
+        :param secondary_rsi_oversold: RSI threshold for secondary timeframe oversold check (default 30).
         """
         logger.debug(f"Executing {__name__}.ConfluenceStrategy.__init__...")
         self.weights = weights
@@ -27,7 +29,9 @@ class ConfluenceStrategy(BaseStrategy):
         self.ecosystem_analyzer = ecosystem_analyzer
         self.base_confluence_threshold = confluence_threshold
         self.fng_aggression_factor = fng_aggression_factor
-        logger.debug(f"{__name__}.ConfluenceStrategy.__init__ completed.")
+        self.secondary_rsi_overbought = secondary_rsi_overbought
+        self.secondary_rsi_oversold = secondary_rsi_oversold
+        logger.debug(f"{__name__}.ConfluenceStrategy.__init__ completed. Secondary RSI Limits: {self.secondary_rsi_oversold}/{self.secondary_rsi_overbought}")
 
     def _check_timeframe_alignment(self, market_context: MarketDataContext, primary_decision: str) -> bool:
         """
@@ -35,8 +39,8 @@ class ConfluenceStrategy(BaseStrategy):
         Returns True if aligned, False if divergent (veto).
 
         Logic:
-        - If LONG: Secondary timeframe RSI must NOT be Overbought (>70) and Trend should not be strongly bearish.
-        - If SHORT: Secondary timeframe RSI must NOT be Oversold (<30) and Trend should not be strongly bullish.
+        - If LONG: Secondary timeframe RSI must NOT be Overbought (>threshold) and Trend should not be strongly bearish.
+        - If SHORT: Secondary timeframe RSI must NOT be Oversold (<threshold) and Trend should not be strongly bullish.
         """
         if primary_decision == "NEUTRAL":
             return True
@@ -68,14 +72,14 @@ class ConfluenceStrategy(BaseStrategy):
 
         if primary_decision == "LONG":
             # If Secondary RSI is Overbought, it's risky to enter Long
-            if sec_rsi > 70:
-                logger.info("TIMEFRAME VETO: Secondary RSI is Overbought (>70). Aborting LONG.")
+            if sec_rsi > self.secondary_rsi_overbought:
+                logger.info(f"TIMEFRAME VETO: Secondary RSI ({sec_rsi:.2f}) is Overbought (>{self.secondary_rsi_overbought}). Aborting LONG.")
                 return False
 
         elif primary_decision == "SHORT":
             # If Secondary RSI is Oversold, it's risky to enter Short
-            if sec_rsi < 30:
-                logger.info("TIMEFRAME VETO: Secondary RSI is Oversold (<30). Aborting SHORT.")
+            if sec_rsi < self.secondary_rsi_oversold:
+                logger.info(f"TIMEFRAME VETO: Secondary RSI ({sec_rsi:.2f}) is Oversold (<{self.secondary_rsi_oversold}). Aborting SHORT.")
                 return False
 
         return True
