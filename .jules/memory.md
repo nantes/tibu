@@ -1,5 +1,23 @@
 # Memoria de Iteraciones
 
+## Última Iteración: 2026-02-02 (3)
+### Tarea elegida: Event Markers on PnL Charts
+### Razón de elección:
+Continuación directa de la tarea anterior para mejorar la observabilidad. Visualizar exactamente cuándo ocurren las optimizaciones sobre la curva de PnL ayuda a entender la causalidad ("¿El cambio de parámetros mejoró el rendimiento?").
+### Cambios realizados:
+- `src/dashboard/charts.py`: Creado módulo para centralizar lógica de gráficos Plotly. Implementada función `create_parameter_pnl_correlation_chart`.
+- `src/dashboard/app.py`: Refactorizado para usar el nuevo módulo `charts.py`, limpiando el código principal.
+- `tests/dashboard/test_charts.py`: Añadidos tests unitarios para verificar la creación de gráficos y la presencia de líneas verticales (marcadores).
+- `scripts/setup_dummy_dashboard_data.py`: Creado script para generar datos dummy y facilitar la verificación visual.
+### Problemas encontrados:
+- Error inicial de `ModuleNotFoundError: No module named 'pandas'` al ejecutar `pytest` directamente. Se resolvió usando `python3 -m pytest` para asegurar el uso del entorno correcto.
+- Desafíos con Playwright para interactuar con la navegación de Streamlit (selectbox vs links). Se resolvió ajustando los selectores.
+### Ideas para próximas iteraciones:
+- **Regime-Specific PnL:** Filtrar la curva de PnL para mostrar solo el rendimiento obtenido durante un régimen específico.
+- **Annotated Tooltips:** Mejorar los tooltips de los marcadores de eventos para mostrar qué parámetros cambiaron y en cuánto (diff).
+
+---
+
 ## Última Iteración: 2026-02-02 (2)
 ### Tarea elegida: Parameter vs PnL Correlation
 ### Razón de elección:
@@ -36,7 +54,7 @@ Mejorar la observabilidad de la adaptación del sistema. El roadmap sugería vis
 
 ---
 
-## Última Iteración: 2026-02-01
+## Última Iteración: 2026-01-31
 ### Tarea elegida: Adaptive Optimization of Risk & Volatility (Parameters)
 ### Razón de elección:
 Seguí la sugerencia en la memoria ("Expand adaptive optimization to other 'hard' parameters") y el Roadmap. Permitir que el sistema optimice sus umbrales de riesgo (ATR Multipliers) y volatilidad es crucial para la adaptabilidad en diferentes regímenes de mercado.
@@ -51,19 +69,5 @@ Seguí la sugerencia en la memoria ("Expand adaptive optimization to other 'hard
 ### Ideas para próximas iteraciones:
 - Visualizar gráficamente la evolución histórica de estos parámetros en el Dashboard.
 - Añadir tests end-to-end que verifiquen que un cambio en los parámetros realmente impacta en el PnL en vivo (más complejo).
-
----
-
-## Última Iteración: 2026-01-31
-### Tarea elegida: Visualize Active Strategy Parameters per Regime in Dashboard
-### Razón de elección:
-Mejorar la observabilidad del sistema adaptativo. El Dashboard anterior solo mostraba los parámetros si habían sido optimizados, pero no mostraba los valores por defecto que el bot usa realmente cuando no hay optimización o cuando esta es parcial. Esto dificultaba saber qué lógica exacta estaba ejecutando el bot.
-### Cambios realizados:
-- `src/dashboard/app.py`: Refactoricé la sección "Agent Intelligence" para calcular y mostrar una tabla con los parámetros fusionados (Hardcoded Defaults + Config Defaults + Optimized Overrides) para cada régimen.
-### Problemas encontrados:
-- Falta de dependencias en el entorno (`pytest`), resuelto instalando `requirements.txt`.
-### Ideas para próximas iteraciones:
-- Añadir visualización gráfica de la evolución de estos parámetros en el tiempo.
-- Permitir la edición manual de estos parámetros desde el Dashboard (requiere autenticación/seguridad).
 
 ---
