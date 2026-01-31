@@ -1,5 +1,23 @@
 # Memoria de Iteraciones
 
+## Última Iteración: 2026-02-02 (5)
+### Tarea elegida: System Health Monitoring (Observability)
+### Razón de elección:
+Mejora propia para incrementar la robustez y capacidad de diagnóstico del sistema. Visualizar métricas internas (CPU, Memoria, Tiempos de Ciclo) es fundamental para detectar cuellos de botella y problemas de escalabilidad a medida que el sistema crece.
+### Cambios realizados:
+- `src/database/manager.py`: Creada tabla `system_metrics` e implementada función `save_system_metrics`.
+- `src/utils/performance_monitor.py`: Modificado para persistir métricas automáticamente en DB.
+- `src/dashboard/data.py`: Añadida función `get_system_metrics`.
+- `src/dashboard/app.py`: Añadida página "System Health" con gráficos de recursos y duración de ciclos.
+- `tests/dashboard/test_system_health.py`: Creado y verificado el flujo de backend.
+### Problemas encontrados:
+- Dependencias faltantes (`pytest`, `pandas`) en el entorno de ejecución de tests. Se resolvió reinstalando `requirements.txt`.
+### Ideas para próximas iteraciones:
+- **Alertas de Salud:** Configurar alertas de Telegram si el uso de Memoria supera un umbral crítico.
+- **EchoAnalyzer Refactor:** Optimizar `EchoAnalyzer` para evitar reconstruir el índice FAISS en cada ciclo (detectado como deuda técnica).
+
+---
+
 ## Última Iteración: 2026-02-02 (4)
 ### Tarea elegida: Annotated Tooltips for Event Markers
 ### Razón de elección:
