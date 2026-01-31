@@ -1,5 +1,21 @@
 # Memoria de Iteraciones
 
+## Última Iteración: 2024-05-23 (3)
+### Tarea elegida: Implementación de tests de integración para el Optimizador Genético
+### Razón de elección: Se identificó en la iteración anterior como una mejora necesaria ("Implementar tests de integración reales con datos simulados") para asegurar que el algoritmo genético converge y se integra correctamente con el motor de backtest.
+### Cambios realizados:
+- `tests/learning/test_integration_genetic.py`: Se creó un nuevo archivo de tests que incluye:
+    - `test_full_optimization_cycle`: Valida que el `StrategyParameterOptimizer` ejecuta un ciclo completo con `BacktestEngine` usando datos sintéticos y retorna parámetros válidos.
+    - `test_optimizer_mechanics`: Valida (vía mocking parcial) que la lógica de selección del optimizador prefiere individuos con mayor fitness.
+### Problemas encontrados:
+- Error inicial de `ModuleNotFoundError: No module named 'pandas'` al ejecutar `pytest` directamente. Se resolvió usando `python -m pytest`, lo que sugiere un problema de configuración de rutas en el ejecutable `pytest` del entorno, aunque las dependencias estaban instaladas correctamente.
+### Ideas para próximas iteraciones:
+- Implementar validación cruzada (Cross-Validation) en el optimizador para reducir el sobreajuste (overfitting).
+- Añadir métricas de "estabilidad" al reporte de optimización (ej. desviación estándar de los resultados en múltiples ejecuciones).
+
+---
+# Memoria de Iteraciones
+
 ## Última Iteración: 2024-05-23 (2)
 ### Tarea elegida: Expansión de Tests de MetaAgent (Integración de optimización de parámetros)
 ### Razón de elección: Se identificó como una mejora necesaria en la iteración anterior para asegurar la robustez de la nueva funcionalidad de optimización de parámetros.
