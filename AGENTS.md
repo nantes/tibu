@@ -302,12 +302,14 @@ ollama pull llama3
 65. **Adaptive Strategy Integration (Loop):** Se integró la llamada a `optimize_strategy_parameters` en el bucle principal de `TiburonBot` (`src/main.py`), permitiendo que el sistema optimice periódicamente sus parámetros técnicos (ej. RSI length). Se actualizó `BacktestEngine` para regenerar automáticamente datos históricos obsoletos (>24h) y se implementó la gestión de intervalos en `MetaAgent` y `ConfigManager`.
 66. **Configurable Timeframe Alignment (Optimization):** Se hicieron configurables los umbrales de RSI (Overbought/Oversold) para la alineación multi-temporal en `ConfluenceStrategy`. Anteriormente estaban hardcoded (70/30). Ahora se pueden optimizar vía `StrategyParameterOptimizer` (Genetic Algorithm) e inyectar dinámicamente tanto en Backtesting como en Ejecución en Vivo. Esto permite que el sistema adapte sus vetos de tendencia secundaria a las condiciones del mercado.
 67. **Visualize Effective Strategy Parameters:** Se actualizó el Dashboard (`src/dashboard/app.py`) para visualizar los parámetros de estrategia *activos* por régimen ("Uptrend", "Downtrend", "Sideways"). Anteriormente solo mostraba parámetros optimizados si existían, dejando invisible la configuración por defecto o mixta. Ahora fusiona valores por defecto del código, configuración base (`config.json`) y overrides optimizados para mostrar la "verdad" de lo que está ejecutando el bot.
+68. **Adaptive Optimization of Risk & Volatility:** Se expandió `StrategyParameterOptimizer` en `src/learning/parameter_optimizer.py` para incluir parámetros de punto flotante: multiplicadores de ATR (`sl_atr_multiplier`, `tp_atr_multiplier`) y umbrales de volatilidad (`volatility_min_threshold`, `volatility_max_threshold`). Se actualizó `BacktestEngine` y `TiburonBot` para permitir la inyección y override dinámico de estos valores desde la configuración optimizada, permitiendo que el bot adapte su gestión de riesgo y filtros de volatilidad a cada régimen de mercado.
 
 ### 🛠️ Technical Debt
 *   **Legacy Data in Market Data:** (Resuelto) Se implementó el script de backfill.
 
 ### 🚀 Future Roadmap (Profitability Improvements)
 *   **Adaptive Strategy Selection (Logic):** Expandir el Meta-Agent para que pueda sugerir cambios en la lógica de decisión, no solo parámetros y pesos.
+*   **Graphical Parameter Evolution:** Añadir visualización gráfica de la evolución de los parámetros optimizados en el tiempo en el Dashboard.
 
 ---
 
