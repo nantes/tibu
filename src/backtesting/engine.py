@@ -355,7 +355,11 @@ class BacktestEngine:
             signals['derivatives'] = 1 if current_row.get('funding_rates_aggregated', 0) < 0 else 0
 
             natr = get_normalized_atr(context)
-            signals['volatility'] = get_volatility_signal(natr, 0.5, 5.0)
+            # Use overrides or config defaults for volatility
+            min_vol = params.get('volatility_min_threshold', self.config.get_volatility_min_threshold())
+            max_vol = params.get('volatility_max_threshold', self.config.get_volatility_max_threshold())
+            signals['volatility'] = get_volatility_signal(natr, min_vol, max_vol)
+
             signals['vision'] = get_vision_signal(context)
             signals['llm'] = 1 if llm_mock.get_llm_signal({"technical_signal": signals['technical'], "sentiment_score": sent_val})['decision'] == 'LONG' else 0
             signals['fear_greed'] = get_fear_greed_signal(current_row.get('fear_greed', 50))
@@ -385,8 +389,9 @@ class BacktestEngine:
                 if self.config.use_dynamic_risk():
                     atr_value = current_row.get(col_atr, 0) if col_atr else 0
                     if atr_value > 0:
-                        sl_mult = self.config.get_sl_atr_multiplier()
-                        tp_mult = self.config.get_tp_atr_multiplier()
+                        sl_mult = params.get('sl_atr_multiplier', self.config.get_sl_atr_multiplier())
+                        tp_mult = params.get('tp_atr_multiplier', self.config.get_tp_atr_multiplier())
+
                         if final_decision == 'LONG':
                             sl_price = current_price - (atr_value * sl_mult)
                             tp_price = current_price + (atr_value * tp_mult)
