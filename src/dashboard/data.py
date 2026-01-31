@@ -258,3 +258,27 @@ def get_cumulative_pnl_history(start_date: datetime = None) -> pd.DataFrame:
     except Exception as e:
         logger.error(f"Error calculating PnL history: {e}")
         return pd.DataFrame()
+
+
+def get_system_metrics(limit: int = 500) -> pd.DataFrame:
+    """
+    Fetches system performance metrics.
+    Returns DataFrame with [id, timestamp, datetime, cpu_percent, memory_mb, context, execution_time].
+    """
+    try:
+        query = "SELECT * FROM system_metrics ORDER BY timestamp DESC LIMIT ?"
+        with get_connection() as conn:
+            df = pd.read_sql_query(query, conn, params=(limit,))
+
+        if not df.empty:
+            df['datetime'] = pd.to_datetime(df['timestamp'], unit='s')
+            # Sort by datetime asc for plotting
+            df = df.sort_values('datetime')
+        return df
+
+    except Exception as e:
+        # Table might not exist yet
+        if "no such table" in str(e):
+             return pd.DataFrame()
+        logger.error(f"Error fetching system metrics: {e}")
+        return pd.DataFrame()
