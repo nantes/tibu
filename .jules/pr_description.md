@@ -1,21 +1,26 @@
-## Optimize EchoAnalyzer Cache Refresh Frequency
+## Database Index Optimization
 
 ### 🎯 Objetivo
-Reducir la carga computacional y de base de datos durante los ciclos de análisis. Anteriormente, `EchoAnalyzer.refresh_cache()` se ejecutaba incondicionalmente para cada activo en cada ciclo, reconstruyendo el índice FAISS. Esto es una operación O(N) * Assets innecesaria si no han ocurrido nuevos trades. La optimización asegura que el caché solo se refresque cuando realmente cambia el estado de una operación (PENDING -> WIN/LOSS).
+Mejorar el rendimiento de las consultas a la base de datos, que es un cuello de botella crítico para la escalabilidad del sistema. Específicamente, optimizar `EchoAnalyzer` (que consulta todo el historial de trades) y el Dashboard (que muestra datos históricos y métricas agregadas).
 
 ### 📝 Cambios Realizados
-- `src/broker/position_manager.py`: La función `check_and_update_trades` ahora retorna un valor booleano (`True` si hubo actualizaciones de trades, `False` en caso contrario).
-- `src/main.py`: Se refactorizó `_run_analysis_cycle` para capturar el valor de retorno de `check_and_update_trades` y utilizarlo como condición para ejecutar `self.echo_analyzer.refresh_cache()`.
+- `src/database/manager.py`: Añadidos índices a las tablas `trade_log`, `market_data`, `trade_signatures`, y `llm_analysis_logs`.
+    - `idx_trade_log_timestamp`
+    - `idx_trade_log_session_id`
+    - `idx_trade_log_outcome`
+    - `idx_trade_log_regime`
+    - `idx_market_data_symbol_timestamp`
+    - etc.
+- `tests/database/test_indices.py`: Nuevo test para verificar que los índices se crean correctamente y que las queries básicas funcionan.
 
 ### 🧪 Testing
-- `tests/test_main.py`:
-    - Se actualizó `test_run_analysis_cycle_long_signal` para simular una actualización de trade y verificar que `refresh_cache` se llama.
-    - Se añadió `test_run_analysis_cycle_no_trade_update` para simular un ciclo sin cambios y verificar que `refresh_cache` **NO** se llama.
-- Se ejecutaron todos los tests de `tests/test_main.py` exitosamente.
+- **Unit Test**: `tests/database/test_indices.py` pasa exitosamente, verificando la existencia de los índices en `sqlite_master`.
+- **Regression Test**: `tests/database/test_manager.py` pasa exitosamente, confirmando que la inicialización de la DB y otras funciones no se rompieron.
+- **Safety Check**: Se aseguró que la creación de índices ocurra *después* de la migración de columnas para evitar crashes en DBs antiguas que se están actualizando.
 
 ### ⚠️ Notas
-- No hay breaking changes.
-- Mejora transparente de rendimiento.
+- Los índices se crean con `IF NOT EXISTS`, por lo que es seguro desplegar esto sobre bases de datos existentes.
+- El orden de ejecución en `_create_tables` es crítico: Migración de columnas -> Creación de índices.
 
 ### 🔗 Relacionado con
-- Technical Debt: EchoAnalyzer Efficiency
+- Technical Debt: Database Optimization / Scalability.

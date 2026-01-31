@@ -153,6 +153,20 @@ def _create_tables(conn):
                 # La columna ya existe, lo cual es normal después de la primera vez.
                 pass
 
+    # --- INDICES (Performance Optimization) ---
+    # Indices must be created AFTER columns are potentially added by migration logic.
+    indices = [
+        "CREATE INDEX IF NOT EXISTS idx_trade_log_timestamp ON trade_log (timestamp)",
+        "CREATE INDEX IF NOT EXISTS idx_trade_log_session_id ON trade_log (session_id)",
+        "CREATE INDEX IF NOT EXISTS idx_trade_log_outcome ON trade_log (outcome)",
+        "CREATE INDEX IF NOT EXISTS idx_trade_log_regime ON trade_log (market_regime)",
+        "CREATE INDEX IF NOT EXISTS idx_trade_signatures_trade_id ON trade_signatures (trade_id)",
+        "CREATE INDEX IF NOT EXISTS idx_llm_logs_session_id ON llm_analysis_logs (session_id)",
+        "CREATE INDEX IF NOT EXISTS idx_market_data_symbol_timestamp ON market_data (symbol, timestamp)",
+    ]
+    for idx_sql in indices:
+        cursor.execute(idx_sql)
+
     conn.commit()
     logger.debug(f"{__name__}._create_tables completed.")
 
