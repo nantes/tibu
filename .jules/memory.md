@@ -1,17 +1,14 @@
 # Memoria de Iteraciones
 
-## Última Iteración: 2024-05-24
-### Tarea elegida: Fear & Greed Backfill Script (Technical Debt)
-### Razón de elección:
-Se identificó deuda técnica en `AGENTS.md` respecto a datos históricos faltantes (`NULL`) en la columna `fear_greed_index` de `market_data`. Resolver esto mejora la integridad de los datos para backtesting y entrenamiento del Meta-Agent.
+## Última Iteración: 2024-05-23
+### Tarea elegida: Corrección de lógica de optimización de parámetros de estrategia
+### Razón de elección: La funcionalidad de optimización de parámetros recién implementada (Fix #55) tenía un error lógico donde los parámetros no se aplicaban correctamente durante el backtest debido a una discordancia en la estructura de datos entre el optimizador y el gestor de configuración.
 ### Cambios realizados:
-- `src/scripts/backfill_fng.py`: Script independiente que conecta a la DB, descarga historia completa de F&G, y actualiza filas nulas basándose en la fecha UTC.
-- `tests/scripts/test_backfill_fng.py`: Pruebas unitarias para verificar la lógica de backfill y el modo dry-run.
-- `AGENTS.md`: Actualizada sección de Recent Fixes y Technical Debt.
+- `src/backtesting/engine.py`: Se corrigió `BacktestConfigManager.get_optimized_parameters` para implementar correctamente el fallback a la configuración real cuando el régimen solicitado no está en los overrides.
+- `src/learning/parameter_optimizer.py`: Se actualizó `StrategyParameterOptimizer` para envolver los parámetros optimizados en un diccionario con clave de régimen (e.g. `{'Uptrend': params}`) antes de pasarlos al `BacktestEngine`, alineándose con lo que espera `ConfigManager`.
+- `tests/learning/test_parameter_optimizer.py`: Se actualizó para verificar que se pasa la estructura correcta a `run`.
+- `tests/backtesting/test_config_fallback.py`: Se creó un nuevo test para verificar explícitamente la lógica de fallback de configuración.
 ### Problemas encontrados:
-- Error de importación de `requests` durante la ejecución de pytest debido a discrepancias en el entorno virtual. Se resolvió usando `python -m pytest` y asegurando `PYTHONPATH`.
+- Inicialmente los tests fallaban por falta de dependencias (`pandas`) en el entorno de ejecución, se solucionó instalándolas.
 ### Ideas para próximas iteraciones:
-- Ejecutar el script en producción para limpiar los datos históricos.
-- Automatizar la ejecución periódica de scripts de mantenimiento.
-
----
+- Expandir la cobertura de tests del `MetaAgent` para simular un ciclo completo de optimización de principio a fin.
