@@ -1,5 +1,24 @@
 # Memoria de Iteraciones
 
+## Última Iteración: 2026-02-02 (8)
+### Tarea elegida: Externalized LLM Prompts
+### Razón de elección:
+El usuario preguntó "¿Como viene lo de llm?". Aunque existían mejoras pendientes en eficiencia, la deuda técnica de tener prompts hardcoded en `llm_analysis.py` impedía el avance del roadmap "Adaptive Strategy Selection" (donde el agente podría optimizar sus propios prompts). Esta tarea mejora la arquitectura LLM y responde al interés del usuario.
+### Cambios realizados:
+- `src/config/prompts.json`: Creado archivo de configuración para almacenar templates de prompts.
+- `src/config/manager.py`: Actualizado para cargar `prompts.json` y exponer `get_prompt()`.
+- `src/signals/llm_analysis.py`: Refactorizado para usar `string.Template` y cargar prompts dinámicamente.
+- `tests/config/test_prompts.py`: Añadido test para verificar carga de prompts.
+- `tests/test_agentic_reasoning.py`: Actualizados mocks para soportar la nueva lógica de templates.
+### Problemas encontrados:
+- Los tests existentes fallaron inicialmente porque `ConfigManager.get_prompt` devolvía un Mock objeto, y `string.Template` requiere strings reales. Se solucionó actualizando el `side_effect` del mock en los tests.
+- Necesidad de decidir entre `f-strings` y `Template`. Se eligió `Template` ($variable) para evitar conflictos con las llaves JSON en los prompts.
+### Ideas para próximas iteraciones:
+- **Async FAISS Updates:** Sigue pendiente como mejora de escalabilidad.
+- **Dynamic Prompt Optimization:** Ahora que los prompts son configuración, implementar un mecanismo en `MetaAgent` para evolucionarlos/mutarlos.
+
+---
+
 ## Última Iteración: 2026-02-02 (7)
 ### Tarea elegida: Database Index Optimization
 ### Razón de elección:

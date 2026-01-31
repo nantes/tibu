@@ -1,26 +1,25 @@
-## Database Index Optimization
+## Externalización de Prompts LLM a Configuración
 
 ### 🎯 Objetivo
-Mejorar el rendimiento de las consultas a la base de datos, que es un cuello de botella crítico para la escalabilidad del sistema. Específicamente, optimizar `EchoAnalyzer` (que consulta todo el historial de trades) y el Dashboard (que muestra datos históricos y métricas agregadas).
+Desacoplar los prompts de "Cerebro Profundo" (LLM) del código fuente (`llm_analysis.py`) y moverlos a un archivo de configuración (`prompts.json`). Esto permite:
+1. Editar la personalidad y lógica de los agentes sin tocar código.
+2. Futura implementación de "Adaptive Strategy Selection" donde el Meta-Agent optimiza los prompts automáticamente.
+3. Facilitar la gestión de contextos largos y diferentes modelos.
 
 ### 📝 Cambios Realizados
-- `src/database/manager.py`: Añadidos índices a las tablas `trade_log`, `market_data`, `trade_signatures`, y `llm_analysis_logs`.
-    - `idx_trade_log_timestamp`
-    - `idx_trade_log_session_id`
-    - `idx_trade_log_outcome`
-    - `idx_trade_log_regime`
-    - `idx_market_data_symbol_timestamp`
-    - etc.
-- `tests/database/test_indices.py`: Nuevo test para verificar que los índices se crean correctamente y que las queries básicas funcionan.
+- `src/config/prompts.json`: Nuevo archivo conteniendo los templates de prompts para Risk, Growth, Portfolio y Simple Analyst.
+- `src/config/manager.py`: Actualizado `ConfigManager` para cargar y servir estos prompts.
+- `src/signals/llm_analysis.py`: Refactorizado para usar `string.Template` y `ConfigManager.get_prompt()`.
+- `tests/config/test_prompts.py`: Nuevos tests para verificar la carga de configuración.
+- `tests/test_agentic_reasoning.py`: Actualización de tests unitarios existentes.
 
 ### 🧪 Testing
-- **Unit Test**: `tests/database/test_indices.py` pasa exitosamente, verificando la existencia de los índices en `sqlite_master`.
-- **Regression Test**: `tests/database/test_manager.py` pasa exitosamente, confirmando que la inicialización de la DB y otras funciones no se rompieron.
-- **Safety Check**: Se aseguró que la creación de índices ocurra *después* de la migración de columnas para evitar crashes en DBs antiguas que se están actualizando.
+- `tests/config/test_prompts.py`: Verificado que `ConfigManager` carga correctamente el JSON y maneja errores.
+- `tests/test_agentic_reasoning.py`: Verificado que la lógica de razonamiento sigue funcionando (con mocks actualizados).
+- `tests/test_new_llm_providers.py`: Verificado que no hay regresiones en proveedores.
 
 ### ⚠️ Notas
-- Los índices se crean con `IF NOT EXISTS`, por lo que es seguro desplegar esto sobre bases de datos existentes.
-- El orden de ejecución en `_create_tables` es crítico: Migración de columnas -> Creación de índices.
+- Los prompts ahora usan sintaxis `$variable` (string.Template) en lugar de `{variable}` (f-string) para evitar conflictos con el formato JSON de las respuestas esperadas.
 
 ### 🔗 Relacionado con
-- Technical Debt: Database Optimization / Scalability.
+- Roadmap: Adaptive Strategy Selection (Logic)

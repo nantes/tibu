@@ -4,6 +4,7 @@ import os
 import requests
 import re
 import time
+from string import Template
 from abc import ABC, abstractmethod
 import anthropic
 from google import genai
@@ -291,161 +292,83 @@ class LLMAnalyzer:
         Agent 1: Risk Manager (Paranoid).
         Focuses purely on downside risks, technical breakdowns, and bearish signals.
         """
-        prompt = f"""
-        Actúa como un GESTOR DE RIESGOS PARANOICO institucional.
-        Tu único trabajo es encontrar razones por las que comprar {context_data.get('asset', 'el activo')} ahora sería un ERROR.
-        Ignora cualquier potencial de subida. Concéntrate en la protección del capital.
-
-        DATOS DEL MERCADO:
-        - Régimen: {context_data.get('regime')}
-        - Precio: {context_data.get('price')}
-        - Señal Técnica: {context_data.get('technical_signal')}
-        - Sentimiento: {context_data.get('sentiment_score')} (Frenesí: {context_data.get('frenzy_mode')})
-        - Funding Rate: {context_data.get('funding_rate')} (Alto = Riesgo de corrección)
-        - On-chain: {context_data.get('onchain_signal')} (Flujos a exchanges?)
-        - Noticias: {context_data.get('news_headlines', 'Sin noticias')}
-
-        INSTRUCCIONES:
-        1. Identifica divergencias bajistas, sobrecompra, o euforia excesiva.
-        2. Evalúa si el entorno macro o el ecosistema presentan amenazas.
-        3. Asigna un Nivel de Riesgo del 1 al 10 (10 = Peligro Extremo).
-
-        RESPUESTA FORMATEADA EN JSON:
-        {{
-            "risk_level": 5,
-            "major_concerns": ["lista", "de", "riesgos"],
-            "bearish_scenarios": "Descripción breve de qué podría salir mal"
-        }}
-        """
-        return prompt
+        template_str = self.config_manager.get_prompt("risk_analyst")
+        params = {
+            'asset': context_data.get('asset', 'el activo'),
+            'regime': context_data.get('regime', 'Desconocido'),
+            'price': context_data.get('price', 'N/A'),
+            'technical_signal': context_data.get('technical_signal', 0),
+            'sentiment_score': context_data.get('sentiment_score', 0.0),
+            'frenzy_mode': context_data.get('frenzy_mode', False),
+            'funding_rate': context_data.get('funding_rate', 'N/A'),
+            'onchain_signal': context_data.get('onchain_signal', 'Neutral'),
+            'news_headlines': context_data.get('news_headlines', 'Sin noticias')
+        }
+        return Template(template_str).safe_substitute(params)
 
     def _generate_opportunity_analysis_prompt(self, context_data: dict) -> str:
         """
         Agent 2: Growth Analyst (Degen/Aggressive).
         Focuses purely on upside potential, breakouts, and bullish catalysts.
         """
-        prompt = f"""
-        Actúa como un ANALISTA DE CRECIMIENTO AGRESIVO (Alpha Hunter).
-        Tu único trabajo es encontrar razones por las que {context_data.get('asset', 'el activo')} podría DISPARARSE de precio.
-        Ignora los riesgos. Concéntrate en la asimetría positiva.
-
-        DATOS DEL MERCADO:
-        - Régimen: {context_data.get('regime')}
-        - Precio: {context_data.get('price')}
-        - Señal Técnica: {context_data.get('technical_signal')}
-        - Sentimiento: {context_data.get('sentiment_score')}
-        - Patrones Visuales: {context_data.get('vision_patterns')}
-        - On-chain: {context_data.get('onchain_signal')} (Retiros de exchanges?)
-        - Noticias: {context_data.get('news_headlines', 'Sin noticias')}
-
-        INSTRUCCIONES:
-        1. Identifica rupturas técnicas, patrones de continuación o divergencias alcistas.
-        2. Busca señales de FOMO temprano o acumulación institucional.
-        3. Asigna un Nivel de Oportunidad del 1 al 10 (10 = Moonshot garantizado).
-
-        RESPUESTA FORMATEADA EN JSON:
-        {{
-            "opportunity_level": 5,
-            "major_catalysts": ["lista", "de", "catalizadores"],
-            "bullish_scenarios": "Descripción breve del potencial alcista"
-        }}
-        """
-        return prompt
+        template_str = self.config_manager.get_prompt("growth_analyst")
+        params = {
+            'asset': context_data.get('asset', 'el activo'),
+            'regime': context_data.get('regime', 'Desconocido'),
+            'price': context_data.get('price', 'N/A'),
+            'technical_signal': context_data.get('technical_signal', 0),
+            'sentiment_score': context_data.get('sentiment_score', 0.0),
+            'vision_patterns': context_data.get('vision_patterns', 'Ninguno'),
+            'onchain_signal': context_data.get('onchain_signal', 'Neutral'),
+            'news_headlines': context_data.get('news_headlines', 'Sin noticias')
+        }
+        return Template(template_str).safe_substitute(params)
 
     def _generate_synthesis_prompt(self, risk_analysis: dict, opportunity_analysis: dict, context_data: dict) -> str:
         """
         Agent 3: Portfolio Manager (The Decider).
         Synthesizes the views of Risk and Growth agents to make a final decision.
         """
-        risk_str = json.dumps(risk_analysis, ensure_ascii=False)
-        opp_str = json.dumps(opportunity_analysis, ensure_ascii=False)
-
-        prompt = f"""
-        Actúa como un GESTOR DE PORTAFOLIO SENIOR (Portfolio Manager).
-        Has recibido reportes de tus dos mejores analistas sobre {context_data.get('asset', 'el activo')}.
-        Debes tomar una decisión final de trading ponderando Riesgo vs Recompensa.
-
-        REPORTE DE RIESGOS (Bear Case):
-        {risk_str}
-
-        REPORTE DE OPORTUNIDADES (Bull Case):
-        {opp_str}
-
-        CONTEXTO ADICIONAL:
-        - Precio Actual: {context_data.get('price')}
-        - Régimen General: {context_data.get('regime')}
-
-        INSTRUCCIONES:
-        1. Compara los argumentos. ¿Quién tiene el caso más fuerte hoy?
-        2. Decide la dirección: LONG (Comprar), SHORT (Vender), o NEUTRAL (Esperar).
-        3. Asigna una confianza (0.0 a 1.0) basada en la claridad de la confluencia.
-
-        RESPUESTA FORMATEADA EN JSON:
-        {{
-            "decision": "LONG" | "SHORT" | "NEUTRAL",
-            "reasoning": "Síntesis final explicando por qué pesó más X que Y",
-            "confidence": 0.0 a 1.0
-        }}
-        """
-        return prompt
+        template_str = self.config_manager.get_prompt("portfolio_manager")
+        params = {
+            'asset': context_data.get('asset', 'el activo'),
+            'risk_analysis': json.dumps(risk_analysis, ensure_ascii=False),
+            'opportunity_analysis': json.dumps(opportunity_analysis, ensure_ascii=False),
+            'price': context_data.get('price', 'N/A'),
+            'regime': context_data.get('regime', 'Desconocido')
+        }
+        return Template(template_str).safe_substitute(params)
 
     def _generate_prompt(self, context_data: dict) -> str:
         """
         Creates a detailed prompt for the LLM based on current market context.
         """
-        prompt = f"""
-        Actúa como un trader experto de fondos de cobertura y analista cuantitativo.
-        Tu tarea es analizar el estado actual de {context_data.get('asset', 'el activo')} y dar una recomendación clara.
-
-        DATOS DEL MERCADO:
-        - Régimen de Mercado: {context_data.get('regime')}
-        - Precio Actual: {context_data.get('price')}
-        - Tendencia Técnica: {context_data.get('technical_signal')} (1: Alcista, -1: Bajista, 0: Neutral)
-        - Sentimiento Social (Fusión): {context_data.get('sentiment_score')} (Frenesí: {context_data.get('frenzy_mode')})
-        - Derivados: Funding Rate: {context_data.get('funding_rate')}, Open Interest: {context_data.get('open_interest')}
-        - On-chain: {context_data.get('onchain_signal')}
-        - Visión Artificial (Patrones): {context_data.get('vision_patterns')}
-        - Noticias Recientes: {context_data.get('news_headlines', 'No hay noticias recientes')}
-
-        INSTRUCCIONES:
-        1. Evalúa la confluencia de estos factores.
-        2. Identifica riesgos ocultos o divergencias.
-        3. Proporciona una recomendación: LONG, SHORT o NEUTRAL.
-        4. Justifica brevemente tu respuesta.
-
-        RESPUESTA FORMATEADA EN JSON:
-        {{
-            "decision": "LONG" | "SHORT" | "NEUTRAL",
-            "reasoning": "Tu explicación aquí",
-            "confidence": 0.0 a 1.0
-        }}
-        """
-        return prompt
+        template_str = self.config_manager.get_prompt("simple_analyst")
+        params = {
+            'asset': context_data.get('asset', 'el activo'),
+            'regime': context_data.get('regime', 'Desconocido'),
+            'price': context_data.get('price', 'N/A'),
+            'technical_signal': context_data.get('technical_signal', 0),
+            'sentiment_score': context_data.get('sentiment_score', 0.0),
+            'frenzy_mode': context_data.get('frenzy_mode', False),
+            'funding_rate': context_data.get('funding_rate', 'N/A'),
+            'open_interest': context_data.get('open_interest', 'N/A'),
+            'onchain_signal': context_data.get('onchain_signal', 'Neutral'),
+            'vision_patterns': context_data.get('vision_patterns', 'Ninguno'),
+            'news_headlines': context_data.get('news_headlines', 'No hay noticias recientes')
+        }
+        return Template(template_str).safe_substitute(params)
 
     def analyze_sentiment(self, asset: str, headlines: list) -> dict:
         """
         Analiza un conjunto de titulares de noticias y devuelve un sentimiento y razonamiento.
         """
-        headlines_str = "\n- ".join(headlines)
-        prompt = f"""
-        Actúa como un analista de sentimiento de mercado experto en criptomonedas.
-        Analiza los siguientes titulares de noticias para {asset} y determina el sentimiento general.
-
-        TITULARES:
-        - {headlines_str}
-
-        INSTRUCCIONES:
-        1. Determina si el sentimiento general es alcista (Bullish), bajista (Bearish) o neutral.
-        2. Proporciona una puntuación de sentimiento entre -1.0 (muy bajista) y 1.0 (muy alcista).
-        3. Justifica brevemente tu respuesta.
-
-        RESPUESTA FORMATEADA EN JSON:
-        {{
-            "score": 0.0,
-            "decision": "BULLISH" | "BEARISH" | "NEUTRAL",
-            "reasoning": "Tu explicación aquí"
-        }}
-        """
+        template_str = self.config_manager.get_prompt("sentiment_analyst")
+        params = {
+            'asset': asset,
+            'headlines': "\n- ".join(headlines)
+        }
+        prompt = Template(template_str).safe_substitute(params)
         return self._call_llm(prompt)
 
     def execute_reasoning_chain(self, context_data: dict) -> dict:
