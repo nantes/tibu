@@ -212,3 +212,49 @@ def get_strategy_parameter_history(regime: str = None) -> pd.DataFrame:
             return pd.DataFrame()
         logger.error(f"Error fetching parameter history: {e}")
         return pd.DataFrame()
+
+
+def get_cumulative_pnl_history(start_date: datetime = None) -> pd.DataFrame:
+    """
+    Fetches trade history and calculates cumulative PnL over time.
+    Returns DataFrame with [datetime, pnl_percent, cumulative_pnl, equity].
+    """
+    try:
+        query = "SELECT timestamp, pnl_percent, outcome FROM trade_log WHERE outcome IN ('WIN', 'LOSS') ORDER BY timestamp ASC"
+        with get_connection() as conn:
+            df = pd.read_sql_query(query, conn)
+
+        if df.empty:
+            return pd.DataFrame()
+
+        # Parse timestamp (TEXT ISO format)
+        df['datetime'] = pd.to_datetime(df['timestamp'], errors='coerce')
+        df = df.dropna(subset=['datetime']).sort_values('datetime')
+
+        if start_date:
+            df = df[df['datetime'] >= start_date]
+
+        # Handle missing pnl_percent
+        # If pnl_percent is None, estimate from outcome
+        def fill_pnl(row):
+            if pd.notna(row['pnl_percent']):
+                return row['pnl_percent']
+            if row['outcome'] == 'WIN':
+                return 0.02
+            if row['outcome'] == 'LOSS':
+                return -0.01
+            return 0.0
+
+        df['realized_pnl'] = df.apply(fill_pnl, axis=1)
+
+        # Calculate Cumulative PnL (sum) and Equity (compound)
+        df['cumulative_pnl'] = df['realized_pnl'].cumsum()
+
+        # Equity curve starting at 1.0
+        df['equity'] = (1 + df['realized_pnl']).cumprod()
+
+        return df[['datetime', 'realized_pnl', 'cumulative_pnl', 'equity']]
+
+    except Exception as e:
+        logger.error(f"Error calculating PnL history: {e}")
+        return pd.DataFrame()

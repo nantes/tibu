@@ -1,21 +1,22 @@
-## Alerting on Parameter Drift
+## Parameter vs PnL Correlation (Observability)
 
 ### 🎯 Objetivo
-Mejorar la observabilidad y seguridad del sistema adaptativo implementando un sistema de alertas cuando los parámetros de estrategia optimizados (ej. RSI length) cambian drásticamente entre iteraciones. Esto permite al operador humano detectar cambios radicales en el comportamiento del bot (Drift) que podrían indicar inestabilidad o condiciones de mercado extremas.
+Mejorar la capacidad de análisis del sistema adaptativo permitiendo visualizar la correlación entre los cambios en los parámetros de la estrategia (realizados por el Meta-Agent) y el rendimiento real del bot (PnL Acumulado). Esto ayuda a responder la pregunta: "¿El último ajuste de parámetros mejoró o empeoró nuestra rentabilidad?".
 
 ### 📝 Cambios Realizados
-- `src/learning/meta_agent.py`: Actualizado el método `optimize_strategy_parameters` para comparar los nuevos parámetros optimizados con los anteriores. Si el cambio porcentual supera el umbral del 20%, se envía una alerta vía Telegram.
-- `tests/test_meta_agent.py`: Añadido test `test_optimize_strategy_parameters_detects_drift_and_alerts` para verificar la lógica de detección de drift y el envío de alertas.
-- `tests/learning/test_parameter_optimizer.py`: Actualizados los tests para reflejar que `StrategyParameterOptimizer.optimize` ahora retorna una tupla `(params, fitness)` y corregido un bug en el test de fitness debido a cambios previos en K-Fold CV.
+- `src/dashboard/data.py`: Implementada `get_cumulative_pnl_history`, que calcula la curva de equidad y PnL acumulado a partir del `trade_log`.
+- `src/dashboard/app.py`: Actualizada la sección "Strategy Parameter Evolution" para incluir un gráfico de doble eje (Dual Axis) usando Plotly Graph Objects.
+    - **Eje Izquierdo:** Evolución del parámetro seleccionado (ej. RSI Length).
+    - **Eje Derecho:** PnL Acumulado global.
+- `tests/dashboard/test_pnl_correlation.py`: Test de integración para asegurar que el cálculo de PnL maneja correctamente trades ganadores, perdedores y valores por defecto.
 
 ### 🧪 Testing
-- Se ejecutaron los tests unitarios con `pytest`:
-    - `tests/test_meta_agent.py`: Verificado que la alerta se envía correctamente cuando el cambio es > 20% y no se envía cuando es menor o nulo.
-    - `tests/learning/test_parameter_optimizer.py`: Verificado que el optimizador funciona correctamente y los tests pasan.
+- **Unit/Integration:** `pytest tests/dashboard/test_pnl_correlation.py` pasó exitosamente.
+- **Frontend Verification:** Se generó una base de datos con datos simulados y se verificó visualmente (screenshot) que el gráfico de doble eje se renderiza correctamente, mostrando la correlación entre el cambio de parámetros y la tendencia del PnL.
 
 ### ⚠️ Notas
-- Requiere que las notificaciones de Telegram estén habilitadas en `config.json` para recibir las alertas.
+- Requiere que la tabla `trade_log` tenga datos con timestamps válidos para generar la curva.
 
 ### 🔗 Relacionado con
-- Technical Debt: Fix regression in `test_parameter_optimizer.py`.
-- Roadmap: Observabilidad del sistema adaptativo.
+- Technical Debt: N/A
+- Roadmap: Observabilidad del Meta-Learning.

@@ -1,5 +1,22 @@
 # Memoria de Iteraciones
 
+## Última Iteración: 2026-02-02 (2)
+### Tarea elegida: Parameter vs PnL Correlation
+### Razón de elección:
+Sugerida en la memoria anterior y alineada con mejorar la observabilidad del sistema adaptativo. Visualizar cómo los cambios en los parámetros afectan la rentabilidad es clave para confiar en el "meta-learning".
+### Cambios realizados:
+- `src/dashboard/data.py`: Añadida función `get_cumulative_pnl_history` para calcular PnL acumulado y curva de equidad desde el `trade_log`.
+- `src/dashboard/app.py`: Añadido gráfico de doble eje (Dual Axis) usando `plotly.graph_objects` en la sección "Strategy Parameter Evolution". Permite superponer cualquier parámetro (ej. `rsi_len`) con la curva de PnL acumulado.
+- `tests/dashboard/test_pnl_correlation.py`: Creado test de integración para verificar el cálculo de PnL y manejo de trades pendientes/perdidos.
+### Problemas encontrados:
+- El entorno de pruebas inicial no tenía `pandas` instalado, se resolvió reinstalando `requirements.txt`.
+- La verificación frontend requirió crear una base de datos dummy temporal para renderizar los gráficos, ya que no había datos reales.
+### Ideas para próximas iteraciones:
+- **Event Markers on Charts:** Añadir marcadores en el gráfico de PnL que indiquen exactamente cuándo ocurrió una re-optimización.
+- **Regime-Specific PnL:** Filtrar la curva de PnL para mostrar solo el rendimiento obtenido durante un régimen específico (actualmente es global).
+
+---
+
 ## Última Iteración: 2026-02-02
 ### Tarea elegida: Graphical Parameter Evolution
 ### Razón de elección:
