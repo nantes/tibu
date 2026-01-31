@@ -5,6 +5,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from src.dashboard.data import get_trades_df, get_market_data_df, get_performance_metrics, get_llm_performance_metrics, get_strategy_parameter_history, get_cumulative_pnl_history
 from src.dashboard.utils import check_stability_and_alert
+from src.dashboard.charts import create_parameter_pnl_correlation_chart
 from src.config.manager import ConfigManager
 from src.oracle.tiburon_oracle import TiburonOracle
 
@@ -284,43 +285,7 @@ elif page == "Agent Intelligence":
              df_pnl = get_cumulative_pnl_history()
 
              if not df_pnl.empty and selected_param:
-                 # Create Dual-Axis Chart
-                 fig_corr = make_subplots(specs=[[{"secondary_y": True}]])
-
-                 # Add Parameter Trace (Step Line)
-                 fig_corr.add_trace(
-                     go.Scatter(
-                         x=df_evo['datetime'],
-                         y=df_evo[selected_param],
-                         name=f"{selected_param} (Left)",
-                         mode='lines+markers',
-                         line=dict(shape='hv', width=3),
-                         marker=dict(size=8)
-                     ),
-                     secondary_y=False,
-                 )
-
-                 # Add PnL Trace (Continuous Line)
-                 fig_corr.add_trace(
-                     go.Scatter(
-                         x=df_pnl['datetime'],
-                         y=df_pnl['cumulative_pnl'],
-                         name="Cumulative PnL (Right)",
-                         mode='lines',
-                         line=dict(color='green', width=2, dash='dot')
-                     ),
-                     secondary_y=True,
-                 )
-
-                 # Layout Updates
-                 fig_corr.update_layout(
-                     title_text=f"Correlation: {selected_param} vs Cumulative PnL",
-                     hovermode="x unified"
-                 )
-                 fig_corr.update_xaxes(title_text="Date")
-                 fig_corr.update_yaxes(title_text=selected_param, secondary_y=False)
-                 fig_corr.update_yaxes(title_text="Cumulative PnL (Multiplier)", secondary_y=True)
-
+                 fig_corr = create_parameter_pnl_correlation_chart(df_evo, df_pnl, selected_param)
                  st.plotly_chart(fig_corr, use_container_width=True)
              else:
                  st.warning("Not enough trade data to display PnL correlation.")

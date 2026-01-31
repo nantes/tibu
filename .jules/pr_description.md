@@ -1,22 +1,22 @@
-## Parameter vs PnL Correlation (Observability)
+## Event Markers on PnL Charts (Causality Visualization)
 
 ### 🎯 Objetivo
-Mejorar la capacidad de análisis del sistema adaptativo permitiendo visualizar la correlación entre los cambios en los parámetros de la estrategia (realizados por el Meta-Agent) y el rendimiento real del bot (PnL Acumulado). Esto ayuda a responder la pregunta: "¿El último ajuste de parámetros mejoró o empeoró nuestra rentabilidad?".
+Mejorar la capacidad de análisis causal en el Dashboard. Al añadir marcadores visuales (líneas verticales) en el gráfico de correlación "Parámetros vs PnL", los operadores pueden ver instantáneamente si una re-optimización de estrategia coincidió con un cambio en la tendencia de rentabilidad (positiva o negativa). Además, se modulariza el código de gráficos para mejor mantenibilidad.
 
 ### 📝 Cambios Realizados
-- `src/dashboard/data.py`: Implementada `get_cumulative_pnl_history`, que calcula la curva de equidad y PnL acumulado a partir del `trade_log`.
-- `src/dashboard/app.py`: Actualizada la sección "Strategy Parameter Evolution" para incluir un gráfico de doble eje (Dual Axis) usando Plotly Graph Objects.
-    - **Eje Izquierdo:** Evolución del parámetro seleccionado (ej. RSI Length).
-    - **Eje Derecho:** PnL Acumulado global.
-- `tests/dashboard/test_pnl_correlation.py`: Test de integración para asegurar que el cálculo de PnL maneja correctamente trades ganadores, perdedores y valores por defecto.
+- `src/dashboard/charts.py`: Nuevo módulo que contiene la lógica de generación de gráficos Plotly, desacoplando la visualización de la lógica de la aplicación. Implementa `create_parameter_pnl_correlation_chart`.
+- `src/dashboard/app.py`: Refactorización para utilizar `src/dashboard/charts.py`.
+- `scripts/setup_dummy_dashboard_data.py`: Script de utilidad para generar datos sintéticos (trades y eventos de optimización) para pruebas de desarrollo y visualización.
 
 ### 🧪 Testing
-- **Unit/Integration:** `pytest tests/dashboard/test_pnl_correlation.py` pasó exitosamente.
-- **Frontend Verification:** Se generó una base de datos con datos simulados y se verificó visualmente (screenshot) que el gráfico de doble eje se renderiza correctamente, mostrando la correlación entre el cambio de parámetros y la tendencia del PnL.
+- **Unit Tests:** `tests/dashboard/test_charts.py` verifica que el objeto Figure de Plotly se crea correctamente y contiene el número esperado de líneas verticales (shapes) correspondientes a los eventos.
+- **Frontend Verification:** Verificado visualmente mediante Playwright (`verification_corr.png`) que el gráfico renderiza las líneas verticales correctamente en la interfaz de Streamlit.
+- **Manual Check:** Ejecución del script de datos dummy y validación en el navegador (headless screenshot).
 
 ### ⚠️ Notas
-- Requiere que la tabla `trade_log` tenga datos con timestamps válidos para generar la curva.
+- Requiere `plotly` (ya incluido en requirements).
+- La refactorización mejora la testabilidad de los componentes visuales.
 
 ### 🔗 Relacionado con
-- Technical Debt: N/A
-- Roadmap: Observabilidad del Meta-Learning.
+- Technical Debt: Modularización del Dashboard (`src/dashboard/app.py` estaba creciendo demasiado).
+- Roadmap: Observabilidad del sistema adaptativo.
