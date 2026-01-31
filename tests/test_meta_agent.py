@@ -355,5 +355,51 @@ class TestMetaAgent(unittest.TestCase):
         # Check if save_weights was called
         self.mock_config_manager.save_weights.assert_called_with("Uptrend", {"technical": 2.0})
 
+    @patch('src.learning.meta_agent.StrategyParameterOptimizer')
+    @patch('src.learning.meta_agent.BacktestEngine')
+    @patch('src.learning.meta_agent.os.path.exists')
+    @patch('src.learning.meta_agent.sqlite3.connect')
+    def test_optimize_strategy_parameters(self, mock_connect, mock_path_exists, mock_engine_cls, mock_optimizer_cls):
+        mock_connect.return_value.__enter__.return_value = self.conn
+        mock_path_exists.return_value = True
+
+        # Setup mocks
+        mock_optimizer_instance = mock_optimizer_cls.return_value
+        # Return different params for different regimes to verify loop
+        mock_optimizer_instance.optimize.side_effect = [
+            {"rsi_len": 14}, # Uptrend
+            {"rsi_len": 20}, # Downtrend
+            {"rsi_len": 25}  # Sideways
+        ]
+
+        agent = MetaAgent(config_manager=self.mock_config_manager)
+        agent.optimize_strategy_parameters()
+
+        # Check BacktestEngine initialized correctly
+        mock_engine_cls.assert_called_with(data_path="data/master_ocean.csv", db_path=":memory:")
+
+        # Check Optimizer initialized correctly
+        mock_optimizer_cls.assert_called_with(
+            mock_engine_cls.return_value,
+            population_size=10,
+            generations=5,
+            mutation_rate=0.2,
+            crossover_rate=0.5,
+            elite_size=2
+        )
+
+        # Check optimize calls
+        from unittest.mock import call
+        expected_optimize_calls = [call("Uptrend"), call("Downtrend"), call("Sideways")]
+        mock_optimizer_instance.optimize.assert_has_calls(expected_optimize_calls, any_order=True)
+
+        # Check config saving
+        expected_save_calls = [
+            call("Uptrend", {"rsi_len": 14}),
+            call("Downtrend", {"rsi_len": 20}),
+            call("Sideways", {"rsi_len": 25})
+        ]
+        self.mock_config_manager.save_optimized_parameters.assert_has_calls(expected_save_calls, any_order=True)
+
 if __name__ == '__main__':
     unittest.main()
