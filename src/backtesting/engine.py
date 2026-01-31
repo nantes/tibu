@@ -4,6 +4,7 @@ import logging
 import os
 import sqlite3
 import sys
+import time
 from datetime import datetime
 from tqdm import tqdm
 import pandas_ta as ta
@@ -71,9 +72,10 @@ class BacktestConfigManager(ConfigManager):
         return getattr(self._real_config, name)
 
 class BacktestEngine:
-    def __init__(self, data_path: str, db_path: str = "data/backtest_lair.db"):
+    def __init__(self, data_path: str, db_path: str = "data/backtest_lair.db", data_freshness_hours: int = 24):
         self.data_path = data_path
         self.db_path = db_path
+        self.data_freshness_hours = data_freshness_hours
         self.logger = logging.getLogger(__name__)
         self._setup_environment()
 
@@ -85,7 +87,18 @@ class BacktestEngine:
         self._load_data()
 
     def _load_data(self):
-        if not os.path.exists(self.data_path):
+        # Check if file exists
+        if os.path.exists(self.data_path):
+            # Check freshness
+            try:
+                mtime = os.path.getmtime(self.data_path)
+                age_seconds = time.time() - mtime
+                if age_seconds > (self.data_freshness_hours * 3600):
+                    self.logger.warning(f"Master data file is stale ({age_seconds/3600:.1f} hours old). Regenerating...")
+                    self._generate_data_from_db()
+            except Exception as e:
+                self.logger.error(f"Error checking file freshness: {e}")
+        else:
             self.logger.warning(f"Master data file not found: {self.data_path}. Attempting to generate from DB...")
             self._generate_data_from_db()
 

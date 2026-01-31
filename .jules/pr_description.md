@@ -1,21 +1,29 @@
-## Dashboard Stability Alerts
+## feat: integrate adaptive strategy parameter optimization into main loop
 
 ### 🎯 Objetivo
-Mejorar la observabilidad del sistema alertando proactivamente al operador cuando la estabilidad de la estrategia (calculada por el optimizador genético) cae por debajo de niveles seguros. Esto facilita la toma de decisiones sobre cuándo re-optimizar.
+Integrar completamente la optimización adaptativa de parámetros (ej. RSI length) en el bucle principal de ejecución de `TiburonBot`. Anteriormente, el código para optimizar parámetros existía pero no se llamaba automáticamente. Además, se resuelve el problema de que el motor de backtest (usado para la optimización) podía estar utilizando datos históricos obsoletos.
 
 ### 📝 Cambios Realizados
-- `src/dashboard/utils.py`: Creada nueva función `check_stability_and_alert` que evalúa un DataFrame de parámetros optimizados y genera una alerta de Streamlit si el score es < 0.5.
-- `src/dashboard/app.py`: Integrada la llamada a `check_stability_and_alert` en la sección "Agent Intelligence".
-- `tests/dashboard/test_dashboard_alerts.py`: Añadidos tests unitarios que mockean Streamlit para verificar la lógica de la alerta.
+- `src/backtesting/engine.py`:
+    - Se añadió el argumento `data_freshness_hours` al constructor.
+    - Se actualizó `_load_data` para verificar la antigüedad del archivo `master_ocean.csv` y regenerarlo desde la base de datos si es más antiguo que el umbral (default 24h).
+- `src/config/manager.py`:
+    - Se añadieron getters/setters para `last_parameter_optimization_timestamp` y `parameter_optimization_interval_hours`.
+- `src/learning/meta_agent.py`:
+    - Se implementó `should_optimize_parameters()` para verificar si ha pasado el intervalo configurado (24h).
+    - Se actualizó `optimize_strategy_parameters()` para utilizar el `BacktestEngine` con control de frescura y guardar el timestamp al finalizar.
+- `src/main.py`:
+    - Se añadió la llamada condicional a `optimize_strategy_parameters` dentro del bloque de tareas globales del ciclo completo.
+- `tests/test_meta_agent.py`:
+    - Se actualizaron los tests unitarios para mockear correctamente las nuevas llamadas y estructuras de retorno.
 
 ### 🧪 Testing
-- **Unit Testing:** Se ejecutó `python tests/dashboard/test_dashboard_alerts.py` pasando exitosamente todos los casos (alerta activada, alerta silenciada, dataframe vacío).
-- **Manual Verification (Frontend):** Se modificó temporalmente `app.py` para inyectar datos falsos de baja estabilidad y se verificó visualmente mediante script de Playwright (`verification/verify_alert.py`) que la alerta aparece correctamente en el navegador.
+- **Unit Tests:** Ejecutado `python -m pytest tests/backtesting/test_engine.py tests/test_meta_agent.py tests/test_main.py` exitosamente.
+- **Verification Script:** Se creó y ejecutó un script temporal `tests/scripts/test_data_freshness.py` para validar la lógica de regeneración de datos ante archivos obsoletos.
 
 ### ⚠️ Notas
-- No hay cambios rompedores.
-- Requiere que `requirements.txt` tenga `streamlit` y `pandas` (ya existentes).
+- La optimización de parámetros utiliza un algoritmo genético que puede ser computacionalmente costoso. Se ejecuta por defecto cada 24 horas y bloquea el ciclo durante su ejecución. Futuras mejoras podrían mover esto a un proceso en segundo plano.
 
 ### 🔗 Relacionado con
-- Technical Debt: Mejora de observabilidad.
-- Roadmap: N/A
+- Technical Debt: Integración incompleta de Adaptive Strategy Selection.
+- Roadmap: Mejora de la autonomía del sistema.
