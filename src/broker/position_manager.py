@@ -81,7 +81,7 @@ class PositionManager:
 
         return None
 
-def check_and_update_trades(current_price: float, config_manager: ConfigManager, symbol: str = None):
+def check_and_update_trades(current_price: float, config_manager: ConfigManager, symbol: str = None) -> bool:
     """
     Checks pending trades from the database, determines their outcome based on PnL,
     and updates the database. This function replaces the old CSV-based logic.
@@ -89,15 +89,17 @@ def check_and_update_trades(current_price: float, config_manager: ConfigManager,
     :param current_price: The current market price of the asset being traded.
     :param config_manager: The configuration manager instance.
     :param symbol: Optional symbol to filter trades (e.g. 'BTCUSDT').
+    :return: True if any trade status was updated (outcome determined), False otherwise.
     """
     logger.debug(f"Executing {__name__}.check_and_update_trades...")
     stop_loss_pct = config_manager.get_stop_loss_pct()
     take_profit_pct = config_manager.get_take_profit_pct()
+    trades_updated = False
 
     if stop_loss_pct is None or take_profit_pct is None:
         logger.warning("Stop Loss or Take Profit not configured. Skipping trade updates.")
         logger.debug(f"{__name__}.check_and_update_trades completed due to missing SL/TP config.")
-        return
+        return False
 
     try:
         with sqlite3.connect(DB_FILE) as conn:
@@ -115,7 +117,7 @@ def check_and_update_trades(current_price: float, config_manager: ConfigManager,
             if not pending_trades:
                 logger.debug(f"No pending trades found to check for symbol: {symbol or 'ALL'}.")
                 logger.debug(f"{__name__}.check_and_update_trades completed.")
-                return
+                return False
 
             logger.info(f"Checking {len(pending_trades)} pending trade(s) against current price: {current_price}...")
 
@@ -146,9 +148,11 @@ def check_and_update_trades(current_price: float, config_manager: ConfigManager,
                     logger.info(f"Trade {trade['trade_id']} outcome determined: {outcome}. PnL: {realized_pnl:.2%}. Updating log.")
                     # This function now correctly handles updating the DB and creating the signature
                     update_trade_outcome(trade['trade_id'], outcome, exit_price=current_price, pnl_percent=realized_pnl)
+                    trades_updated = True
 
     except sqlite3.Error as e:
         logger.error(f"Database error while checking pending trades: {e}", exc_info=True)
     except Exception as e:
         logger.error(f"An unexpected error occurred in check_and_update_trades: {e}", exc_info=True)
-    logger.debug(f"{__name__}.check_and_update_trades completed.")
+    logger.debug(f"{__name__}.check_and_update_trades completed. Trades updated: {trades_updated}")
+    return trades_updated
