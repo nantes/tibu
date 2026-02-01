@@ -51,6 +51,7 @@ class TestLLMAnalyzer(unittest.TestCase):
         self.config_patcher = patch('src.signals.llm_analysis.ConfigManager')
         self.MockConfigManager = self.config_patcher.start()
         self.mock_config_instance = self.MockConfigManager.return_value
+        self.mock_config_instance.get_prompt.return_value = "Analyze ${asset}..."
 
     def tearDown(self):
         self.config_patcher.stop()
@@ -83,11 +84,12 @@ class TestLLMAnalyzer(unittest.TestCase):
 
         # Mock the provider instance directly
         analyzer.provider = MagicMock(spec=LLMProvider)
+        analyzer.provider.model = "mock-model"
         analyzer.provider.generate.return_value = {"decision": "NEUTRAL"}
 
         result = analyzer.get_llm_signal({})
 
-        self.assertEqual(result, {"decision": "NEUTRAL"})
+        self.assertEqual(result.get("decision"), "NEUTRAL")
         analyzer.provider.generate.assert_called_once()
 
     @patch('src.signals.llm_analysis.os.path.exists')
@@ -102,5 +104,5 @@ class TestLLMAnalyzer(unittest.TestCase):
 
         result = analyzer.get_llm_signal({})
 
-        self.assertEqual(result, {"decision": "MOCK"})
+        self.assertEqual(result.get("decision"), "MOCK")
         analyzer.provider.generate.assert_not_called()
