@@ -17,19 +17,25 @@ class WhaleAlertAnalyzer:
         self.shadow_threshold = shadow_threshold
         self.volatility_sensitivity = volatility_sensitivity
 
-    def get_signal(self, slug: str, volatility: float = 0.0) -> float:
+    def get_signal(self, slug: str, volatility: float = 0.0, shadow_threshold: float = None, volatility_sensitivity: float = None) -> float:
         """
         Generates a signal based on net flow of whale transactions to/from exchanges.
 
         Args:
             slug: The asset slug (e.g., 'bitcoin').
             volatility: Current Normalized ATR (NATR) percentage. Used to adjust risk appetite.
+            shadow_threshold: Override for the base shadow ratio threshold.
+            volatility_sensitivity: Override for the volatility sensitivity factor.
 
         Returns:
             float: Signal between -1.0 (Bearish/Dump) and 1.0 (Bullish/Accumulation).
                    Returns -2.0 (DANGER/TURBULENCE) if huge contradictory flows are detected.
                    Returns 0.0 if no data or neutral flow.
         """
+        # Determine effective parameters (Config defaults vs Overrides)
+        current_shadow_threshold = shadow_threshold if shadow_threshold is not None else self.shadow_threshold
+        current_vol_sensitivity = volatility_sensitivity if volatility_sensitivity is not None else self.volatility_sensitivity
+
         # Fetch transactions for the configured interval (default 1h)
         start_time = int(time.time()) - self.fetch_interval_seconds
 
@@ -94,7 +100,7 @@ class WhaleAlertAnalyzer:
             # Dynamic Threshold Calculation:
             # High Volatility -> Higher Risk -> Higher Threshold required to engage.
             # Effective Threshold = Base + (Volatility * Sensitivity)
-            effective_threshold = self.shadow_threshold + (volatility * self.volatility_sensitivity)
+            effective_threshold = current_shadow_threshold + (volatility * current_vol_sensitivity)
 
             max_vol = max(inflow_volume, outflow_volume)
             min_vol = min(inflow_volume, outflow_volume)
@@ -111,7 +117,7 @@ class WhaleAlertAnalyzer:
                 logger.info(
                     f"🐋 WHALE SHADOWING ACTIVATED for {slug}! "
                     f"Turbulence detected. Ratio {ratio:.2f} > Effective Threshold {effective_threshold:.2f} "
-                    f"(Base {self.shadow_threshold} + Vol {volatility:.2f} * {self.volatility_sensitivity}). "
+                    f"(Base {current_shadow_threshold} + Vol {volatility:.2f} * {current_vol_sensitivity}). "
                     f"Dominant side: {action}. Returning Shadow Signal ({shadow_signal})."
                 )
                 return shadow_signal
@@ -120,7 +126,7 @@ class WhaleAlertAnalyzer:
                     f"🚨 WHALE TURBULENCE DETECTED for {slug}! "
                     f"Inflow=${inflow_volume:,.0f} vs Outflow=${outflow_volume:,.0f}. "
                     f"Ratio {ratio:.2f} < Effective Threshold {effective_threshold:.2f} "
-                    f"(Base {self.shadow_threshold} + Vol {volatility:.2f} * {self.volatility_sensitivity}). "
+                    f"(Base {current_shadow_threshold} + Vol {volatility:.2f} * {current_vol_sensitivity}). "
                     "Risk too high. EVASIVE ACTION: RETURNING DANGER SIGNAL (-2.0)."
                 )
                 return -2.0

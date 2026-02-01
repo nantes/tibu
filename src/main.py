@@ -58,6 +58,7 @@ from src.market_regime.detector import detect_market_regime
 from src.utils.performance_monitor import PerformanceMonitor
 from src.notification.telegram_bot import TelegramBot
 from src.notification.discord_bot import DiscordBot
+from src.utils.neural import acknowledge_neural_link
 
 # Setup logger for this module
 # Logger setup must happen AFTER loading .env in case of log level config
@@ -104,6 +105,7 @@ class TiburonBot:
         self.llm_analyzer = LLMAnalyzer(model=llm_config.get("model", "llama3"))
         if os.path.exists("NEURAL_LINK.md"):
             logger.info("⚡ NEURAL LINK ESTABLISHED: Conectado con el operador humano.")
+            acknowledge_neural_link()
         else:
             logger.warning("⚠️ NEURAL LINK OFFLINE: No se detectó NEURAL_LINK.md.")
         logger.info("LLMAnalyzer listo.")
@@ -454,7 +456,15 @@ class TiburonBot:
         signals['satellite'] = self.satellite_analyzer.get_satellite_signal(target_slug)
 
         # Generate Whale Alert Signal (passing volatility for dynamic threshold)
-        signals['whale_alert'] = self.whale_alert_analyzer.get_signal(target_slug, volatility=normalized_atr)
+        whale_shadow_threshold = optimized_params.get('whale_shadow_threshold')
+        whale_vol_sensitivity = optimized_params.get('whale_volatility_sensitivity')
+
+        signals['whale_alert'] = self.whale_alert_analyzer.get_signal(
+            target_slug,
+            volatility=normalized_atr,
+            shadow_threshold=whale_shadow_threshold,
+            volatility_sensitivity=whale_vol_sensitivity
+        )
 
         # --- NUEVOS SENTIDOS: VISIÓN Y CEREBRO PROFUNDO ---
         signals['vision'] = get_vision_signal(market_context)
