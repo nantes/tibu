@@ -1,18 +1,23 @@
-## Feature: Visualize Categorical Parameter Evolution (Personalities)
+## Adaptive Mutation Rate for Strategy Optimizer
 
 ### 🎯 Objetivo
-Visualizar la evolución de parámetros categóricos (strings) en el Dashboard, específicamente para rastrear los cambios en la "personalidad" de los agentes LLM (`risk_analyst_style`, `growth_analyst_style`) a medida que el Meta-Agente los optimiza.
+Improve the Genetic Algorithm used for strategy parameter optimization by implementing an Adaptive Mutation Rate. This prevents premature convergence to local optima (by increasing mutation when diversity is low) and improves convergence speed when diversity is high (by decreasing mutation).
 
 ### 📝 Cambios Realizados
-- `src/dashboard/charts.py`: Añadida función `create_categorical_scatter_chart` que genera gráficos de dispersión con líneas escalonadas para visualizar cambios de estado en variables no numéricas.
-- `src/dashboard/app.py`: Actualizada la sección "Strategy Parameter Evolution" para detectar y graficar automáticamente cualquier columna categórica en el historial de parámetros que no sea metadata o interruptor lógico.
+- `src/learning/parameter_optimizer.py`:
+    - Added `min_mutation_rate` (0.05) and `max_mutation_rate` (0.5) to `__init__`.
+    - Implemented adaptive logic in `optimize()`: calculates population fitness standard deviation. If `std < 1.0` (low diversity), mutation rate is boosted. Otherwise, it decays.
+    - Updated `_mutate()` to use `self.current_mutation_rate`.
+- `tests/learning/test_parameter_optimizer.py`:
+    - Added `test_adaptive_mutation` to verify the adaptive behavior.
+    - Updated existing tests to reflect variable mutation rate attribute.
 
 ### 🧪 Testing
-- Se creó `tests/dashboard/test_categorical_chart_repro.py` para verificar que la función de gráfico genera un objeto `go.Figure` válido con los datos correctos.
-- Se ejecutaron los tests existentes `tests/dashboard/test_charts.py` para asegurar que no hubo regresiones.
+- Ran `python -m pytest tests/learning/test_parameter_optimizer.py`.
+- Verified that `test_adaptive_mutation` passes, confirming that mutation rate increases on stagnation and decreases on high diversity.
 
 ### ⚠️ Notas
-- Requiere `plotly` (ya incluido).
+- None. Backward compatible (default initial rate remains 0.2).
 
 ### 🔗 Relacionado con
-- Roadmap: Mejora de Observabilidad (Visualize selected Personality).
+- Mejora propia (Self-improvement)

@@ -1,6 +1,20 @@
 # Memoria de Iteraciones
 
-## Última Iteración: 2025-05-20 (4)
+## Última Iteración: 2025-05-20 (5)
+### Tarea elegida: Adaptive Mutation Rate (Genetic Algorithm)
+### Razón de elección: Improvement to prevent premature convergence in the Genetic Algorithm by dynamically adjusting mutation rate based on population diversity.
+### Cambios realizados:
+- `src/learning/parameter_optimizer.py`: Implemented `min_mutation_rate`, `max_mutation_rate`, and adaptive logic in `optimize` loop (using std dev of fitness).
+- `tests/learning/test_parameter_optimizer.py`: Added `test_adaptive_mutation` to verify mutation rate increases when diversity is low and decreases when high.
+### Problemas encontrados:
+- `ModuleNotFoundError` for pandas during test execution. Resolved by installing dependencies.
+- `ImportError` when running pytest directly. Resolved by running `python -m pytest`.
+### Ideas para próximas iteraciones:
+- Visualize mutation rate evolution in the dashboard (requires logging it to DB).
+
+---
+
+## Iteración: 2025-05-20 (4)
 ### Tarea elegida: Categorical Parameter Visualization (Dashboard)
 ### Razón de elección: Improvement idea from previous iteration to visualize LLM personalities (`risk_analyst_style`), completing the observability of the new Adaptive Strategy features.
 ### Cambios realizados:
@@ -58,5 +72,5 @@
 - Initial plan lacked specificity on which logic blocks to wrap. Resolved by re-reading code and listing them explicitly.
 - `ModuleNotFoundError` during verification due to missing PYTHONPATH and dependencies. Resolved by installing requirements and setting PYTHONPATH.
 ### Ideas para próximas iteraciones:
-- Visualize these boolean parameters in the Dashboard (currently they are hidden in `parameters_json`).
+- Visualize these boolean parameters in the Dashboard (currently hidden in `parameters_json`).
 - Implement "Prompt Optimization" as noted in the updated Roadmap.

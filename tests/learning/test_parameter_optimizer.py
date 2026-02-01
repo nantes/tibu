@@ -92,7 +92,7 @@ def test_categorical_parameters(mock_backtest_engine):
 
     # Verify mutation
     # Force mutation rate to 1.0
-    optimizer.mutation_rate = 1.0
+    optimizer.current_mutation_rate = 1.0
 
     # Create an individual with only the dummy param to isolate test
     # (Though _mutate iterates over keys in individual, so it needs to match)
@@ -102,3 +102,55 @@ def test_categorical_parameters(mock_backtest_engine):
     mutated = optimizer._mutate(ind)
 
     assert mutated["dummy_categorical"] in ["A", "B", "C"]
+
+def test_adaptive_mutation(mock_backtest_engine):
+    # 1. Test Increasing Mutation (Low Diversity)
+    optimizer = StrategyParameterOptimizer(
+        mock_backtest_engine,
+        population_size=4,
+        generations=2,
+        mutation_rate=0.1,
+        min_mutation_rate=0.01,
+        max_mutation_rate=0.5
+    )
+
+    # Mock run to return constant values (zero diversity)
+    mock_backtest_engine.run.return_value = {
+        "total_return": 10.0,
+        "max_drawdown": 5.0
+    }
+
+    optimizer.optimize("Uptrend")
+
+    # Initial rate 0.1
+    # After Gen 0: std=0 < 1.0 -> 0.1 * 1.5 = 0.15
+    # After Gen 1: std=0 < 1.0 -> 0.15 * 1.5 = 0.225
+    assert optimizer.current_mutation_rate > 0.1
+    assert abs(optimizer.current_mutation_rate - 0.225) < 0.001
+
+    # 2. Test Decreasing Mutation (High Diversity)
+    optimizer_high = StrategyParameterOptimizer(
+        mock_backtest_engine,
+        population_size=3,
+        generations=2,
+        mutation_rate=0.5, # Start high
+        min_mutation_rate=0.01,
+        max_mutation_rate=0.5
+    )
+
+    # Mock _evaluate_fitness to return diverse scores
+    # We need enough values for initialization + 2 generations
+    # Population 3. Init: 3 evals. Gen 0: 3 evals. Gen 1: 3 evals.
+    # Total 9 side_effects
+    diverse_scores = [10.0, 20.0, 30.0] * 3
+
+    with patch.object(optimizer_high, '_evaluate_fitness', side_effect=diverse_scores):
+        optimizer_high.optimize("Uptrend")
+
+    # Initial rate 0.5
+    # Diversity of [10, 20, 30]: Mean=20. Var=((100+0+100)/3)=66.6. Std=8.16 > 1.0
+    # After Gen 0: 0.5 * 0.9 = 0.45
+    # After Gen 1: 0.45 * 0.9 = 0.405
+
+    assert optimizer_high.current_mutation_rate < 0.5
+    assert abs(optimizer_high.current_mutation_rate - 0.405) < 0.001
