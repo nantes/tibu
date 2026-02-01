@@ -59,7 +59,10 @@ class StrategyParameterOptimizer:
             "use_timeframe_alignment": (0, 1),
             # Prompt Optimization (Categorical)
             "risk_analyst_style": ["paranoid", "rational"],
-            "growth_analyst_style": ["aggressive", "sustainable"]
+            "growth_analyst_style": ["aggressive", "sustainable"],
+            # Whale Strategy Parameters
+            "whale_shadow_threshold": (2.0, 5.0),
+            "whale_volatility_sensitivity": (0.1, 1.0)
         }
 
     def optimize(self, regime: str) -> Tuple[Dict[str, Any], float, Dict[str, Any]]:

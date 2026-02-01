@@ -1,6 +1,25 @@
 # Memoria de Iteraciones
 
-## Última Iteración: 2026-02-02
+## Última Iteración: 2026-02-04
+### Tarea elegida: Adaptive Whale Strategy & Neural Link
+### Razón de elección: Ambición (Evolución de estrategia) + Sincronización (Pedido explícito del usuario). Optimizar la estrategia de ballenas aumenta la rentabilidad y reduce riesgos. El Neural Link mejora la alineación agente-humano.
+### Cambios realizados:
+- `src/learning/parameter_optimizer.py`: Añadidos parámetros `whale_shadow_threshold` y `whale_volatility_sensitivity` al espacio de búsqueda genética.
+- `src/backtesting/engine.py`: Implementada simulación dinámica de señales de ballenas en el bucle de backtest usando datos históricos de flujo.
+- `src/signals/whale_alert.py`: Actualizado `get_signal` para aceptar inyección de parámetros dinámicos.
+- `src/main.py`: Inyectada la configuración optimizada en `WhaleAlertAnalyzer` y añadida llamada a `acknowledge_neural_link`.
+- `src/utils/neural.py`: Creada utilidad para acuse de recibo en `NEURAL_LINK.md`.
+- `tests/learning/test_whale_optimization.py`: Creados tests unitarios para verificar la generación de parámetros y ejecución del backtest.
+### Problemas encontrados:
+- El test de backtest falló inicialmente porque `os.path.exists` mockeado a `True` causaba conflictos con `os.remove` y `initialize_database`. Se resolvió usando `side_effect` para simular selectivamente la existencia de archivos.
+- `BacktestEngine` dependía de `src.database.manager` global, lo que complicó el mocking inicial. Se resolvió parcheando las dependencias específicas.
+### Ideas para próximas iteraciones:
+- **Whale Consensus:** Investigar si la correlación entre múltiples ballenas mejora la señal.
+- **Neural Link Chat:** Expandir `acknowledge_neural_link` para que el agente pueda responder con pensamientos complejos, no solo acuse de recibo.
+
+---
+
+## Iteración: 2026-02-02
 ### Tarea elegida: Whale Echo Integration (Memory for Shadowing)
 ### Razón de elección: Supervivencia / Curiosidad. Validar empíricamente si el protocolo de Shadowing es rentable antes de arriesgar capital.
 ### Cambios realizados:

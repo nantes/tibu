@@ -365,6 +365,31 @@ class BacktestEngine:
             max_vol = params.get('volatility_max_threshold', self.config.get_volatility_max_threshold())
             signals['volatility'] = get_volatility_signal(natr, min_vol, max_vol)
 
+            # Whale Alert Simulation
+            inflow = current_row.get('exchange_inflow', 0)
+            outflow = current_row.get('exchange_outflow', 0)
+            # Use optimized parameters or defaults
+            whale_shadow_threshold = params.get('whale_shadow_threshold', 3.0)
+            whale_vol_sensitivity = params.get('whale_volatility_sensitivity', 0.5)
+
+            # Simplified logic based on WhaleAlertAnalyzer
+            if inflow > 10000000 and outflow > 10000000: # Turbulence Threshold (hardcoded for simulation approximation)
+                effective_threshold = whale_shadow_threshold + (natr * whale_vol_sensitivity)
+                max_vol_w = max(inflow, outflow)
+                min_vol_w = min(inflow, outflow)
+                ratio = max_vol_w / min_vol_w if min_vol_w > 0 else 999.0
+
+                if ratio > effective_threshold:
+                    signals['whale_alert'] = 0.5 if outflow > inflow else -0.5
+                else:
+                    signals['whale_alert'] = -2.0 # Danger
+            else:
+                total_vol = inflow + outflow
+                if total_vol > 0:
+                     signals['whale_alert'] = (outflow - inflow) / total_vol
+                else:
+                     signals['whale_alert'] = 0
+
             signals['vision'] = get_vision_signal(context)
             signals['llm'] = 1 if llm_mock.get_llm_signal({"technical_signal": signals['technical'], "sentiment_score": sent_val})['decision'] == 'LONG' else 0
             signals['fear_greed'] = get_fear_greed_signal(current_row.get('fear_greed', 50))
