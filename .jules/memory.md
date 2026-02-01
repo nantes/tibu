@@ -1,6 +1,21 @@
 # Memoria de Iteraciones
 
-## Última Iteración: 2024-05-23
+## Última Iteración: 2024-05-23 (2)
+### Tarea elegida: Verify and Enforce Persistence of Optimization Results
+### Razón de elección: Solicitud explícita del usuario indicando que la funcionalidad de persistencia ("fitness cache") no parecía registrada o funcional, a pesar de existir código previo. Se requería verificación y "registro" formal bajo protocolo.
+### Cambios realizados:
+- `tests/learning/test_persistence_verification.py`: Creado temporalmente para verificar la persistencia en disco de `StrategyParameterOptimizer`.
+- `tests/learning/test_optimizer_persistence.py`: Identificado como el test existente que ya cubría esta funcionalidad.
+- Se verificó mediante ejecución de tests que la persistencia funciona correctamente (creación de directorios y archivos pickle).
+- Se eliminó el test temporal redundante.
+### Problemas encontrados:
+- El usuario reportó "no ver registrada" la funcionalidad. Se confirmó que el código y los tests existían (item 87 en AGENTS.md), pero se procedió a re-verificar y documentar explícitamente una nueva iteración de confirmación.
+### Ideas para próximas iteraciones:
+- Implementar limpieza automática de cachés antiguas (TTL) en `StrategyParameterOptimizer` para evitar crecimiento indefinido del disco.
+
+---
+
+## Iteración: 2024-05-23
 ### Tarea elegida: Parameter Optimization Caching (Memoization)
 ### Razón de elección: Era una mejora sugerida en la iteración anterior ("Ideas para próximas iteraciones") para optimizar la eficiencia del algoritmo genético, evitando recalcular el fitness de individuos duplicados o élites.
 ### Cambios realizados:
