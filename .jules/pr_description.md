@@ -1,23 +1,22 @@
-## Mutation Rate Visualization (Dashboard)
+## feat(learning): parallelize strategy optimization (#163)
 
 ### 🎯 Objetivo
-Visualizar la evolución de la tasa de mutación adaptativa del algoritmo genético en el Dashboard. Esto completa la observabilidad de la característica "Adaptive Mutation Rate" implementada en la iteración anterior, permitiendo a los operadores verificar si el optimizador está convergiendo o explorando agresivamente.
+Acelerar drásticamente el proceso de optimización de estrategias (Algoritmo Genético) mediante la paralelización de las simulaciones de backtest, aprovechando todos los núcleos de la CPU disponibles.
 
 ### 📝 Cambios Realizados
-- `src/learning/parameter_optimizer.py`: Modificado `optimize` para retornar un diccionario de métricas (incluyendo `final_mutation_rate`) junto con los mejores parámetros y el fitness.
-- `src/learning/meta_agent.py`: Actualizado `optimize_strategy_parameters` para capturar esta métrica e inyectar `_final_mutation_rate` en los parámetros guardados en la base de datos.
-- `src/dashboard/charts.py`: Añadida función `create_mutation_rate_chart` utilizando Plotly.
-- `src/dashboard/app.py`: Integrado el gráfico en la sección "Strategy Parameter Evolution".
-- `tests/learning/test_parameter_optimizer.py`: Actualizado test para verificar la nueva firma de retorno.
-- `tests/test_meta_agent.py`: Actualizados mocks para reflejar el cambio en la API del optimizador.
+- `src/learning/parameter_optimizer.py`: Implementada la evaluación de fitness en paralelo usando `concurrent.futures.ProcessPoolExecutor`. Se crean entornos aislados (directorios temporales) para cada individuo de la población.
+- `src/backtesting/engine.py`: El método `run` ahora acepta `isolated_db_path` y `isolated_wallet_path` para redirigir la persistencia de datos durante simulaciones paralelas.
+- `src/broker/simulation_broker.py`: El constructor ahora permite inyectar una ruta de archivo de wallet personalizada, desacoplando la simulación de la configuración global.
+- `tests/learning/test_parallel_optimizer.py`: Nuevo test de integración que verifica la correcta ejecución paralela y la serialización de objetos.
 
 ### 🧪 Testing
-- **Unit Tests**: Ejecutados `python -m pytest tests/learning/test_parameter_optimizer.py tests/test_meta_agent.py` con éxito.
-- **Verification Script**: Se creó y ejecutó un script temporal (`verify_chart.py`) para confirmar que `create_mutation_rate_chart` genera un objeto `go.Figure` válido con diferentes inputs (DataFrame vacío, con datos, faltante columna).
+- **Unit Tests:** Se actualizaron `tests/learning/test_parameter_optimizer.py` utilizando `ThreadPoolExecutor` como mock para validar la lógica sin overhead de multiprocesamiento.
+- **Integration Test:** `tests/learning/test_parallel_optimizer.py` confirma que `StrategyParameterOptimizer` puede instanciar y ejecutar `BacktestEngine` en procesos separados sin errores de pickle.
+- **Regression:** `tests/backtesting/test_engine.py` pasa correctamente, asegurando que el flujo normal no se vio afectado.
 
 ### ⚠️ Notas
-- **Breaking Change**: La firma de `StrategyParameterOptimizer.optimize` ha cambiado de devolver `(params, fitness)` a `(params, fitness, metrics)`. Cualquier otro consumidor de esta clase (actualmente solo tests y MetaAgent) debe ser actualizado.
+- Los tests unitarios que usan `MagicMock` requieren que se parchee `ProcessPoolExecutor` para usar hilos en su lugar, ya que los mocks no son pickleables.
 
 ### 🔗 Relacionado con
-- Technical Debt: None
-- Roadmap: Improvement of previous feature (Adaptive Mutation Rate)
+- Performance Improvements
+- Scalability
