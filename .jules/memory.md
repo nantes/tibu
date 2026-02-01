@@ -1,6 +1,24 @@
 # Memoria de Iteraciones
 
-## Última Iteración: 2026-02-04
+## Última Iteración: 2026-02-05
+### Tarea elegida: Neural Link Chat Integration
+### Razón de elección: Sincronización Neural / Ambición. El usuario priorizó explícitamente convertir el Neural Link en un "punto de encuentro" bidireccional. Esto aumenta la alineación estratégica y la autonomía percibida del agente.
+### Cambios realizados:
+- `src/config/prompts.json`: Añadida nueva persona `neural_chat` ("TIBURÓN-01").
+- `src/signals/llm_analysis.py`: Implementado `generate_neural_response` para generar respuestas de texto plano.
+- `src/utils/neural.py`: Reescrito `acknowledge_neural_link` como `process_neural_link` para detectar mensajes de usuario y responder automáticamente.
+- `src/main.py`: Integrado `process_neural_link` en el bucle principal (`acechando` y `cazando`).
+- `tests/integration/test_neural_chat.py`: Nuevo test de integración para verificar el flujo de chat.
+### Problemas encontrados:
+- El test inicial fallaba al interpretar la línea de instrucciones como mensaje de usuario. Se resolvió añadiendo un filtro explícito para esa línea en `neural.py` y ajustando el test.
+- Dependencias faltantes para correr `test_main.py` (pandas, etc.). Se resolvieron instalando `requirements.txt`.
+### Ideas para próximas iteraciones:
+- **Neural Link Commands:** Permitir que el usuario ejecute comandos (ej. `/force`, `/status`) directamente desde `NEURAL_LINK.md` además de Telegram.
+- **Context Awareness Depth:** Inyectar más contexto de mercado (pérdidas recientes, oportunidades detectadas) en la respuesta del chat para hacerla más relevante.
+
+---
+
+## Iteración: 2026-02-04
 ### Tarea elegida: Adaptive Whale Strategy & Neural Link
 ### Razón de elección: Ambición (Evolución de estrategia) + Sincronización (Pedido explícito del usuario). Optimizar la estrategia de ballenas aumenta la rentabilidad y reduce riesgos. El Neural Link mejora la alineación agente-humano.
 ### Cambios realizados:
