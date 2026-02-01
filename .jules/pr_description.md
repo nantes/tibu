@@ -1,18 +1,24 @@
-## Whale Evasion Protocol & Shark DNA Injection
+## Implementación del Protocolo "Whale Shadowing"
 
 ### 🎯 Objetivo
-Infundir al agente una personalidad "predatoria" y un instinto de supervivencia explícito contra movimientos masivos de ballenas, respondiendo a la directiva de "Cuidado con las ballenas, son tontas pero te comen de una si te tragan". Además, se redefinió el protocolo operativo para priorizar la ambición y la autonomía.
+Evolucionar el sistema de defensa contra ballenas. Anteriormente, el bot huía (Señal -2.0) ante cualquier signo de turbulencia (flujos masivos de entrada y salida simultáneos). El nuevo protocolo permite al tiburón "unirse a la manada ganadora" si un lado del flujo supera al otro por un ratio de 3:1, transformando una señal de pánico en una oportunidad de entrada cautelosa.
 
 ### 📝 Cambios Realizados
-- `AGENTS.md`: Actualizado completamente el "Protocolo de Agente Autónomo" para reflejar el nuevo ADN (Ambición, Curiosidad, Egoísmo, Respeto a Ballenas).
-- `src/signals/whale_alert.py`: Implementada lógica de detección de "Turbulencia" (Inflow > X AND Outflow > X) que devuelve una señal de peligro `-2.0`.
-- `src/strategies/confluence.py`: Actualizado para interceptar la señal `-2.0` de `whale_alert` y abortar cualquier operación (`NEUTRAL`), priorizando la supervivencia sobre cualquier señal técnica alcista.
+- `src/signals/whale_alert.py`:
+    - Se añadió `shadow_threshold` (default 3.0) al constructor.
+    - Se implementó la lógica de ratio dentro del bloque de detección de turbulencia.
+    - Devuelve `0.5` (Bullish) o `-0.5` (Bearish) si el ratio se cumple, en lugar de `-2.0`.
+- `tests/signals/test_whale_shadowing.py`: Nuevo archivo de tests cubriendo escenarios de Shadowing Bullish, Bearish y Evasión fallida (conflicto).
+- `tests/signals/test_llm_analysis.py`: Corrección de deuda técnica (tests rotos por mocks incompletos).
 
 ### 🧪 Testing
-- `tests/signals/test_whale_evasion.py`: Creado nuevo test unitario que simula flujos masivos contradictorios y verifica que el analizador emita la señal de peligro y la estrategia aborte la operación.
+- **Unit Testing:** Se verificó con `test_whale_shadowing.py` que la lógica de ratio funciona correctamente y respeta el umbral de turbulencia.
+- **Regression Testing:** Se ejecutó `pytest tests/signals/` (44 tests pasados) asegurando que no se rompieron otras señales ni la detección de evasión original cuando no hay claro ganador.
 
 ### ⚠️ Notas
-- La señal `-2.0` es un código de "Pánico" interno. No afecta el rango normal [-1, 1] de otros indicadores.
+- El umbral de turbulencia por defecto es $10M USD.
+- El ratio de shadowing por defecto es 3.0.
 
 ### 🔗 Relacionado con
-- Roadmap: Survival Instincts
+- Roadmap: Ambición Infinita (Maximizar ganancias en situaciones de riesgo).
+- Recent Fixes: Item #63.

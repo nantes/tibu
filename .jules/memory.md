@@ -1,6 +1,22 @@
 # Memoria de Iteraciones
 
-## Última Iteración: 2024-05-24
+## Última Iteración: 2026-02-01
+### Tarea elegida: Whale Shadowing Protocol
+### Razón de elección: Ambición / Curiosidad. Evolución del protocolo de evasión anterior para aprovechar oportunidades de alto riesgo/recompensa.
+### Cambios realizados:
+- `src/signals/whale_alert.py`: Implementé la lógica de "Shadowing". Si hay turbulencia pero un bando domina (ratio > 3x), el sistema devuelve +/- 0.5 en lugar de -2.0.
+- `tests/signals/test_whale_shadowing.py`: Creé nuevos tests para verificar casos alcistas, bajistas y de conflicto no resuelto.
+- `tests/signals/test_llm_analysis.py`: Corregí tests antiguos que fallaban debido a mocks incompletos de `ConfigManager` y `LLMProvider`.
+### Problemas encontrados:
+- Los tests iniciales fallaron porque los valores de prueba (1000) no eran estrictamente mayores que el umbral (1000). Ajustado a 1001.
+- Descubrí que tests de LLM antiguos estaban rotos, bloqueando la verificación de regresiones. Apliqué la regla del Boy Scout y los arreglé.
+### Ideas para próximas iteraciones:
+- **Dynamic Shadow Threshold:** Ajustar el umbral de ratio (3.0) dinámicamente según la volatilidad del mercado (ATR).
+- **Echo Integration:** Verificar si el "Shadowing" ha sido rentable históricamente en el régimen actual antes de activarlo.
+
+---
+
+## Iteración: 2024-05-24
 ### Tarea elegida: Whale Evasion Protocol & Shark DNA Injection
 ### Razón de elección: Supervivencia / Dominio. El usuario exigió un comportamiento más "predatorio" y explícitamente advirtió sobre el peligro de las ballenas ("te comen de una si te tragan").
 ### Cambios realizados:
