@@ -233,7 +233,7 @@ class BacktestEngine:
         logging.getLogger('src.data.context').setLevel(logging.WARNING)
         logging.getLogger('src.signals').setLevel(logging.WARNING)
 
-    def run(self, strategy_params_overrides: dict = None, learning_enabled: bool = False, start_date: datetime = None, end_date: datetime = None):
+    def run(self, strategy_params_overrides: dict = None, learning_enabled: bool = False, start_date: datetime = None, end_date: datetime = None, isolated_db_path: str = None, isolated_wallet_path: str = None):
         """
         Runs the backtest simulation.
 
@@ -241,10 +241,15 @@ class BacktestEngine:
         :param learning_enabled: Whether to enable MetaAgent learning (slow).
         :param start_date: Optional start datetime for the simulation.
         :param end_date: Optional end datetime for the simulation.
+        :param isolated_db_path: Optional path to an isolated database for this run (parallelization).
+        :param isolated_wallet_path: Optional path to an isolated wallet for this run (parallelization).
         """
         if self.df is None or self.df.empty:
             self.logger.critical("No data loaded. Cannot run backtest.")
             return None
+
+        # Determine active paths
+        active_db_path = isolated_db_path if isolated_db_path else self.db_path
 
         # Apply overrides if any
         if strategy_params_overrides:
@@ -264,12 +269,12 @@ class BacktestEngine:
             return None
 
         # Reset wallet
-        wallet_file = self.config.get_simulation_wallet_path()
+        wallet_file = isolated_wallet_path if isolated_wallet_path else self.config.get_simulation_wallet_path()
         if os.path.exists(wallet_file):
             os.remove(wallet_file)
 
-        broker = SimulationBroker()
-        echo_analyzer = EchoAnalyzer(similarity_threshold=self.config.get_echo_similarity_threshold(), db_file=self.db_path)
+        broker = SimulationBroker(wallet_path=isolated_wallet_path)
+        echo_analyzer = EchoAnalyzer(similarity_threshold=self.config.get_echo_similarity_threshold(), db_file=active_db_path)
         llm_mock = LLMMock()
 
         # Initialize MetaAgent with our config wrapper
@@ -329,7 +334,7 @@ class BacktestEngine:
                 if exit_triggered:
                     exit_side = 'SELL' if trade['side'] == 'LONG' else 'BUY'
                     broker.place_order(mexc_symbol, exit_side, "MARKET", trade['quantity'], current_price)
-                    update_trade_outcome(tid, outcome, db_file=self.db_path)
+                    update_trade_outcome(tid, outcome, db_file=active_db_path)
                     echo_analyzer.refresh_cache()
                     del active_trades[tid]
 
@@ -411,7 +416,7 @@ class BacktestEngine:
                     side = "BUY" if final_decision == "LONG" else "SELL"
                     order = broker.place_order(mexc_symbol, side, "MARKET", quantity, current_price)
                     if order and order.get('status') == 'FILLED':
-                        tid = record_trade(final_decision, 'PENDING', current_price, quantity, signals, regime, db_file=self.db_path)
+                        tid = record_trade(final_decision, 'PENDING', current_price, quantity, signals, regime, db_file=active_db_path)
                         active_trades[tid] = {'sl': sl_price, 'tp': tp_price, 'side': final_decision, 'quantity': quantity}
 
             # --- LEARNING ---
@@ -436,7 +441,7 @@ class BacktestEngine:
         drawdown = (pd.Series(equity_curve) - peak) / peak
         max_dd = drawdown.min() * 100
 
-        with sqlite3.connect(self.db_path) as conn:
+        with sqlite3.connect(active_db_path) as conn:
             res = pd.read_sql_query("SELECT outcome FROM trade_log WHERE outcome != 'PENDING'", conn)
             wr = (len(res[res['outcome'] == 'WIN']) / len(res)) * 100 if not res.empty else 0
             num_trades = len(res)
