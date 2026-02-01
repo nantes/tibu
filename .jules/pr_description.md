@@ -1,23 +1,23 @@
-## Adaptive Mutation Rate for Strategy Optimizer
+## Mutation Rate Visualization (Dashboard)
 
 ### 🎯 Objetivo
-Improve the Genetic Algorithm used for strategy parameter optimization by implementing an Adaptive Mutation Rate. This prevents premature convergence to local optima (by increasing mutation when diversity is low) and improves convergence speed when diversity is high (by decreasing mutation).
+Visualizar la evolución de la tasa de mutación adaptativa del algoritmo genético en el Dashboard. Esto completa la observabilidad de la característica "Adaptive Mutation Rate" implementada en la iteración anterior, permitiendo a los operadores verificar si el optimizador está convergiendo o explorando agresivamente.
 
 ### 📝 Cambios Realizados
-- `src/learning/parameter_optimizer.py`:
-    - Added `min_mutation_rate` (0.05) and `max_mutation_rate` (0.5) to `__init__`.
-    - Implemented adaptive logic in `optimize()`: calculates population fitness standard deviation. If `std < 1.0` (low diversity), mutation rate is boosted. Otherwise, it decays.
-    - Updated `_mutate()` to use `self.current_mutation_rate`.
-- `tests/learning/test_parameter_optimizer.py`:
-    - Added `test_adaptive_mutation` to verify the adaptive behavior.
-    - Updated existing tests to reflect variable mutation rate attribute.
+- `src/learning/parameter_optimizer.py`: Modificado `optimize` para retornar un diccionario de métricas (incluyendo `final_mutation_rate`) junto con los mejores parámetros y el fitness.
+- `src/learning/meta_agent.py`: Actualizado `optimize_strategy_parameters` para capturar esta métrica e inyectar `_final_mutation_rate` en los parámetros guardados en la base de datos.
+- `src/dashboard/charts.py`: Añadida función `create_mutation_rate_chart` utilizando Plotly.
+- `src/dashboard/app.py`: Integrado el gráfico en la sección "Strategy Parameter Evolution".
+- `tests/learning/test_parameter_optimizer.py`: Actualizado test para verificar la nueva firma de retorno.
+- `tests/test_meta_agent.py`: Actualizados mocks para reflejar el cambio en la API del optimizador.
 
 ### 🧪 Testing
-- Ran `python -m pytest tests/learning/test_parameter_optimizer.py`.
-- Verified that `test_adaptive_mutation` passes, confirming that mutation rate increases on stagnation and decreases on high diversity.
+- **Unit Tests**: Ejecutados `python -m pytest tests/learning/test_parameter_optimizer.py tests/test_meta_agent.py` con éxito.
+- **Verification Script**: Se creó y ejecutó un script temporal (`verify_chart.py`) para confirmar que `create_mutation_rate_chart` genera un objeto `go.Figure` válido con diferentes inputs (DataFrame vacío, con datos, faltante columna).
 
 ### ⚠️ Notas
-- None. Backward compatible (default initial rate remains 0.2).
+- **Breaking Change**: La firma de `StrategyParameterOptimizer.optimize` ha cambiado de devolver `(params, fitness)` a `(params, fitness, metrics)`. Cualquier otro consumidor de esta clase (actualmente solo tests y MetaAgent) debe ser actualizado.
 
 ### 🔗 Relacionado con
-- Mejora propia (Self-improvement)
+- Technical Debt: None
+- Roadmap: Improvement of previous feature (Adaptive Mutation Rate)

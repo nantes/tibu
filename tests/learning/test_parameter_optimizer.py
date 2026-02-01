@@ -70,10 +70,11 @@ def test_optimize_flow(mock_backtest_engine):
 
     # It returns a tuple now
     assert isinstance(best_result, tuple)
-    best_params, best_fitness = best_result
+    best_params, best_fitness, metrics = best_result
 
     assert isinstance(best_params, dict)
     assert "rsi_len" in best_params
+    assert "final_mutation_rate" in metrics
     # At least initial population + 2 generations
     assert mock_backtest_engine.run.call_count >= 4
 

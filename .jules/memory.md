@@ -1,6 +1,22 @@
 # Memoria de Iteraciones
 
-## Última Iteración: 2025-05-20 (5)
+## Última Iteración: 2025-05-20 (6)
+### Tarea elegida: Mutation Rate Visualization (Dashboard)
+### Razón de elección: Improvement idea from previous iteration to complete the observability of the Adaptive Mutation Rate feature.
+### Cambios realizados:
+- `src/learning/parameter_optimizer.py`: Updated `optimize` to return a `metrics` dict containing `final_mutation_rate`.
+- `src/learning/meta_agent.py`: Updated `optimize_strategy_parameters` to unpack metrics and inject `_final_mutation_rate` into saved parameters.
+- `src/dashboard/charts.py`: Added `create_mutation_rate_chart`.
+- `src/dashboard/app.py`: Added logic to display the mutation rate chart in the "Strategy Parameter Evolution" section.
+- `tests/learning/test_parameter_optimizer.py` & `tests/test_meta_agent.py`: Updated tests to reflect API changes.
+### Problemas encontrados:
+- None.
+### Ideas para próximas iteraciones:
+- Further enhance the Genetic Algorithm by visualizing Population Diversity (fitness std dev) history if needed.
+
+---
+
+## Iteración: 2025-05-20 (5)
 ### Tarea elegida: Adaptive Mutation Rate (Genetic Algorithm)
 ### Razón de elección: Improvement to prevent premature convergence in the Genetic Algorithm by dynamically adjusting mutation rate based on population diversity.
 ### Cambios realizados:
