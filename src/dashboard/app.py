@@ -5,7 +5,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from src.dashboard.data import get_trades_df, get_market_data_df, get_performance_metrics, get_llm_performance_metrics, get_strategy_parameter_history, get_cumulative_pnl_history, get_system_metrics
 from src.dashboard.utils import check_stability_and_alert
-from src.dashboard.charts import create_parameter_pnl_correlation_chart, create_logic_state_heatmap, create_categorical_scatter_chart
+from src.dashboard.charts import create_parameter_pnl_correlation_chart, create_logic_state_heatmap, create_categorical_scatter_chart, create_mutation_rate_chart
 from src.config.manager import ConfigManager
 from src.oracle.tiburon_oracle import TiburonOracle
 
@@ -281,7 +281,7 @@ elif page == "Agent Intelligence":
 
         # Select numeric columns for plotting parameters (exclude metadata)
         # We explicitly exclude known non-parameter columns
-        exclude_cols = ['id', 'timestamp', 'regime', 'parameters_json', 'datetime', 'score', '_stability_score']
+        exclude_cols = ['id', 'timestamp', 'regime', 'parameters_json', 'datetime', 'score', '_stability_score', '_final_mutation_rate']
         # Also exclude columns that are not numeric
         numeric_cols = df_evo.select_dtypes(include=['number']).columns.tolist()
 
@@ -338,6 +338,12 @@ elif page == "Agent Intelligence":
              fig_score = px.line(df_evo, x='datetime', y='score', title=f"Stability Score Evolution ({evo_regime})", markers=True)
              fig_score.update_traces(line_color='green')
              st.plotly_chart(fig_score, use_container_width=True)
+
+        # Plot Mutation Rate Evolution
+        if '_final_mutation_rate' in df_evo.columns:
+             st.markdown(f"**Adaptive Mutation Rate Evolution ({evo_regime})**")
+             fig_mut = create_mutation_rate_chart(df_evo)
+             st.plotly_chart(fig_mut, use_container_width=True)
 
     else:
         st.info(f"No optimization history found for regime '{evo_regime}'.")

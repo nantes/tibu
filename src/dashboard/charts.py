@@ -176,6 +176,40 @@ def create_logic_state_heatmap(df_evo: pd.DataFrame, logic_cols: list) -> go.Fig
 
     return fig
 
+
+def create_mutation_rate_chart(df_evo: pd.DataFrame) -> go.Figure:
+    """
+    Creates a line chart showing the final mutation rate used in the genetic algorithm
+    for each optimization session.
+    """
+    if df_evo.empty or '_final_mutation_rate' not in df_evo.columns:
+        return go.Figure()
+
+    df_plot = df_evo.copy().sort_values('datetime')
+    # Filter out NaNs
+    df_plot = df_plot.dropna(subset=['_final_mutation_rate'])
+
+    if df_plot.empty:
+        return go.Figure()
+
+    fig = px.line(
+        df_plot,
+        x='datetime',
+        y='_final_mutation_rate',
+        title="Evolution of Adaptive Mutation Rate",
+        markers=True
+    )
+
+    fig.update_layout(
+        xaxis_title="Optimization Event",
+        yaxis_title="Final Mutation Rate",
+    )
+
+    # Add a horizontal line for the default/base rate if meaningful,
+    # but here the range is dynamic so just the trend is interesting.
+
+    return fig
+
 def create_categorical_scatter_chart(df_evo: pd.DataFrame, cat_col: str) -> go.Figure:
     """
     Creates a scatter chart for a categorical parameter evolution.

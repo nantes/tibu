@@ -54,10 +54,10 @@ class StrategyParameterOptimizer:
             "growth_analyst_style": ["aggressive", "sustainable"]
         }
 
-    def optimize(self, regime: str) -> Tuple[Dict[str, Any], float]:
+    def optimize(self, regime: str) -> Tuple[Dict[str, Any], float, Dict[str, Any]]:
         """
         Runs the genetic optimization for a specific regime.
-        Returns (best_params, best_fitness).
+        Returns (best_params, best_fitness, metrics).
         """
         self.current_regime = regime
         logger.info(f"Starting Parameter Optimization for regime '{regime}'...")
@@ -131,7 +131,13 @@ class StrategyParameterOptimizer:
             population = next_population
 
         logger.info(f"Optimization complete. Best Params: {best_individual} (Fitness: {best_fitness:.2f})")
-        return best_individual, best_fitness
+
+        metrics = {
+            "final_mutation_rate": self.current_mutation_rate,
+            "generations_completed": self.generations
+        }
+
+        return best_individual, best_fitness, metrics
 
     def _initialize_population(self) -> List[Dict[str, Any]]:
         population = []

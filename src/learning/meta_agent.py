@@ -329,7 +329,7 @@ class MetaAgent:
                 # Capture old parameters for drift detection
                 old_params = self.config_manager.get_optimized_parameters(regime)
 
-                best_params, best_fitness = optimizer.optimize(regime)
+                best_params, best_fitness, metrics = optimizer.optimize(regime)
 
                 # Save to config
                 if best_params:
@@ -347,6 +347,10 @@ class MetaAgent:
 
                     # Inject stability score into params for observability
                     best_params['_stability_score'] = round(best_fitness, 4)
+
+                    # Inject final mutation rate for observability
+                    if 'final_mutation_rate' in metrics:
+                         best_params['_final_mutation_rate'] = round(metrics['final_mutation_rate'], 4)
 
                     self.config_manager.save_optimized_parameters(regime, best_params)
 
