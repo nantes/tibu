@@ -150,7 +150,9 @@
     "whale_alert": {
         "enabled": true,
         "min_value_usd": 500000,
-        "fetch_interval_seconds": 3600
+        "fetch_interval_seconds": 3600,
+        "shadow_threshold": 3.0,
+        "volatility_sensitivity": 0.5
     },
     "satellite": {
         "fetch_interval_seconds": 14400,

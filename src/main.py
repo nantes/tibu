@@ -134,7 +134,9 @@ class TiburonBot:
         whale_config = self.config_manager.get_whale_alert_config()
         self.whale_alert_analyzer = WhaleAlertAnalyzer(
             min_value_usd=whale_config.get("min_value_usd", 500000),
-            fetch_interval_seconds=whale_config.get("fetch_interval_seconds", 3600)
+            fetch_interval_seconds=whale_config.get("fetch_interval_seconds", 3600),
+            shadow_threshold=whale_config.get("shadow_threshold", 3.0),
+            volatility_sensitivity=whale_config.get("volatility_sensitivity", 0.5)
         )
         logger.info("WhaleAlertAnalyzer listo.")
 
@@ -451,8 +453,8 @@ class TiburonBot:
         # Generate Satellite Signal (Google Trends)
         signals['satellite'] = self.satellite_analyzer.get_satellite_signal(target_slug)
 
-        # Generate Whale Alert Signal
-        signals['whale_alert'] = self.whale_alert_analyzer.get_signal(target_slug)
+        # Generate Whale Alert Signal (passing volatility for dynamic threshold)
+        signals['whale_alert'] = self.whale_alert_analyzer.get_signal(target_slug, volatility=normalized_atr)
 
         # --- NUEVOS SENTIDOS: VISIÓN Y CEREBRO PROFUNDO ---
         signals['vision'] = get_vision_signal(market_context)
