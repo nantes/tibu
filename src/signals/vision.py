@@ -93,13 +93,16 @@ def detect_triangles(peaks, valleys, lookback=5):
     if len(peaks) < 3 or len(valleys) < 3:
         return 0
 
-    recent_peaks = [p[1] for p in peaks[-lookback:]]
-    recent_valleys = [v[1] for v in valleys[-lookback:]]
+    recent_peak_indices = [p[0] for p in peaks[-lookback:]]
+    recent_peak_values = [p[1] for p in peaks[-lookback:]]
+
+    recent_valley_indices = [v[0] for v in valleys[-lookback:]]
+    recent_valley_values = [v[1] for v in valleys[-lookback:]]
 
     # Check peak trend (Resistance)
-    peak_slope = np.polyfit(range(len(recent_peaks)), recent_peaks, 1)[0]
+    peak_slope = np.polyfit(recent_peak_indices, recent_peak_values, 1)[0]
     # Check valley trend (Support)
-    valley_slope = np.polyfit(range(len(recent_valleys)), recent_valleys, 1)[0]
+    valley_slope = np.polyfit(recent_valley_indices, recent_valley_values, 1)[0]
 
     # Symmetrical Triangle (Converging)
     if peak_slope < 0 and valley_slope > 0:
