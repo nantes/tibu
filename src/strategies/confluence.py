@@ -107,6 +107,14 @@ class ConfluenceStrategy(BaseStrategy):
         use_ecosystem_veto = self.params.get('use_ecosystem_veto', 1)
         use_timeframe_alignment = self.params.get('use_timeframe_alignment', 1)
 
+        # --- Whale Evasion Protocol (Survival Instinct) ---
+        # If whales are fighting (Turbulence), we flee. No exceptions.
+        whale_signal = market_data.get('whale_alert', 0)
+        if whale_signal == -2.0:
+            logger.warning("WHALE EVASION PROTOCOL: Massive turbulence detected (Signal -2.0). Aborting ALL trading.")
+            logger.debug(f"{__name__}.analyze completed. Result: NEUTRAL (EVASION)")
+            return 'NEUTRAL'
+
         # --- Volatility Filter ---
         if use_volatility_filter and market_data.get('volatility', 1) == 0:
             logger.info("Volatility filter activated. Market conditions unfavorable. Decision: NEUTRAL.")

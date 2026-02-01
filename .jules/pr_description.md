@@ -1,24 +1,18 @@
-## feat(learning): implement persistent fitness cache
+## Whale Evasion Protocol & Shark DNA Injection
 
 ### 🎯 Objetivo
-Habilitar la persistencia de los resultados de optimización (fitness cache) entre ejecuciones del bot. Esto permite que el sistema "aprenda" y recuerde qué combinaciones de parámetros funcionan mal o bien para un conjunto de datos específico, evitando re-calcular simulaciones costosas si el bot se reinicia o si se ejecuta la optimización nuevamente sobre los mismos datos.
+Infundir al agente una personalidad "predatoria" y un instinto de supervivencia explícito contra movimientos masivos de ballenas, respondiendo a la directiva de "Cuidado con las ballenas, son tontas pero te comen de una si te tragan". Además, se redefinió el protocolo operativo para priorizar la ambición y la autonomía.
 
 ### 📝 Cambios Realizados
-- `src/learning/parameter_optimizer.py`:
-  - Implementado `_get_data_signature()` que genera un hash MD5 único basado en el régimen actual, la longitud del DataFrame y sus fechas de inicio/fin.
-  - Implementado `_load_persistent_cache()` y `_save_persistent_cache()` utilizando `pickle` para guardar el diccionario de fitness en `data/cache/`.
-  - Actualizado `optimize()` para cargar la caché al inicio y guardarla al final.
-- `tests/learning/test_optimizer_persistence.py`: Creado nuevo archivo de tests para verificar:
-  - Creación de archivos de caché.
-  - Carga correcta y evitación de re-cálculo (hit rate).
-  - Invalidación de caché ante cambios en régimen o datos (longitud/fechas).
+- `AGENTS.md`: Actualizado completamente el "Protocolo de Agente Autónomo" para reflejar el nuevo ADN (Ambición, Curiosidad, Egoísmo, Respeto a Ballenas).
+- `src/signals/whale_alert.py`: Implementada lógica de detección de "Turbulencia" (Inflow > X AND Outflow > X) que devuelve una señal de peligro `-2.0`.
+- `src/strategies/confluence.py`: Actualizado para interceptar la señal `-2.0` de `whale_alert` y abortar cualquier operación (`NEUTRAL`), priorizando la supervivencia sobre cualquier señal técnica alcista.
 
 ### 🧪 Testing
-- Se ejecutó `python -m pytest tests/learning/test_optimizer_persistence.py` y se verificó que todos los tests pasan.
-- Se verificó que los archivos `.pkl` se crean en `data/cache/` con nombres hasheados únicos.
+- `tests/signals/test_whale_evasion.py`: Creado nuevo test unitario que simula flujos masivos contradictorios y verifica que el analizador emita la señal de peligro y la estrategia aborte la operación.
 
 ### ⚠️ Notas
-- Los archivos de caché pueden crecer en número si los datos cambian frecuentemente (ej. cada día nuevo genera un hash diferente). Se sugiere limpieza periódica en el futuro.
+- La señal `-2.0` es un código de "Pánico" interno. No afecta el rango normal [-1, 1] de otros indicadores.
 
 ### 🔗 Relacionado con
-- Roadmap: Self-Learning Persistence
+- Roadmap: Survival Instincts
