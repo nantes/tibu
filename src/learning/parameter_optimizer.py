@@ -68,13 +68,15 @@ class StrategyParameterOptimizer:
             "whale_volatility_sensitivity": (0.1, 1.0)
         }
 
-    def optimize(self, regime: str) -> Tuple[Dict[str, Any], float, Dict[str, Any]]:
+    def optimize(self, regime: str, suggestions: Dict[str, Any] = None) -> Tuple[Dict[str, Any], float, Dict[str, Any]]:
         """
         Runs the genetic optimization for a specific regime.
         Returns (best_params, best_fitness, metrics).
         """
         self.current_regime = regime
         logger.info(f"Starting Parameter Optimization for regime '{regime}'...")
+        if suggestions:
+            logger.info(f"Injecting LLM Suggestions into initial population: {suggestions}")
 
         # Initialize fitness cache for this run
         # Key: tuple(sorted(items)), Value: fitness score
@@ -87,7 +89,7 @@ class StrategyParameterOptimizer:
             logger.info(f"Loaded {len(persistent_cache)} entries from persistent cache.")
 
         # 1. Initialize Population
-        population = self._initialize_population()
+        population = self._initialize_population(suggestions)
 
         best_individual = population[0]
         best_fitness = -float('inf')
@@ -242,11 +244,41 @@ class StrategyParameterOptimizer:
         except Exception as e:
             logger.error(f"Failed to save persistent cache: {e}")
 
-    def _initialize_population(self) -> List[Dict[str, Any]]:
+    def _initialize_population(self, suggestions: Dict[str, Any] = None) -> List[Dict[str, Any]]:
         population = []
-        for _ in range(self.population_size):
+        # Bias factor: 50% of population is influenced by suggestions
+        bias_count = self.population_size // 2 if suggestions else 0
+
+        for i in range(self.population_size):
             individual = {}
-            for param, range_val in self.param_ranges.items():
+            use_suggestion = i < bias_count
+
+            for param, global_range in self.param_ranges.items():
+                range_val = global_range
+
+                # If suggestion available and we are in biased portion
+                if use_suggestion and param in suggestions:
+                    suggested_val = suggestions[param]
+
+                    # Validate and override range
+                    if isinstance(global_range, list):
+                        # Categorical: If suggestion is valid, force it
+                        if suggested_val in global_range:
+                            individual[param] = suggested_val
+                            continue
+                    elif isinstance(global_range, tuple):
+                        # Numerical: suggestions might be [min, max]
+                        if isinstance(suggested_val, list) and len(suggested_val) == 2:
+                            s_min, s_max = suggested_val
+                            # Clamp to global bounds
+                            g_min, g_max = global_range
+                            eff_min = max(g_min, s_min)
+                            eff_max = min(g_max, s_max)
+
+                            if eff_min <= eff_max:
+                                range_val = (eff_min, eff_max)
+
+                # Standard generation using range_val
                 if isinstance(range_val, list):
                     # Categorical parameter
                     individual[param] = random.choice(range_val)

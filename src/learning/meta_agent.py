@@ -8,6 +8,7 @@ from src.config.manager import ConfigManager
 from src.learning.genetic import GeneticOptimizer
 from src.backtesting.engine import BacktestEngine
 from src.learning.parameter_optimizer import StrategyParameterOptimizer
+from src.signals.llm_analysis import LLMAnalyzer
 from src.database.manager import save_strategy_parameters
 from src.notification.telegram_bot import TelegramBot
 
@@ -23,6 +24,7 @@ class MetaAgent:
     def __init__(self, config_manager: ConfigManager = None):
         self.config_manager = config_manager or ConfigManager()
         self.db_path = self.config_manager.get_database_path()
+        self.llm_analyzer = LLMAnalyzer()
 
     def evaluate_performance(self, lookback_days: int = 30) -> pd.DataFrame:
         """
@@ -329,7 +331,10 @@ class MetaAgent:
                 # Capture old parameters for drift detection
                 old_params = self.config_manager.get_optimized_parameters(regime)
 
-                best_params, best_fitness, metrics = optimizer.optimize(regime)
+                # Get suggestions from LLM
+                suggestions = self.llm_analyzer.get_strategy_suggestions(regime)
+
+                best_params, best_fitness, metrics = optimizer.optimize(regime, suggestions=suggestions)
 
                 # Save to config
                 if best_params:
