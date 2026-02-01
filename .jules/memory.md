@@ -1,6 +1,23 @@
 # Memoria de Iteraciones
 
-## Última Iteración: 2025-05-20 (2)
+## Última Iteración: 2025-05-20 (3)
+### Tarea elegida: Prompt Optimization (LLM)
+### Razón de elección: Roadmap item to allow the Meta-Agent to evolve the personality and risk tolerance of its LLM analysts using the existing genetic algorithm.
+### Cambios realizados:
+- `src/config/prompts.json`: Added prompt variations (`risk_analyst_paranoid`, `risk_analyst_rational`, etc.).
+- `src/learning/parameter_optimizer.py`: Updated to support categorical parameters (string lists) in `param_ranges`, `_initialize_population`, and `_mutate`. Added prompt styles to search space.
+- `src/signals/llm_analysis.py`: Updated `LLMAnalyzer` to select prompt keys dynamically based on optimized parameters.
+- `tests/learning/test_parameter_optimizer.py`: Added `test_categorical_parameters` to verify the new optimizer capability.
+- `tests/signals/test_adaptive_prompts.py`: Created new test suite to verify prompt selection logic.
+### Problemas encontrados:
+- Missing `pandas` and `requests` modules during test execution. Resolved by installing dependencies from `requirements.txt`.
+- `pytest` import errors due to missing `PYTHONPATH` or environment mismatch. Resolved by running `python -m pytest` and setting `PYTHONPATH`.
+### Ideas para próximas iteraciones:
+- Visualize the selected "Personality" in the Dashboard (currently hidden in params JSON).
+
+---
+
+## Iteración: 2025-05-20 (2)
 ### Tarea elegida: Logic Switch Visualization (Dashboard)
 ### Razón de elección: Completar la observabilidad de la funcionalidad anterior (Adaptive Strategy Logic Switches) para facilitar la auditoría.
 ### Cambios realizados:

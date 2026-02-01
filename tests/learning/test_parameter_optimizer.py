@@ -76,3 +76,29 @@ def test_optimize_flow(mock_backtest_engine):
     assert "rsi_len" in best_params
     # At least initial population + 2 generations
     assert mock_backtest_engine.run.call_count >= 4
+
+def test_categorical_parameters(mock_backtest_engine):
+    optimizer = StrategyParameterOptimizer(mock_backtest_engine)
+
+    # Verify initialization of categorical param
+    # Inject a dummy categorical range for testing
+    optimizer.param_ranges["dummy_categorical"] = ["A", "B", "C"]
+
+    population = optimizer._initialize_population()
+
+    # Check if the generated values are within the list
+    for ind in population:
+        assert ind["dummy_categorical"] in ["A", "B", "C"]
+
+    # Verify mutation
+    # Force mutation rate to 1.0
+    optimizer.mutation_rate = 1.0
+
+    # Create an individual with only the dummy param to isolate test
+    # (Though _mutate iterates over keys in individual, so it needs to match)
+    ind = {"dummy_categorical": "A"}
+
+    # Note: _mutate uses self.param_ranges to look up limits/choices.
+    mutated = optimizer._mutate(ind)
+
+    assert mutated["dummy_categorical"] in ["A", "B", "C"]
