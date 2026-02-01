@@ -366,11 +366,11 @@ class TestMetaAgent(unittest.TestCase):
         # Setup mocks
         mock_optimizer_instance = mock_optimizer_cls.return_value
         # Return different params for different regimes to verify loop
-        # optimize returns (params, fitness)
+        # optimize returns (params, fitness, metrics)
         mock_optimizer_instance.optimize.side_effect = [
-            ({"rsi_len": 14}, 0.8), # Uptrend
-            ({"rsi_len": 20}, 0.7), # Downtrend
-            ({"rsi_len": 25}, 0.6)  # Sideways
+            ({"rsi_len": 14}, 0.8, {"final_mutation_rate": 0.2}), # Uptrend
+            ({"rsi_len": 20}, 0.7, {"final_mutation_rate": 0.3}), # Downtrend
+            ({"rsi_len": 25}, 0.6, {"final_mutation_rate": 0.4})  # Sideways
         ]
 
         self.mock_config_manager.get_parameter_optimization_interval_hours.return_value = 24
@@ -397,10 +397,10 @@ class TestMetaAgent(unittest.TestCase):
         mock_optimizer_instance.optimize.assert_has_calls(expected_optimize_calls, any_order=True)
 
         # Check config saving
-        # The params are modified with _stability_score inside the function
-        self.mock_config_manager.save_optimized_parameters.assert_any_call("Uptrend", {"rsi_len": 14, "_stability_score": 0.8})
-        self.mock_config_manager.save_optimized_parameters.assert_any_call("Downtrend", {"rsi_len": 20, "_stability_score": 0.7})
-        self.mock_config_manager.save_optimized_parameters.assert_any_call("Sideways", {"rsi_len": 25, "_stability_score": 0.6})
+        # The params are modified with _stability_score and _final_mutation_rate inside the function
+        self.mock_config_manager.save_optimized_parameters.assert_any_call("Uptrend", {"rsi_len": 14, "_stability_score": 0.8, "_final_mutation_rate": 0.2})
+        self.mock_config_manager.save_optimized_parameters.assert_any_call("Downtrend", {"rsi_len": 20, "_stability_score": 0.7, "_final_mutation_rate": 0.3})
+        self.mock_config_manager.save_optimized_parameters.assert_any_call("Sideways", {"rsi_len": 25, "_stability_score": 0.6, "_final_mutation_rate": 0.4})
 
         # Check timestamp save
         self.mock_config_manager.save_last_parameter_optimization_timestamp.assert_called_once()
@@ -423,9 +423,9 @@ class TestMetaAgent(unittest.TestCase):
         # Sideways: RSI 30 -> 30 (No Change) -> No Alert
 
         mock_optimizer_instance.optimize.side_effect = [
-            ({"rsi_len": 20}, 0.8), # Uptrend
-            ({"rsi_len": 21}, 0.7), # Downtrend
-            ({"rsi_len": 30}, 0.6)  # Sideways
+            ({"rsi_len": 20}, 0.8, {}), # Uptrend
+            ({"rsi_len": 21}, 0.7, {}), # Downtrend
+            ({"rsi_len": 30}, 0.6, {})  # Sideways
         ]
 
         # Mock existing config parameters (Old Params)
