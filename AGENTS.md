@@ -300,6 +300,7 @@ ollama pull llama3
 60. **Tests de Integración MetaAgent:** Se añadió `test_optimize_strategy_parameters` en `tests/test_meta_agent.py` para verificar el ciclo completo de optimización de parámetros de estrategia, mockeando el motor de backtest y el optimizador para asegurar que los resultados se guardan correctamente en la configuración.
 61. **Tests de Integración Genética:** Se implementó `tests/learning/test_integration_genetic.py` para validar la integración real (sin mocks completos) entre `StrategyParameterOptimizer` y `BacktestEngine`. Esto asegura que el algoritmo genético converge y produce parámetros válidos utilizando datos sintéticos, verificando la estabilidad del bucle de optimización.
 62. **Tiburon Oracle Persona:** Injected "TIBURÓN-01" persona into the Oracle system prompt. The Oracle now responds with a specific personality: accumulation-focused, hates losing money ("money is blood"), and ruthless efficiency, aligning with the "Shark" identity.
+63. **Whale Shadowing Protocol:** Se evolucionó el sentido de alerta de ballenas (`WhaleAlertAnalyzer`). Ahora, en lugar de huir siempre ante turbulencia (flujos masivos bidireccionales), el sistema calcula el ratio de volúmenes. Si un bando domina claramente (> 3x), el sistema se une al ganador (Shadowing) con una señal cautelosa (+/- 0.5) en lugar de abortar (-2.0).
 
 ### 🛠️ Technical Debt
 *   **Legacy Data in Market Data:** (Resuelto) Se implementó el script de backfill.

@@ -9,11 +9,12 @@ class WhaleAlertAnalyzer:
     Analyzes large transactions to detect whale accumulation (bullish), distribution (bearish),
     or massive turbulence (danger).
     """
-    def __init__(self, min_value_usd=500000, fetch_interval_seconds=3600, turbulence_threshold_usd=10000000):
+    def __init__(self, min_value_usd=500000, fetch_interval_seconds=3600, turbulence_threshold_usd=10000000, shadow_threshold=3.0):
         self.fetcher = WhaleAlertFetcher()
         self.min_value_usd = min_value_usd
         self.fetch_interval_seconds = fetch_interval_seconds
         self.turbulence_threshold_usd = turbulence_threshold_usd # 10M USD default for Danger Zone
+        self.shadow_threshold = shadow_threshold
 
     def get_signal(self, slug: str) -> float:
         """
@@ -84,13 +85,35 @@ class WhaleAlertAnalyzer:
         # If both inflow AND outflow are massive (e.g. > 10M USD each), it means Whales are fighting.
         # The water is churning with blood. Small sharks get eaten in crossfire.
         if inflow_volume > self.turbulence_threshold_usd and outflow_volume > self.turbulence_threshold_usd:
-            logger.warning(
-                f"🚨 WHALE TURBULENCE DETECTED for {slug}! "
-                f"Inflow=${inflow_volume:,.0f} vs Outflow=${outflow_volume:,.0f}. "
-                f"Both exceed threshold ${self.turbulence_threshold_usd:,.0f}. "
-                "EVASIVE ACTION: RETURNING DANGER SIGNAL (-2.0)."
-            )
-            return -2.0
+            # SHADOWING PROTOCOL CHECK
+            # Before fleeing, check if one side is dominating the fight.
+            max_vol = max(inflow_volume, outflow_volume)
+            min_vol = min(inflow_volume, outflow_volume)
+
+            # Avoid division by zero (unlikely here due to threshold check, but safe)
+            ratio = max_vol / min_vol if min_vol > 0 else 999.0
+
+            if ratio > self.shadow_threshold:
+                # One side is winning clearly. Join them cautiously.
+                is_bullish = outflow_volume > inflow_volume
+                shadow_signal = 0.5 if is_bullish else -0.5
+                action = "ACCUMULATION (Bullish)" if is_bullish else "DUMP (Bearish)"
+
+                logger.info(
+                    f"🐋 WHALE SHADOWING ACTIVATED for {slug}! "
+                    f"Turbulence detected but Ratio {ratio:.2f} > {self.shadow_threshold}. "
+                    f"Dominant side: {action}. "
+                    f"Returning Shadow Signal ({shadow_signal})."
+                )
+                return shadow_signal
+            else:
+                logger.warning(
+                    f"🚨 WHALE TURBULENCE DETECTED for {slug}! "
+                    f"Inflow=${inflow_volume:,.0f} vs Outflow=${outflow_volume:,.0f}. "
+                    f"Ratio {ratio:.2f} < {self.shadow_threshold}. Whales are fighting. "
+                    "EVASIVE ACTION: RETURNING DANGER SIGNAL (-2.0)."
+                )
+                return -2.0
 
         # Net Flow = Outflow - Inflow
         # If Outflow > Inflow (Positive Net Flow) -> Bullish -> Signal > 0
