@@ -13,7 +13,7 @@ class StrategyParameterOptimizer:
     Optimizes strategy parameters (like rsi_len, sma_len) using a Genetic Algorithm
     and running backtests to evaluate fitness.
     """
-    def __init__(self, backtest_engine: 'BacktestEngine', population_size=10, generations=5, mutation_rate=0.2, crossover_rate=0.5, elite_size=2, n_folds=3, stability_penalty=0.5):
+    def __init__(self, backtest_engine: 'BacktestEngine', population_size=10, generations=5, mutation_rate=0.2, crossover_rate=0.5, elite_size=2, n_folds=3, stability_penalty=0.5, min_mutation_rate=0.05, max_mutation_rate=0.5):
         self.backtest_engine = backtest_engine
         self.population_size = population_size
         self.generations = generations
@@ -22,6 +22,9 @@ class StrategyParameterOptimizer:
         self.elite_size = elite_size
         self.n_folds = n_folds
         self.stability_penalty = stability_penalty
+        self.min_mutation_rate = min_mutation_rate
+        self.max_mutation_rate = max_mutation_rate
+        self.current_mutation_rate = mutation_rate
         self.current_regime = None
 
         # Parameter Ranges
@@ -66,7 +69,7 @@ class StrategyParameterOptimizer:
         best_fitness = -float('inf')
 
         for generation in range(self.generations):
-            logger.info(f"Generation {generation+1}/{self.generations}")
+            logger.info(f"Generation {generation+1}/{self.generations} | Mutation Rate: {self.current_mutation_rate:.2f}")
 
             # 2. Evaluate Fitness
             fitness_scores = []
@@ -76,6 +79,20 @@ class StrategyParameterOptimizer:
 
             # Sort by fitness descending
             fitness_scores.sort(key=lambda x: x[0], reverse=True)
+
+            # --- Adaptive Mutation Logic ---
+            if len(fitness_scores) > 1:
+                scores = [s[0] for s in fitness_scores]
+                mean_score = sum(scores) / len(scores)
+                variance = sum((x - mean_score) ** 2 for x in scores) / len(scores)
+                std_dev = variance ** 0.5
+
+                # If population is too homogeneous (low diversity), increase mutation
+                if std_dev < 1.0:
+                    self.current_mutation_rate = min(self.max_mutation_rate, self.current_mutation_rate * 1.5)
+                    logger.info(f"Diversity low (std={std_dev:.2f}). Boosting mutation rate to {self.current_mutation_rate:.2f}")
+                else:
+                    self.current_mutation_rate = max(self.min_mutation_rate, self.current_mutation_rate * 0.9)
 
             current_best_fitness, current_best_individual = fitness_scores[0]
 
@@ -213,7 +230,7 @@ class StrategyParameterOptimizer:
     def _mutate(self, individual):
         mutated = individual.copy()
         for key in mutated:
-            if random.random() < self.mutation_rate:
+            if random.random() < self.current_mutation_rate:
                 range_val = self.param_ranges[key]
 
                 if isinstance(range_val, list):
