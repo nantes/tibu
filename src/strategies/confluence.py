@@ -39,7 +39,19 @@ class ConfluenceStrategy(BaseStrategy):
         self.secondary_rsi_overbought = secondary_rsi_overbought
         self.secondary_rsi_oversold = secondary_rsi_oversold
         self.params = kwargs
-        logger.debug(f"{__name__}.ConfluenceStrategy.__init__ completed. Secondary RSI Limits: {self.secondary_rsi_oversold}/{self.secondary_rsi_overbought}")
+
+        # --- Adaptive Logic Configuration ---
+        self.whale_event_reaction = self.params.get('whale_event_reaction', 'evade')
+
+        # Backward compatibility for use_abyssal_override
+        if 'abyssal_vision_mode' in self.params:
+            self.abyssal_vision_mode = self.params['abyssal_vision_mode']
+        elif 'use_abyssal_override' in self.params:
+            self.abyssal_vision_mode = 'absolute_override' if self.params['use_abyssal_override'] else 'off'
+        else:
+            self.abyssal_vision_mode = 'absolute_override'
+
+        logger.debug(f"{__name__}.ConfluenceStrategy.__init__ completed. Secondary RSI Limits: {self.secondary_rsi_oversold}/{self.secondary_rsi_overbought}. Logic: Whale={self.whale_event_reaction}, Abyssal={self.abyssal_vision_mode}")
 
     def _check_timeframe_alignment(self, market_context: MarketDataContext, primary_decision: str) -> bool:
         """
@@ -101,19 +113,26 @@ class ConfluenceStrategy(BaseStrategy):
 
         # --- Logic Switches (Adaptive Strategy) ---
         use_volatility_filter = self.params.get('use_volatility_filter', 1)
-        use_abyssal_override = self.params.get('use_abyssal_override', 1)
+        # use_abyssal_override is deprecated, using self.abyssal_vision_mode
         use_echo_signal = self.params.get('use_echo_signal', 1)
         use_sentiment_frenzy = self.params.get('use_sentiment_frenzy', 1)
         use_ecosystem_veto = self.params.get('use_ecosystem_veto', 1)
         use_timeframe_alignment = self.params.get('use_timeframe_alignment', 1)
 
         # --- Whale Evasion Protocol (Survival Instinct) ---
-        # If whales are fighting (Turbulence), we flee. No exceptions.
+        # If whales are fighting (Turbulence), we flee... or ignore, depending on evolved logic.
         whale_signal = market_data.get('whale_alert', 0)
         if whale_signal == -2.0:
-            logger.warning("WHALE EVASION PROTOCOL: Massive turbulence detected (Signal -2.0). Aborting ALL trading.")
-            logger.debug(f"{__name__}.analyze completed. Result: NEUTRAL (EVASION)")
-            return 'NEUTRAL'
+            if self.whale_event_reaction == 'evade':
+                logger.warning("WHALE EVASION PROTOCOL: Massive turbulence detected (Signal -2.0). Aborting ALL trading.")
+                logger.debug(f"{__name__}.analyze completed. Result: NEUTRAL (EVASION)")
+                return 'NEUTRAL'
+            elif self.whale_event_reaction == 'ignore':
+                logger.info("WHALE EVASION PROTOCOL: Turbulence ignored by adaptive logic. Proceeding with caution.")
+                # We do NOT return NEUTRAL. The -2.0 signal might still weigh down the score if the weight is high.
+            else:
+                logger.warning(f"Unknown whale reaction mode '{self.whale_event_reaction}'. Defaulting to evade.")
+                return 'NEUTRAL'
 
         # --- Volatility Filter ---
         if use_volatility_filter and market_data.get('volatility', 1) == 0:
@@ -121,16 +140,26 @@ class ConfluenceStrategy(BaseStrategy):
             logger.debug(f"{__name__}.analyze completed. Result: NEUTRAL")
             return 'NEUTRAL'
 
-        # --- Abyssal Vision Override ---
-        # If the microstructure sense detects a clear, actionable wall, it has absolute authority.
-        if use_abyssal_override:
-            microstructure_signal = market_data.get('microstructure', 0)
+        # --- Abyssal Vision Logic ---
+        microstructure_signal = market_data.get('microstructure', 0)
+        abyssal_booster = 0.0
+
+        if self.abyssal_vision_mode == 'absolute_override':
+            # If the microstructure sense detects a clear, actionable wall, it has absolute authority.
             if microstructure_signal == 1:
                 logger.info("ABYSSAL VISION OVERRIDE: Strong support wall detected. Forcing LONG decision.")
                 return 'LONG'
             if microstructure_signal == -1:
                 logger.info("ABYSSAL VISION OVERRIDE: Strong resistance wall detected. Forcing SHORT decision.")
                 return 'SHORT'
+        elif self.abyssal_vision_mode == 'booster':
+            # Add a bonus to the score instead of forcing it
+            if microstructure_signal == 1:
+                abyssal_booster = 0.5
+                logger.info("ABYSSAL VISION BOOSTER: Support wall detected. Adding +0.5 to score.")
+            elif microstructure_signal == -1:
+                abyssal_booster = -0.5
+                logger.info("ABYSSAL VISION BOOSTER: Resistance wall detected. Subtracting 0.5 from score.")
 
         # --- Generate Echo Signal ---
         if use_echo_signal:
@@ -191,8 +220,8 @@ class ConfluenceStrategy(BaseStrategy):
             score -= penalty
             logger.info(f"ECOSYSTEM VETO: Divergence detected. Penalizing score by {penalty}. New score: {score}")
 
-        normalized_score = score / total_weight
-        logger.info(f"Final score: {score}, Total weight: {total_weight}, Normalized score: {normalized_score:.4f}")
+        normalized_score = (score / total_weight) + abyssal_booster
+        logger.info(f"Final score: {score}, Total weight: {total_weight}, Booster: {abyssal_booster}, Normalized score: {normalized_score:.4f}")
 
         # --- Fear & Greed Threshold Adjustment ---
         fear_greed_signal = market_data.get('fear_greed', 0)

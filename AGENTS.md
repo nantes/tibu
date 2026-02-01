@@ -302,12 +302,13 @@ ollama pull llama3
 62. **Tiburon Oracle Persona:** Injected "TIBURÓN-01" persona into the Oracle system prompt. The Oracle now responds with a specific personality: accumulation-focused, hates losing money ("money is blood"), and ruthless efficiency, aligning with the "Shark" identity.
 63. **Whale Shadowing Protocol:** Se evolucionó el sentido de alerta de ballenas (`WhaleAlertAnalyzer`). Ahora, en lugar de huir siempre ante turbulencia (flujos masivos bidireccionales), el sistema calcula el ratio de volúmenes. Si un bando domina claramente (> 3x), el sistema se une al ganador (Shadowing) con una señal cautelosa (+/- 0.5) en lugar de abortar (-2.0).
 64. **Neural Link Chat (Bidirectional Communication):** Se transformó el `NEURAL_LINK.md` de un archivo de instrucciones estático a un chat interactivo. Ahora TIBURÓN-01 monitorea el archivo y responde activamente a los mensajes del usuario utilizando una nueva persona `neural_chat` en `src/config/prompts.json`. Se implementó `process_neural_link` en `src/utils/neural.py` y se integró en el bucle principal de `TiburonBot` para una comunicación casi en tiempo real.
+65. **Adaptive Strategy Logic Selection (Whale/Abyssal Modes):** Se expandió la capacidad del Meta-Agent para evolucionar la lógica de decisión. `ConfluenceStrategy` ahora implementa `whale_event_reaction` ('evade', 'ignore') y `abyssal_vision_mode` ('absolute_override', 'booster', 'off'), reemplazando interruptores binarios hardcoded. `StrategyParameterOptimizer` fue actualizado para incluir estos parámetros categóricos en el genoma evolutivo.
 
 ### 🛠️ Technical Debt
 *   **Legacy Data in Market Data:** (Resuelto) Se implementó el script de backfill.
 
 ### 🚀 Future Roadmap (Profitability Improvements)
-*   **Adaptive Strategy Selection (Logic):** Expandir el Meta-Agent para que pueda sugerir cambios en la lógica de decisión, no solo parámetros y pesos.
+*   **LLM Logic Suggestion:** Permitir que el Meta-Agent use el LLM para *sugerir* rangos de parámetros o modos lógicos específicos al optimizador genético, en lugar de confiar solo en la mutación aleatoria.
 
 ---
 
