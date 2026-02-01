@@ -68,6 +68,10 @@ class StrategyParameterOptimizer:
         self.current_regime = regime
         logger.info(f"Starting Parameter Optimization for regime '{regime}'...")
 
+        # Initialize fitness cache for this run
+        # Key: tuple(sorted(items)), Value: fitness score
+        self.fitness_cache = {}
+
         # 1. Initialize Population
         population = self._initialize_population()
 
@@ -82,23 +86,36 @@ class StrategyParameterOptimizer:
             for generation in range(self.generations):
                 logger.info(f"Generation {generation+1}/{self.generations} | Mutation Rate: {self.current_mutation_rate:.2f}")
 
-                # 2. Evaluate Fitness (Parallel)
+                # 2. Evaluate Fitness (Parallel with Caching)
                 fitness_scores = []
+                futures = {}
 
-                # Create a map of future -> individual
-                future_to_ind = {
-                    executor.submit(self._evaluate_fitness_isolated, ind): ind
-                    for ind in population
-                }
+                # Check cache first
+                for ind in population:
+                    ind_key = tuple(sorted(ind.items()))
+                    if ind_key in self.fitness_cache:
+                        # Cache Hit
+                        fitness_scores.append((self.fitness_cache[ind_key], ind))
+                    else:
+                        # Cache Miss - Submit to executor
+                        future = executor.submit(self._evaluate_fitness_isolated, ind)
+                        futures[future] = ind
 
-                for future in concurrent.futures.as_completed(future_to_ind):
-                    ind = future_to_ind[future]
-                    try:
-                        fitness = future.result()
-                        fitness_scores.append((fitness, ind))
-                    except Exception as e:
-                        logger.error(f"Error evaluating individual in generation {generation}: {e}", exc_info=True)
-                        fitness_scores.append((-float('inf'), ind))
+                # Collect new results
+                if futures:
+                    for future in concurrent.futures.as_completed(futures):
+                        ind = futures[future]
+                        try:
+                            fitness = future.result()
+
+                            # Update Cache
+                            ind_key = tuple(sorted(ind.items()))
+                            self.fitness_cache[ind_key] = fitness
+
+                            fitness_scores.append((fitness, ind))
+                        except Exception as e:
+                            logger.error(f"Error evaluating individual in generation {generation}: {e}", exc_info=True)
+                            fitness_scores.append((-float('inf'), ind))
 
                 # Sort by fitness descending
                 fitness_scores.sort(key=lambda x: x[0], reverse=True)
