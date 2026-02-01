@@ -5,7 +5,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from src.dashboard.data import get_trades_df, get_market_data_df, get_performance_metrics, get_llm_performance_metrics, get_strategy_parameter_history, get_cumulative_pnl_history, get_system_metrics
 from src.dashboard.utils import check_stability_and_alert
-from src.dashboard.charts import create_parameter_pnl_correlation_chart, create_logic_state_heatmap
+from src.dashboard.charts import create_parameter_pnl_correlation_chart, create_logic_state_heatmap, create_categorical_scatter_chart
 from src.config.manager import ConfigManager
 from src.oracle.tiburon_oracle import TiburonOracle
 
@@ -321,6 +321,16 @@ elif page == "Agent Intelligence":
             st.markdown(f"**Adaptive Logic Architecture ({evo_regime})**")
             fig_logic = create_logic_state_heatmap(df_evo, logic_cols)
             st.plotly_chart(fig_logic, use_container_width=True)
+
+        # Categorical / Personality Evolution
+        all_cols = df_evo.columns.tolist()
+        cat_candidates = [c for c in all_cols if c not in numeric_cols and c not in exclude_cols]
+
+        if cat_candidates:
+             st.markdown(f"**Personality / Categorical Parameter Evolution ({evo_regime})**")
+             for cat_col in cat_candidates:
+                 fig_cat = create_categorical_scatter_chart(df_evo, cat_col)
+                 st.plotly_chart(fig_cat, use_container_width=True)
 
         # Plot Stability Score Evolution
         if 'score' in df_evo.columns:
