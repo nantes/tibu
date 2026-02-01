@@ -4,10 +4,15 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-def acknowledge_neural_link(filepath: str = "NEURAL_LINK.md"):
+def process_neural_link(llm_analyzer, filepath: str = "NEURAL_LINK.md", context_data: dict = None):
     """
-    Checks NEURAL_LINK.md and appends a system acknowledgment if the last message
-    is from the user (i.e., not a system acknowledgment).
+    Checks NEURAL_LINK.md. If the last message is from the user, generates a response
+    using the LLM and appends it to the file.
+
+    Args:
+        llm_analyzer: Instance of LLMAnalyzer to generate responses.
+        filepath: Path to the markdown file.
+        context_data: Optional dictionary with system status/market data to inform the response.
     """
     if not os.path.exists(filepath):
         return
@@ -19,29 +24,52 @@ def acknowledge_neural_link(filepath: str = "NEURAL_LINK.md"):
         if not lines:
             return
 
-        # Check last non-empty line
+        # Check last non-empty line to see if we already replied
         last_line = ""
         for line in reversed(lines):
-            if line.strip():
-                last_line = line.strip()
+            stripped = line.strip()
+            if stripped:
+                last_line = stripped
                 break
 
-        # If already acknowledged, do nothing
-        if "[SYSTEM ACKNOWLEDGMENT]" in last_line:
+        # Check if system has already responded
+        if last_line.startswith("> **TIBURÓN:**") or "[SYSTEM ACKNOWLEDGMENT]" in last_line:
             return
 
-        # If it's just instructions, do nothing (check for the header)
+        # Check if it's just instructions (no user input yet)
         if "INSTRUCCIONES PARA EL HUMANO" in last_line:
             return
+        if "Escribe libremente debajo de la línea" in last_line:
+            return
 
-        # Append Acknowledgment
+        # Extract the user message.
+        # Strategy: Read from the bottom up until we hit a system message, the divider "---", or the instructions header.
+        user_message_parts = []
+        for line in reversed(lines):
+            stripped = line.strip()
+            if "INSTRUCCIONES PARA EL HUMANO" in line or "> **TIBURÓN:**" in line or "[SYSTEM ACKNOWLEDGMENT]" in line or line.startswith("---"):
+                break
+            if stripped:
+                user_message_parts.insert(0, stripped)
+
+        user_message = "\n".join(user_message_parts)
+
+        if not user_message:
+            return
+
+        logger.info(f"🧠 NEURAL LINK: User input detected ('{user_message[:30]}...'). Generating response...")
+
+        # Generate Response
+        context_summary = str(context_data) if context_data else "Estado: ACTIVO"
+        response = llm_analyzer.generate_neural_response(user_message, context_summary)
+
         timestamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
-        ack_message = f"\n> [SYSTEM ACKNOWLEDGMENT]: Transmission received at {timestamp}. Logic updating.\n"
+        formatted_response = f"\n\n> **TIBURÓN:** {response}\n> *{timestamp}*\n"
 
         with open(filepath, "a", encoding="utf-8") as f:
-            f.write(ack_message)
+            f.write(formatted_response)
 
-        logger.info(f"Neural Link acknowledged at {timestamp}.")
+        logger.info(f"Neural Link replied at {timestamp}.")
 
     except Exception as e:
-        logger.error(f"Failed to acknowledge Neural Link: {e}")
+        logger.error(f"Failed to process Neural Link: {e}")
