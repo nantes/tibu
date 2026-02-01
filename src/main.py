@@ -529,6 +529,9 @@ class TiburonBot:
             logger.warning(f"⛔ SENSORY HEALTH CRITICAL ({health_score:.2f} < {health_threshold}). Aborting hunt for {target_slug} to prevent zombie trading.")
             return False
 
+        # Inject Market Regime into signals for Context-Aware Echo Sense
+        signals['market_regime'] = current_regime
+
         # Pass market_context to analyze for multi-timeframe checks
         final_decision = engine.analyze(signals, market_context=market_context)
         logger.info(f"--- TIBURON-01 FINAL DECISION: {final_decision} ---")
