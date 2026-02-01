@@ -132,6 +132,16 @@ def _create_tables(conn):
         )
     """)
 
+    # Neural Memory (User Intent Persistence)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS neural_memory (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            timestamp INTEGER NOT NULL,
+            content TEXT NOT NULL,
+            source TEXT DEFAULT 'NEURAL_LINK'
+        )
+    """)
+
     # --- MIGRACIÓN DE COLUMNAS (Para DBs existentes) ---
     for table, columns in {
         "trade_log": ["echo", "ecosystem", "vision", "llm", "whale_alert", "symbol", "session_id", "exit_price", "pnl_percent"],
@@ -183,7 +193,9 @@ def initialize_database(db_path: str = DB_FILE, connection: sqlite3.Connection =
     else:
         # Ensure the data directory exists, but skip for in-memory databases
         if db_path != ":memory:":
-            os.makedirs(os.path.dirname(db_path), exist_ok=True)
+            db_dir = os.path.dirname(db_path)
+            if db_dir:
+                os.makedirs(db_dir, exist_ok=True)
 
         with sqlite3.connect(db_path) as conn:
             _create_tables(conn)
@@ -421,3 +433,56 @@ def save_system_metrics(cpu_percent: float, memory_mb: float, context: str, exec
             conn.commit()
     except Exception as e:
         logger.error(f"Error saving system metrics: {e}")
+
+
+def save_neural_memory(content: str, source: str = "NEURAL_LINK", db_file: str = DB_FILE):
+    """
+    Saves a new thought or instruction to the Neural Memory stream.
+    """
+    logger.debug(f"Executing {__name__}.save_neural_memory...")
+    timestamp = int(time.time())
+    try:
+        with sqlite3.connect(db_file) as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                INSERT INTO neural_memory (timestamp, content, source)
+                VALUES (?, ?, ?)
+            """, (timestamp, content, source))
+            conn.commit()
+            logger.info("🧠 Neural Memory Saved: New thought persisted.")
+    except Exception as e:
+        logger.error(f"Error saving neural memory: {e}")
+
+
+def get_recent_neural_memories(limit: int = 5, db_file: str = DB_FILE) -> list:
+    """
+    Retrieves the most recent memories from the stream.
+    Returns a list of dictionaries: [{'timestamp': int, 'content': str, 'source': str}]
+    """
+    try:
+        with sqlite3.connect(db_file) as conn:
+            conn.row_factory = sqlite3.Row
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT timestamp, content, source
+                FROM neural_memory
+                ORDER BY timestamp DESC
+                LIMIT ?
+            """, (limit,))
+            rows = cursor.fetchall()
+            return [dict(row) for row in rows]
+    except Exception as e:
+        logger.error(f"Error retrieving neural memories: {e}")
+        return []
+
+
+def get_latest_neural_memory(db_file: str = DB_FILE) -> dict:
+    """
+    Retrieves the absolute latest memory to check for duplicates.
+    """
+    try:
+        memories = get_recent_neural_memories(limit=1, db_file=db_file)
+        return memories[0] if memories else None
+    except Exception as e:
+        logger.error(f"Error retrieving latest neural memory: {e}")
+        return None
