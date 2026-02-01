@@ -222,6 +222,23 @@ class LLMAnalyzer:
         self.provider = self._initialize_provider(self.provider_type, self.model, llm_config)
         logger.info(f"LLMAnalyzer initialized with provider: {self.provider_type}, model: {self.model}, mode: {self.reasoning_mode}")
 
+    def _get_neural_link_context(self) -> str:
+        """
+        Reads the Neural Link (NEURAL_LINK.md) to get the user's current vibes/instructions.
+        """
+        neural_link_path = "NEURAL_LINK.md"
+        try:
+            if os.path.exists(neural_link_path):
+                with open(neural_link_path, 'r', encoding='utf-8') as f:
+                    content = f.read()
+                    # Optional: extract only content below INSTRUCTIONS or just send everything
+                    # Sending everything gives more context including past interactions if we append
+                    return content
+        except Exception as e:
+            logger.warning(f"Failed to read NEURAL_LINK.md: {e}")
+
+        return "No human intuition provided."
+
     def _initialize_provider(self, provider_type: str, model: str, config: dict) -> LLMProvider:
         if provider_type == "openai":
             openai_config = config.get("openai", {})
@@ -312,7 +329,8 @@ class LLMAnalyzer:
             'frenzy_mode': context_data.get('frenzy_mode', False),
             'funding_rate': context_data.get('funding_rate', 'N/A'),
             'onchain_signal': context_data.get('onchain_signal', 'Neutral'),
-            'news_headlines': context_data.get('news_headlines', 'Sin noticias')
+            'news_headlines': context_data.get('news_headlines', 'Sin noticias'),
+            'user_vibes': self._get_neural_link_context()
         }
         return Template(template_str).safe_substitute(params)
 
@@ -340,7 +358,8 @@ class LLMAnalyzer:
             'sentiment_score': context_data.get('sentiment_score', 0.0),
             'vision_patterns': context_data.get('vision_patterns', 'Ninguno'),
             'onchain_signal': context_data.get('onchain_signal', 'Neutral'),
-            'news_headlines': context_data.get('news_headlines', 'Sin noticias')
+            'news_headlines': context_data.get('news_headlines', 'Sin noticias'),
+            'user_vibes': self._get_neural_link_context()
         }
         return Template(template_str).safe_substitute(params)
 
@@ -355,7 +374,8 @@ class LLMAnalyzer:
             'risk_analysis': json.dumps(risk_analysis, ensure_ascii=False),
             'opportunity_analysis': json.dumps(opportunity_analysis, ensure_ascii=False),
             'price': context_data.get('price', 'N/A'),
-            'regime': context_data.get('regime', 'Desconocido')
+            'regime': context_data.get('regime', 'Desconocido'),
+            'user_vibes': self._get_neural_link_context()
         }
         return Template(template_str).safe_substitute(params)
 
@@ -375,7 +395,8 @@ class LLMAnalyzer:
             'open_interest': context_data.get('open_interest', 'N/A'),
             'onchain_signal': context_data.get('onchain_signal', 'Neutral'),
             'vision_patterns': context_data.get('vision_patterns', 'Ninguno'),
-            'news_headlines': context_data.get('news_headlines', 'No hay noticias recientes')
+            'news_headlines': context_data.get('news_headlines', 'No hay noticias recientes'),
+            'user_vibes': self._get_neural_link_context()
         }
         return Template(template_str).safe_substitute(params)
 

@@ -102,6 +102,10 @@ class TiburonBot:
         logger.info("Iniciando LLMAnalyzer (Cerebro Profundo)...")
         llm_config = self.config_manager.get_llm_config()
         self.llm_analyzer = LLMAnalyzer(model=llm_config.get("model", "llama3"))
+        if os.path.exists("NEURAL_LINK.md"):
+            logger.info("⚡ NEURAL LINK ESTABLISHED: Conectado con el operador humano.")
+        else:
+            logger.warning("⚠️ NEURAL LINK OFFLINE: No se detectó NEURAL_LINK.md.")
         logger.info("LLMAnalyzer listo.")
 
         logger.info("Iniciando y cargando estado de SentimentAnalyzer...")
