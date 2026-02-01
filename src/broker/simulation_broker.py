@@ -15,17 +15,26 @@ class SimulationBroker(BaseBroker):
     Permite el backtesting y la simulación sin interactuar con un exchange real.
     """
 
-    def __init__(self):
+    def __init__(self, wallet_path: str = None):
         """
         Inicializa el broker simulado. Carga la configuración y prepara la cartera fantasma.
+
+        :param wallet_path: Ruta opcional para el archivo de cartera. Si no se provee, usa la config.
         """
         logger.debug("Initializing SimulationBroker...")
         self.config_manager = ConfigManager()
         # Asegurarse de que el directorio de datos existe
         os.makedirs("data", exist_ok=True)
-        self.wallet_file = self.config_manager.get_simulation_wallet_path()
+
+        if wallet_path:
+            self.wallet_file = wallet_path
+            # Ensure directory for custom wallet path exists
+            os.makedirs(os.path.dirname(self.wallet_file), exist_ok=True)
+        else:
+            self.wallet_file = self.config_manager.get_simulation_wallet_path()
+
         self._initialize_wallet()
-        logger.debug("SimulationBroker initialized.")
+        logger.debug(f"SimulationBroker initialized with wallet at {self.wallet_file}")
 
     def _read_wallet(self) -> Dict[str, Any]:
         """Lee la cartera desde el archivo JSON."""

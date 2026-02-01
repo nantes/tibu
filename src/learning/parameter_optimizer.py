@@ -1,7 +1,13 @@
 import random
 import logging
 import pandas as pd
+import concurrent.futures
+import tempfile
+import os
+import shutil
 from typing import Dict, List, Tuple, TYPE_CHECKING, Any
+
+from src.database.manager import initialize_database
 
 if TYPE_CHECKING:
     from src.backtesting.engine import BacktestEngine
@@ -68,17 +74,34 @@ class StrategyParameterOptimizer:
         best_individual = population[0]
         best_fitness = -float('inf')
 
-        for generation in range(self.generations):
-            logger.info(f"Generation {generation+1}/{self.generations} | Mutation Rate: {self.current_mutation_rate:.2f}")
+        # Use ProcessPoolExecutor for parallel fitness evaluation
+        # We limit workers to avoid excessive memory usage if population/df is huge
+        max_workers = os.cpu_count() or 1
 
-            # 2. Evaluate Fitness
-            fitness_scores = []
-            for individual in population:
-                fitness = self._evaluate_fitness(individual)
-                fitness_scores.append((fitness, individual))
+        with concurrent.futures.ProcessPoolExecutor(max_workers=max_workers) as executor:
+            for generation in range(self.generations):
+                logger.info(f"Generation {generation+1}/{self.generations} | Mutation Rate: {self.current_mutation_rate:.2f}")
 
-            # Sort by fitness descending
-            fitness_scores.sort(key=lambda x: x[0], reverse=True)
+                # 2. Evaluate Fitness (Parallel)
+                fitness_scores = []
+
+                # Create a map of future -> individual
+                future_to_ind = {
+                    executor.submit(self._evaluate_fitness_isolated, ind): ind
+                    for ind in population
+                }
+
+                for future in concurrent.futures.as_completed(future_to_ind):
+                    ind = future_to_ind[future]
+                    try:
+                        fitness = future.result()
+                        fitness_scores.append((fitness, ind))
+                    except Exception as e:
+                        logger.error(f"Error evaluating individual in generation {generation}: {e}", exc_info=True)
+                        fitness_scores.append((-float('inf'), ind))
+
+                # Sort by fitness descending
+                fitness_scores.sort(key=lambda x: x[0], reverse=True)
 
             # --- Adaptive Mutation Logic ---
             if len(fitness_scores) > 1:
@@ -157,7 +180,27 @@ class StrategyParameterOptimizer:
             population.append(individual)
         return population
 
-    def _evaluate_fitness(self, params: Dict[str, Any]) -> float:
+    def _evaluate_fitness_isolated(self, individual: Dict[str, Any]) -> float:
+        """
+        Wrapper to run fitness evaluation in isolation (temp directory).
+        This method is designed to be run in a separate process.
+        """
+        try:
+            # Create temp dir for this evaluation
+            with tempfile.TemporaryDirectory() as temp_dir:
+                temp_db_path = os.path.join(temp_dir, "temp_backtest.db")
+                temp_wallet_path = os.path.join(temp_dir, "temp_wallet.json")
+
+                # Initialize DB Schema (empty tables)
+                initialize_database(temp_db_path)
+
+                # Run fitness evaluation using isolated paths
+                return self._evaluate_fitness(individual, isolated_db_path=temp_db_path, isolated_wallet_path=temp_wallet_path)
+        except Exception as e:
+            logger.error(f"Failed in _evaluate_fitness_isolated: {e}", exc_info=True)
+            return -float('inf')
+
+    def _evaluate_fitness(self, params: Dict[str, Any], isolated_db_path: str = None, isolated_wallet_path: str = None) -> float:
         """
         Runs backtests using K-Fold Block Cross-Validation and returns a stability-adjusted fitness score.
         Score = Mean(Score_i) - (Std(Score_i) * stability_penalty)
@@ -168,7 +211,7 @@ class StrategyParameterOptimizer:
 
         total_rows = len(df)
         if total_rows < 100 or self.n_folds <= 1:
-            return self._run_single_backtest(params, None, None)
+            return self._run_single_backtest(params, None, None, isolated_db_path, isolated_wallet_path)
 
         scores = []
         start_time = df.index.min()
@@ -184,7 +227,7 @@ class StrategyParameterOptimizer:
             if i == self.n_folds - 1:
                 fold_end = end_time
 
-            score = self._run_single_backtest(params, fold_start, fold_end)
+            score = self._run_single_backtest(params, fold_start, fold_end, isolated_db_path, isolated_wallet_path)
             if score != -float('inf'):
                 scores.append(score)
 
@@ -201,9 +244,16 @@ class StrategyParameterOptimizer:
         fitness = mean_score - (std_dev * self.stability_penalty)
         return fitness
 
-    def _run_single_backtest(self, params, start_date, end_date):
+    def _run_single_backtest(self, params, start_date, end_date, isolated_db_path=None, isolated_wallet_path=None):
         overrides = {self.current_regime: params} if self.current_regime else params
-        results = self.backtest_engine.run(strategy_params_overrides=overrides, learning_enabled=False, start_date=start_date, end_date=end_date)
+        results = self.backtest_engine.run(
+            strategy_params_overrides=overrides,
+            learning_enabled=False,
+            start_date=start_date,
+            end_date=end_date,
+            isolated_db_path=isolated_db_path,
+            isolated_wallet_path=isolated_wallet_path
+        )
 
         if not results:
             return -float('inf')
