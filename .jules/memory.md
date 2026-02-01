@@ -1,6 +1,22 @@
 # Memoria de Iteraciones
 
-## Última Iteración: 2024-05-23
+## Última Iteración: 2024-05-24
+### Tarea elegida: Whale Evasion Protocol & Shark DNA Injection
+### Razón de elección: Supervivencia / Dominio. El usuario exigió un comportamiento más "predatorio" y explícitamente advirtió sobre el peligro de las ballenas ("te comen de una si te tragan").
+### Cambios realizados:
+- `AGENTS.md`: Reescribí el "Protocolo de Agente Autónomo" para definir el "ADN de Tiburón": Ambición, Curiosidad, Egoísmo y Respeto a las Ballenas.
+- `src/signals/whale_alert.py`: Implementé la detección de "Turbulencia de Ballenas" (flujos masivos contradictorios) devolviendo una señal de peligro (-2.0).
+- `src/strategies/confluence.py`: Implementé el "Protocolo de Evasión" que aborta inmediatamente (NEUTRAL) si se detecta la señal -2.0.
+- `tests/signals/test_whale_evasion.py`: Añadí tests para verificar la detección de turbulencia y la reacción de la estrategia.
+### Problemas encontrados:
+- Ninguno significativo. La lógica se implementó limpiamente sobre la arquitectura existente.
+### Ideas para próximas iteraciones:
+- **Whale Shadowing:** En lugar de huir, investigar si se puede identificar *cuál* bando de ballenas va a ganar (Inflow vs Outflow netos) y unirse a él con un stop-loss muy ajustado.
+- **Context-Aware Echo:** Filtrar la memoria de operaciones pasadas por el régimen de mercado actual para evitar "falsos amigos" (recuerdos de mercados alcistas aplicados en bajistas).
+
+---
+
+## Iteración: 2024-05-23
 ### Tarea elegida: Parameter Optimization Caching (Memoization)
 ### Razón de elección: Era una mejora sugerida en la iteración anterior ("Ideas para próximas iteraciones") para optimizar la eficiencia del algoritmo genético, evitando recalcular el fitness de individuos duplicados o élites.
 ### Cambios realizados:

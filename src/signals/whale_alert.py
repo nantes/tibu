@@ -6,12 +6,14 @@ logger = logging.getLogger(__name__)
 
 class WhaleAlertAnalyzer:
     """
-    Analyzes large transactions to detect whale accumulation (bullish) or distribution (bearish).
+    Analyzes large transactions to detect whale accumulation (bullish), distribution (bearish),
+    or massive turbulence (danger).
     """
-    def __init__(self, min_value_usd=500000, fetch_interval_seconds=3600):
+    def __init__(self, min_value_usd=500000, fetch_interval_seconds=3600, turbulence_threshold_usd=10000000):
         self.fetcher = WhaleAlertFetcher()
         self.min_value_usd = min_value_usd
         self.fetch_interval_seconds = fetch_interval_seconds
+        self.turbulence_threshold_usd = turbulence_threshold_usd # 10M USD default for Danger Zone
 
     def get_signal(self, slug: str) -> float:
         """
@@ -19,6 +21,7 @@ class WhaleAlertAnalyzer:
 
         Returns:
             float: Signal between -1.0 (Bearish/Dump) and 1.0 (Bullish/Accumulation).
+                   Returns -2.0 (DANGER/TURBULENCE) if huge contradictory flows are detected.
                    Returns 0.0 if no data or neutral flow.
         """
         # Fetch transactions for the configured interval (default 1h)
@@ -76,6 +79,18 @@ class WhaleAlertAnalyzer:
         if total_significant_volume == 0:
             logger.debug(f"Whale Alert {slug}: No significant exchange flows in last {self.fetch_interval_seconds}s.")
             return 0.0
+
+        # --- WHALE TURBULENCE CHECK (Evasion Protocol) ---
+        # If both inflow AND outflow are massive (e.g. > 10M USD each), it means Whales are fighting.
+        # The water is churning with blood. Small sharks get eaten in crossfire.
+        if inflow_volume > self.turbulence_threshold_usd and outflow_volume > self.turbulence_threshold_usd:
+            logger.warning(
+                f"🚨 WHALE TURBULENCE DETECTED for {slug}! "
+                f"Inflow=${inflow_volume:,.0f} vs Outflow=${outflow_volume:,.0f}. "
+                f"Both exceed threshold ${self.turbulence_threshold_usd:,.0f}. "
+                "EVASIVE ACTION: RETURNING DANGER SIGNAL (-2.0)."
+            )
+            return -2.0
 
         # Net Flow = Outflow - Inflow
         # If Outflow > Inflow (Positive Net Flow) -> Bullish -> Signal > 0
