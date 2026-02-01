@@ -1,6 +1,22 @@
 # Memoria de Iteraciones
 
-## Última Iteración: 2026-02-01
+## Última Iteración: 2026-02-02
+### Tarea elegida: Whale Echo Integration (Memory for Shadowing)
+### Razón de elección: Supervivencia / Curiosidad. Validar empíricamente si el protocolo de Shadowing es rentable antes de arriesgar capital.
+### Cambios realizados:
+- `src/database/manager.py`: Migración de DB para incluir `whale_alert` en logs.
+- `src/signals/echo.py`: Vectorización de `whale_alert_signal` para memoria contextual.
+- `src/trade_recorder/recorder.py`: Persistencia de señales de ballenas.
+- `tests/integration/test_whale_echo_integration.py`: Nuevo test verificando el veto por memoria.
+### Problemas encontrados:
+- Los tests de regresión de `EchoAnalyzer` fallaron inicialmente porque no tenían en cuenta la nueva dimensión del vector. Se actualizaron los datos de prueba.
+### Ideas para próximas iteraciones:
+- **Adaptive Strategy Logic:** Permitir que el Meta-Agent sugiera cambios lógicos (ej. desactivar Shadowing globalmente si el win-rate es bajo).
+- **Dynamic Shadow Threshold:** Refinar el umbral basado en volatilidad con más granularidad.
+
+---
+
+## Iteración: 2026-02-01
 ### Tarea elegida: Whale Shadowing Protocol
 ### Razón de elección: Ambición / Curiosidad. Evolución del protocolo de evasión anterior para aprovechar oportunidades de alto riesgo/recompensa.
 ### Cambios realizados:

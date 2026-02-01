@@ -26,7 +26,7 @@ class EchoAnalyzer:
         self.similarity_threshold = similarity_threshold
         self.db_file = db_file or DB_FILE
         # Define the order of signals to ensure consistency
-        self.signal_keys = ['technical_signal', 'sentiment_signal', 'derivatives_signal', 'onchain_signal', 'volatility_value']
+        self.signal_keys = ['technical_signal', 'sentiment_signal', 'derivatives_signal', 'onchain_signal', 'volatility_value', 'whale_alert_signal']
 
         self.historical_signatures_df = pd.DataFrame()
         self.index = None
