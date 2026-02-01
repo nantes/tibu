@@ -41,19 +41,19 @@ class TestEchoAnalyzer(unittest.TestCase):
             """, trades)
 
             signatures = [
-                (1, 1, 'WIN',  1.0, 0.8, 0.0, 0.5, 1.0),   # Strong bull
-                (2, 2, 'LOSS', -1.0, -0.7, -0.2, -0.6, 1.0), # Strong bear
-                (3, 3, 'WIN',  0.5, 0.6, 0.7, 0.8, 1.0),   # Ambiguous Win
-                (4, 4, 'LOSS', 0.5, 0.5, 0.8, 0.9, 1.0),   # Ambiguous Loss
-                (5, 5, 'WIN', 0.0, 0.0, 0.0, 0.0, 0.0),    # Zero vector
+                (1, 1, 'WIN',  1.0, 0.8, 0.0, 0.5, 1.0, 0.0),   # Strong bull
+                (2, 2, 'LOSS', -1.0, -0.7, -0.2, -0.6, 1.0, 0.0), # Strong bear
+                (3, 3, 'WIN',  0.5, 0.6, 0.7, 0.8, 1.0, 0.0),   # Ambiguous Win
+                (4, 4, 'LOSS', 0.5, 0.5, 0.8, 0.9, 1.0, 0.0),   # Ambiguous Loss
+                (5, 5, 'WIN', 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),    # Zero vector
                 # Context Aware Signatures (Vectors are identical for 6 and 7)
-                (6, 6, 'WIN',  0.9, 0.9, 0.9, 0.9, 1.0),   # Bullish context (Uptrend) -> WIN
-                (7, 7, 'LOSS', 0.9, 0.9, 0.9, 0.9, 1.0),   # Bearish context (Downtrend) -> LOSS
+                (6, 6, 'WIN',  0.9, 0.9, 0.9, 0.9, 1.0, 0.0),   # Bullish context (Uptrend) -> WIN
+                (7, 7, 'LOSS', 0.9, 0.9, 0.9, 0.9, 1.0, 0.0),   # Bearish context (Downtrend) -> LOSS
             ]
             cursor.executemany("""
                 INSERT INTO trade_signatures
-                (signature_id, trade_id, outcome, technical_signal, sentiment_signal, derivatives_signal, onchain_signal, volatility_value)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                (signature_id, trade_id, outcome, technical_signal, sentiment_signal, derivatives_signal, onchain_signal, volatility_value, whale_alert_signal)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, signatures)
             conn.commit()
 
@@ -77,26 +77,26 @@ class TestEchoAnalyzer(unittest.TestCase):
     def test_strong_bullish_echo(self):
         """Test a signal that strongly matches a historical WIN."""
         analyzer = EchoAnalyzer(similarity_threshold=0.95, db_file=self.test_db)
-        current_signals = {'technical': 1.0, 'sentiment': 0.8, 'derivatives': 0.0, 'onchain': 0.5, 'volatility': 1.0}
+        current_signals = {'technical': 1.0, 'sentiment': 0.8, 'derivatives': 0.0, 'onchain': 0.5, 'volatility': 1.0, 'whale_alert': 0.0}
         self.assertEqual(analyzer.generate_signal(current_signals), 1)
 
     def test_strong_bearish_echo(self):
         """Test a signal that strongly matches a historical LOSS."""
         analyzer = EchoAnalyzer(similarity_threshold=0.95, db_file=self.test_db)
-        current_signals = {'technical': -1.0, 'sentiment': -0.7, 'derivatives': -0.2, 'onchain': -0.6, 'volatility': 1.0}
+        current_signals = {'technical': -1.0, 'sentiment': -0.7, 'derivatives': -0.2, 'onchain': -0.6, 'volatility': 1.0, 'whale_alert': 0.0}
         self.assertEqual(analyzer.generate_signal(current_signals), -1)
 
     def test_no_echo_low_similarity(self):
         """Test a signal that does not match any history closely."""
         analyzer = EchoAnalyzer(similarity_threshold=0.95, db_file=self.test_db)
-        current_signals = {'technical': 0.1, 'sentiment': -0.2, 'derivatives': 0.3, 'onchain': -0.4, 'volatility': 0.5}
+        current_signals = {'technical': 0.1, 'sentiment': -0.2, 'derivatives': 0.3, 'onchain': -0.4, 'volatility': 0.5, 'whale_alert': 0.0}
         self.assertEqual(analyzer.generate_signal(current_signals), 0)
 
     def test_ambiguous_echo(self):
         """Test a signal that matches both a WIN and a LOSS, resulting in a neutral signal."""
         analyzer = EchoAnalyzer(similarity_threshold=0.95, db_file=self.test_db)
         # This signal is crafted to be very similar to both record 3 (WIN) and 4 (LOSS)
-        current_signals = {'technical': 0.5, 'sentiment': 0.55, 'derivatives': 0.75, 'onchain': 0.85, 'volatility': 1.0}
+        current_signals = {'technical': 0.5, 'sentiment': 0.55, 'derivatives': 0.75, 'onchain': 0.85, 'volatility': 1.0, 'whale_alert': 0.0}
         self.assertEqual(analyzer.generate_signal(current_signals), 0) # 1 + (-1) = 0
 
     def test_no_historical_data(self):
@@ -110,7 +110,7 @@ class TestEchoAnalyzer(unittest.TestCase):
         # Test: analyzer should have an empty cache and return 0
         analyzer = EchoAnalyzer(similarity_threshold=0.8, db_file=empty_db_path)
         self.assertTrue(analyzer.historical_signatures_df.empty)
-        current_signals = {'technical': 1.0, 'sentiment': 1.0, 'derivatives': 1.0, 'onchain': 1.0, 'volatility': 1.0}
+        current_signals = {'technical': 1.0, 'sentiment': 1.0, 'derivatives': 1.0, 'onchain': 1.0, 'volatility': 1.0, 'whale_alert': 0.0}
         self.assertEqual(analyzer.generate_signal(current_signals), 0)
 
     def test_context_aware_echo(self):
@@ -119,7 +119,7 @@ class TestEchoAnalyzer(unittest.TestCase):
         Records 6 and 7 have identical signals but different regimes/outcomes.
         """
         analyzer = EchoAnalyzer(similarity_threshold=0.95, db_file=self.test_db)
-        current_signals = {'technical': 0.9, 'sentiment': 0.9, 'derivatives': 0.9, 'onchain': 0.9, 'volatility': 1.0}
+        current_signals = {'technical': 0.9, 'sentiment': 0.9, 'derivatives': 0.9, 'onchain': 0.9, 'volatility': 1.0, 'whale_alert': 0.0}
 
         # Case 1: Uptrend. Should match Record 6 (WIN)
         signal_uptrend = analyzer.generate_signal(current_signals, regime='Uptrend')

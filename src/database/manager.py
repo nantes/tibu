@@ -65,6 +65,7 @@ def _create_tables(conn):
             ecosystem REAL,
             vision REAL,
             llm REAL,
+            whale_alert REAL,
             session_id TEXT,
             exit_price REAL,
             pnl_percent REAL
@@ -88,6 +89,7 @@ def _create_tables(conn):
             ecosystem_signal REAL,
             vision_signal REAL,
             llm_signal REAL,
+            whale_alert_signal REAL,
             FOREIGN KEY (trade_id) REFERENCES trade_log (trade_id)
         )
     """)
@@ -132,8 +134,8 @@ def _create_tables(conn):
 
     # --- MIGRACIÓN DE COLUMNAS (Para DBs existentes) ---
     for table, columns in {
-        "trade_log": ["echo", "ecosystem", "vision", "llm", "symbol", "session_id", "exit_price", "pnl_percent"],
-        "trade_signatures": ["echo_signal", "ecosystem_signal", "vision_signal", "llm_signal"],
+        "trade_log": ["echo", "ecosystem", "vision", "llm", "whale_alert", "symbol", "session_id", "exit_price", "pnl_percent"],
+        "trade_signatures": ["echo_signal", "ecosystem_signal", "vision_signal", "llm_signal", "whale_alert_signal"],
         "market_data": ["whale_tx_100k", "whale_tx_1m", "fear_greed_index"]
     }.items():
         for col in columns:

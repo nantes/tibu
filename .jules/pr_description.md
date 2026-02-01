@@ -1,24 +1,23 @@
-## Implementación del Protocolo "Whale Shadowing"
+## Feat: Whale Echo Integration (Memory for Shadowing)
 
 ### 🎯 Objetivo
-Evolucionar el sistema de defensa contra ballenas. Anteriormente, el bot huía (Señal -2.0) ante cualquier signo de turbulencia (flujos masivos de entrada y salida simultáneos). El nuevo protocolo permite al tiburón "unirse a la manada ganadora" si un lado del flujo supera al otro por un ratio de 3:1, transformando una señal de pánico en una oportunidad de entrada cautelosa.
+Habilitar la "Memoria Contextual" para el protocolo de "Whale Shadowing".
+El sistema ahora recordará específicamente si seguir a las ballenas (Shadowing) ha resultado en victorias o derrotas en el pasado, y utilizará esta información para vetar o confirmar futuras operaciones de Shadowing.
 
 ### 📝 Cambios Realizados
-- `src/signals/whale_alert.py`:
-    - Se añadió `shadow_threshold` (default 3.0) al constructor.
-    - Se implementó la lógica de ratio dentro del bloque de detección de turbulencia.
-    - Devuelve `0.5` (Bullish) o `-0.5` (Bearish) si el ratio se cumple, en lugar de `-2.0`.
-- `tests/signals/test_whale_shadowing.py`: Nuevo archivo de tests cubriendo escenarios de Shadowing Bullish, Bearish y Evasión fallida (conflicto).
-- `tests/signals/test_llm_analysis.py`: Corrección de deuda técnica (tests rotos por mocks incompletos).
+- `src/database/manager.py`: Añadida columna `whale_alert` a `trade_log` y `whale_alert_signal` a `trade_signatures` (con migración automática).
+- `src/trade_recorder/recorder.py`: Actualizado para persistir la señal de `whale_alert` en la base de datos.
+- `src/signals/echo.py`: Añadido `whale_alert_signal` al vector de características de `EchoAnalyzer`. Esto permite que el sistema encuentre "ecos" basados en si hubo actividad de ballenas similar en el pasado.
+- `tests/signals/test_echo.py`: Actualizados los tests unitarios para reflejar el nuevo esquema de vectores.
 
 ### 🧪 Testing
-- **Unit Testing:** Se verificó con `test_whale_shadowing.py` que la lógica de ratio funciona correctamente y respeta el umbral de turbulencia.
-- **Regression Testing:** Se ejecutó `pytest tests/signals/` (44 tests pasados) asegurando que no se rompieron otras señales ni la detección de evasión original cuando no hay claro ganador.
+- **Nuevo Test de Integración:** `tests/integration/test_whale_echo_integration.py` verifica que si una operación de Shadowing resultó en pérdida, el Echo Sense devuelve -1 (Veto) ante una situación idéntica.
+- **Regression Testing:** Se ejecutaron y pasaron `tests/signals/test_echo.py` y `tests/trade_recorder/test_recorder.py`.
 
 ### ⚠️ Notas
-- El umbral de turbulencia por defecto es $10M USD.
-- El ratio de shadowing por defecto es 3.0.
+- La base de datos existente migrará automáticamente al iniciar.
+- Las operaciones pasadas tendrán `NULL` (o 0.0 tras migración implícita si se manejara así, pero SQLite permite NULL) en la columna de ballenas, por lo que el sistema "aprenderá" sobre ballenas solo a partir de ahora.
 
 ### 🔗 Relacionado con
-- Roadmap: Ambición Infinita (Maximizar ganancias en situaciones de riesgo).
-- Recent Fixes: Item #63.
+- Roadmap: Echo Integration for Whale Shadowing (Survival/Curiosity)
+- Memory: "Verificar si el Shadowing ha sido rentable históricamente"
