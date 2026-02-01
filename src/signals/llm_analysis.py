@@ -11,6 +11,7 @@ from google import genai
 from google.genai import types
 from src.config.manager import ConfigManager
 from src.utils.decorators import retry_with_backoff
+from src.database.manager import save_neural_memory, get_recent_neural_memories, get_latest_neural_memory
 
 logger = logging.getLogger(__name__)
 
@@ -220,24 +221,51 @@ class LLMAnalyzer:
         self.reasoning_mode = llm_config.get("reasoning_mode", "simple")
 
         self.provider = self._initialize_provider(self.provider_type, self.model, llm_config)
+        self.neural_link_path = "NEURAL_LINK.md"
         logger.info(f"LLMAnalyzer initialized with provider: {self.provider_type}, model: {self.model}, mode: {self.reasoning_mode}")
 
     def _get_neural_link_context(self) -> str:
         """
         Reads the Neural Link (NEURAL_LINK.md) to get the user's current vibes/instructions.
+        Implements a Memory Stream that persists new thoughts to the database.
         """
-        neural_link_path = "NEURAL_LINK.md"
-        try:
-            if os.path.exists(neural_link_path):
-                with open(neural_link_path, 'r', encoding='utf-8') as f:
-                    content = f.read()
-                    # Optional: extract only content below INSTRUCTIONS or just send everything
-                    # Sending everything gives more context including past interactions if we append
-                    return content
-        except Exception as e:
-            logger.warning(f"Failed to read NEURAL_LINK.md: {e}")
+        db_path = self.config_manager.get_database_path()
 
-        return "No human intuition provided."
+        try:
+            # 1. Read the current file content
+            current_file_content = ""
+            if os.path.exists(self.neural_link_path):
+                with open(self.neural_link_path, 'r', encoding='utf-8') as f:
+                    current_file_content = f.read().strip()
+
+            # 2. Check against the latest memory in DB
+            latest_memory = get_latest_neural_memory(db_file=db_path)
+            latest_db_content = latest_memory['content'] if latest_memory else ""
+
+            # 3. If content is new and not empty, save it
+            # We strip whitespace to avoid false positives on empty lines
+            if current_file_content and current_file_content != latest_db_content:
+                save_neural_memory(current_file_content, db_file=db_path)
+                logger.info("🧠 NEURAL LINK: New thought ingested into Memory Stream.")
+
+            # 4. Retrieve the memory stream history (Context Window)
+            recent_memories = get_recent_neural_memories(limit=5, db_file=db_path)
+
+            if not recent_memories:
+                return "No human intuition provided yet."
+
+            # 5. Format the context for the LLM
+            # We present them in chronological order (oldest first) so the LLM follows the narrative
+            context_lines = []
+            for mem in reversed(recent_memories):
+                ts = time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(mem['timestamp']))
+                context_lines.append(f"[{ts}] USER: {mem['content']}")
+
+            return "\n\n".join(context_lines)
+
+        except Exception as e:
+            logger.warning(f"Failed to process NEURAL_LINK.md: {e}")
+            return "Error reading human intuition."
 
     def _initialize_provider(self, provider_type: str, model: str, config: dict) -> LLMProvider:
         if provider_type == "openai":
