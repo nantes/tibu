@@ -67,10 +67,11 @@ class TestHistoryRecording:
         # Return different results for each regime
         # Regimes loop: ["Uptrend", "Downtrend", "Sideways"]
         # Note: The order of regimes in MetaAgent is hardcoded: ["Uptrend", "Downtrend", "Sideways"]
+        # Updated to match new signature: (best_params, best_fitness, metrics)
         mock_optimizer.optimize.side_effect = [
-            ({"rsi_len": 10}, 0.9),  # Uptrend
-            ({"rsi_len": 20}, 0.7),  # Downtrend
-            ({"rsi_len": 30}, 0.5)   # Sideways
+            ({"rsi_len": 10}, 0.9, {}),  # Uptrend
+            ({"rsi_len": 20}, 0.7, {}),  # Downtrend
+            ({"rsi_len": 30}, 0.5, {})   # Sideways
         ]
 
         # Run optimization

@@ -465,6 +465,32 @@ class LLMAnalyzer:
             logger.error(f"Error generating neural response: {e}")
             return "Error en la transmisión neural."
 
+    def get_strategy_suggestions(self, regime: str) -> dict:
+        """
+        Asks the LLM for suggested parameter ranges for the genetic optimizer
+        based on the specified market regime.
+        """
+        template_str = self.config_manager.get_prompt("strategy_advisor")
+        if not template_str:
+            logger.warning("Prompt 'strategy_advisor' not found.")
+            return {}
+
+        params = {
+            'regime': regime
+        }
+        prompt = Template(template_str).safe_substitute(params)
+
+        try:
+            # We use the default provider (or a specific 'strategy_architect' role if we defined one)
+            # For now, default is fine.
+            logger.info(f"Asking Strategy Architect for suggestions in {regime} regime...")
+            suggestions = self._call_llm(prompt)
+            logger.info(f"Strategy Suggestions received: {suggestions}")
+            return suggestions
+        except Exception as e:
+            logger.error(f"Error getting strategy suggestions: {e}")
+            return {}
+
     def execute_reasoning_chain(self, context_data: dict) -> dict:
         """
         Executes a multi-agent reasoning chain (Risk -> Opportunity -> Synthesis).
