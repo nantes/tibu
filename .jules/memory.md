@@ -1,6 +1,21 @@
 # Memoria de Iteraciones
 
-## Última Iteración: 2024-05-22
+## Última Iteración: 2024-05-23
+### Tarea elegida: Parameter Optimization Caching (Memoization)
+### Razón de elección: Era una mejora sugerida en la iteración anterior ("Ideas para próximas iteraciones") para optimizar la eficiencia del algoritmo genético, evitando recalcular el fitness de individuos duplicados o élites.
+### Cambios realizados:
+- `src/learning/parameter_optimizer.py`: Implementada caché (`self.fitness_cache`) en `optimize` para almacenar resultados de fitness indexados por parámetros ordenados.
+- `tests/learning/test_parameter_optimizer.py`: Añadido test `test_caching_mechanism` que verifica que la función de evaluación no se llama para individuos cacheados.
+- `src/learning/parameter_optimizer.py`: Implementada persistencia de caché en disco (`pickle`) usando hashing de datos y régimen.
+- `tests/learning/test_optimizer_persistence.py`: Añadidos tests para verificar creación, carga e invalidación de caché persistente.
+### Problemas encontrados:
+- El test de carga de caché falló inicialmente porque `generations=0` no ejecutaba el bucle de evolución, causando un error de variable no definida. Se corrigió usando `generations=1`.
+### Ideas para próximas iteraciones:
+- Implementar limpieza automática de cachés antiguas para no llenar el disco con archivos pickle obsoletos.
+
+---
+
+## Iteración: 2024-05-22
 ### Tarea elegida: Parallelize Strategy Optimization
 ### Razón de elección: La optimización de estrategias mediante algoritmos genéticos es computacionalmente costosa y estaba ejecutándose secuencialmente, bloqueando el sistema durante largos periodos.
 ### Cambios realizados:
