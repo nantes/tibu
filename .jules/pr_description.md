@@ -1,24 +1,25 @@
-## Adaptive Whale Strategy & Neural Link
+## Neural Link Chat Integration (Bidirectional)
 
 ### 🎯 Objetivo
-Evolucionar la "Estrategia de Ballenas" permitiendo que el Meta-Agent optimice dinámicamente los umbrales de "Shadowing" (seguimiento de ballenas) basándose en la volatilidad del mercado. Además, establecer un canal de confirmación en el Neural Link para mejorar la sincronización con el operador.
+Transformar `NEURAL_LINK.md` de un canal de solo lectura a un sistema de chat bidireccional, permitiendo que TIBURÓN-01 responda activamente a los pensamientos y comandos del operador. Esto cumple con la solicitud explícita del usuario de hacer de este archivo un "punto de encuentro".
 
 ### 📝 Cambios Realizados
-- `src/learning/parameter_optimizer.py`: Se añadieron `whale_shadow_threshold` y `whale_volatility_sensitivity` al algoritmo genético.
-- `src/backtesting/engine.py`: Se implementó la lógica de señal de ballena dentro del motor de backtest para permitir su simulación y optimización.
-- `src/signals/whale_alert.py`: Se refactorizó `get_signal` para aceptar parámetros inyectados (overrides) en tiempo de ejecución.
-- `src/main.py`: Se conectó el `MetaAgent` con `WhaleAlertAnalyzer` pasando los parámetros optimizados. Se añadió `acknowledge_neural_link`.
-- `src/utils/neural.py`: Nueva utilidad para gestionar la escritura en `NEURAL_LINK.md`.
+- `src/utils/neural.py`: Reescrito `acknowledge_neural_link` a `process_neural_link`. Ahora detecta nuevos mensajes de usuario y evita bucles infinitos.
+- `src/signals/llm_analysis.py`: Añadido método `generate_neural_response` para interactuar con la nueva persona de chat.
+- `src/config/prompts.json`: Añadida persona `neural_chat` con un perfil de "Tiburón" (Ambicioso, Leal, Depredador).
+- `src/main.py`: Integrado `process_neural_link` en el bucle principal para monitoreo continuo.
+- `tests/integration/test_neural_chat.py`: Añadido test de integración para verificar la lógica de detección y respuesta.
 
 ### 🧪 Testing
-- Se creó `tests/learning/test_whale_optimization.py` que verifica:
-    1. Que el optimizador genera individuos con los nuevos parámetros de ballena.
-    2. Que el motor de backtest ejecuta simulaciones correctamente aplicando estos parámetros sobre datos mockeados.
-- Se ejecutaron tests existentes de señales para asegurar no regresión.
+- Se ejecutó `tests/integration/test_neural_chat.py` verificando:
+    - Detección correcta de mensajes de usuario.
+    - Ignorado de instrucciones estáticas.
+    - Prevención de respuestas dobles.
+- Se ejecutó `tests/test_main.py` para asegurar que el bucle principal sigue funcionando correctamente con la nueva integración.
 
 ### ⚠️ Notas
-- La optimización de la estrategia de ballenas requiere datos históricos de `exchange_inflow` y `exchange_outflow` en la base de datos.
+- El sistema utiliza polling en el bucle principal. La latencia de respuesta depende del intervalo de ciclo (light/full) o del sleep loop.
+- Se requiere que el archivo `NEURAL_LINK.md` exista para que la funcionalidad se active.
 
 ### 🔗 Relacionado con
-- Roadmap: Adaptive Strategy Logic
-- Neural Link Request: "recordar esto" (Sincronización)
+- Roadmap: Neural Link Chat (Prioridad Zero)

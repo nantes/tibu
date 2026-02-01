@@ -58,7 +58,7 @@ from src.market_regime.detector import detect_market_regime
 from src.utils.performance_monitor import PerformanceMonitor
 from src.notification.telegram_bot import TelegramBot
 from src.notification.discord_bot import DiscordBot
-from src.utils.neural import acknowledge_neural_link
+from src.utils.neural import process_neural_link
 
 # Setup logger for this module
 # Logger setup must happen AFTER loading .env in case of log level config
@@ -105,7 +105,7 @@ class TiburonBot:
         self.llm_analyzer = LLMAnalyzer(model=llm_config.get("model", "llama3"))
         if os.path.exists("NEURAL_LINK.md"):
             logger.info("⚡ NEURAL LINK ESTABLISHED: Conectado con el operador humano.")
-            acknowledge_neural_link()
+            process_neural_link(self.llm_analyzer, context_data={'status': 'SYSTEM ONLINE', 'message': 'Neural Link Initialized'})
         else:
             logger.warning("⚠️ NEURAL LINK OFFLINE: No se detectó NEURAL_LINK.md.")
         logger.info("LLMAnalyzer listo.")
@@ -717,6 +717,9 @@ class TiburonBot:
             while not self.shutdown_event.is_set():
                 try:
                     self.wake_event.clear()
+
+                    # Check Neural Link for user messages
+                    process_neural_link(self.llm_analyzer, context_data={'status': self.status})
 
                     now = time.time()
                     time_to_full = max(0, self.next_full_cycle_timestamp - now)

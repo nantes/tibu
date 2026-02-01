@@ -440,6 +440,31 @@ class LLMAnalyzer:
         prompt = Template(template_str).safe_substitute(params)
         return self._call_llm(prompt)
 
+    def generate_neural_response(self, user_message: str, context_summary: str = "") -> str:
+        """
+        Generates a direct response to a user message in NEURAL_LINK.md.
+        """
+        template_str = self.config_manager.get_prompt("neural_chat")
+        if not template_str:
+            logger.warning("Prompt 'neural_chat' not found. Using default.")
+            template_str = "Responde como un sistema de trading avanzado: $user_message"
+
+        params = {
+            'user_message': user_message,
+            'context_summary': context_summary
+        }
+        prompt = Template(template_str).safe_substitute(params)
+
+        try:
+            # Reusing _call_llm which returns a dict
+            response_dict = self._call_llm(prompt)
+
+            # Try to get 'response', fallback to 'reasoning' or 'decision' or raw dict
+            return response_dict.get("response", str(response_dict))
+        except Exception as e:
+            logger.error(f"Error generating neural response: {e}")
+            return "Error en la transmisión neural."
+
     def execute_reasoning_chain(self, context_data: dict) -> dict:
         """
         Executes a multi-agent reasoning chain (Risk -> Opportunity -> Synthesis).
