@@ -26,6 +26,7 @@ class StrategyParameterOptimizer:
 
         # Parameter Ranges
         # Note: If values are float, the optimizer will treat them as continuous parameters.
+        # If values are list, the optimizer will treat them as categorical parameters.
         self.param_ranges = {
             "rsi_len": (7, 21),
             "sma_len": (10, 200),
@@ -44,7 +45,10 @@ class StrategyParameterOptimizer:
             "use_echo_signal": (0, 1),
             "use_sentiment_frenzy": (0, 1),
             "use_ecosystem_veto": (0, 1),
-            "use_timeframe_alignment": (0, 1)
+            "use_timeframe_alignment": (0, 1),
+            # Prompt Optimization (Categorical)
+            "risk_analyst_style": ["paranoid", "rational"],
+            "growth_analyst_style": ["aggressive", "sustainable"]
         }
 
     def optimize(self, regime: str) -> Tuple[Dict[str, Any], float]:
@@ -116,12 +120,17 @@ class StrategyParameterOptimizer:
         population = []
         for _ in range(self.population_size):
             individual = {}
-            for param, (min_val, max_val) in self.param_ranges.items():
-                if isinstance(min_val, float) or isinstance(max_val, float):
-                    val = random.uniform(min_val, max_val)
-                    individual[param] = round(val, 2)
-                else:
-                    individual[param] = random.randint(min_val, max_val)
+            for param, range_val in self.param_ranges.items():
+                if isinstance(range_val, list):
+                    # Categorical parameter
+                    individual[param] = random.choice(range_val)
+                elif isinstance(range_val, tuple):
+                    min_val, max_val = range_val
+                    if isinstance(min_val, float) or isinstance(max_val, float):
+                        val = random.uniform(min_val, max_val)
+                        individual[param] = round(val, 2)
+                    else:
+                        individual[param] = random.randint(min_val, max_val)
             population.append(individual)
         return population
 
@@ -205,18 +214,23 @@ class StrategyParameterOptimizer:
         mutated = individual.copy()
         for key in mutated:
             if random.random() < self.mutation_rate:
-                min_val, max_val = self.param_ranges[key]
+                range_val = self.param_ranges[key]
 
-                if isinstance(min_val, float) or isinstance(max_val, float):
-                    # Float mutation: Add gaussian noise or small step
-                    step = (max_val - min_val) * 0.1 # 10% of range step
-                    change = random.uniform(-step, step)
-                    new_val = mutated[key] + change
-                    mutated[key] = round(max(min_val, min(max_val, new_val)), 2)
-                else:
-                    # Integer mutation
-                    change = random.choice([-1, 1, -2, 2])
-                    new_val = mutated[key] + change
-                    mutated[key] = max(min_val, min(max_val, new_val))
+                if isinstance(range_val, list):
+                    # Categorical mutation: Pick a random value from the list
+                    mutated[key] = random.choice(range_val)
+                elif isinstance(range_val, tuple):
+                    min_val, max_val = range_val
+                    if isinstance(min_val, float) or isinstance(max_val, float):
+                        # Float mutation: Add gaussian noise or small step
+                        step = (max_val - min_val) * 0.1 # 10% of range step
+                        change = random.uniform(-step, step)
+                        new_val = mutated[key] + change
+                        mutated[key] = round(max(min_val, min(max_val, new_val)), 2)
+                    else:
+                        # Integer mutation
+                        change = random.choice([-1, 1, -2, 2])
+                        new_val = mutated[key] + change
+                        mutated[key] = max(min_val, min(max_val, new_val))
 
         return mutated

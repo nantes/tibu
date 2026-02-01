@@ -314,12 +314,13 @@ ollama pull llama3
 78. **Externalized LLM Prompts:** Se extrajeron los prompts hardcoded de `src/signals/llm_analysis.py` a un archivo de configuración externo `src/config/prompts.json` cargado por `ConfigManager`. Esto desacopla la lógica de negocio de la "personalidad" del agente, facilitando la edición de prompts sin tocar código y pavimentando el camino para que el Meta-Agent optimice prompts dinámicamente ("Adaptive Strategy Selection").
 79. **Adaptive Strategy Selection (Logic Switches):** Expanded `StrategyParameterOptimizer` and `ConfluenceStrategy` to support boolean logic switches (genes). The system can now evolve to enable/disable specific logic blocks (Volatility Filter, Abyssal Override, Echo Signal, etc.) per regime, effectively altering its decision-making architecture.
 80. **Logic Switch Visualization (Dashboard):** Se actualizó el Dashboard (`src/dashboard/app.py` y `src/dashboard/charts.py`) para visualizar la evolución de los interruptores lógicos booleanos (Logic Switches) utilizando un mapa de calor (`px.imshow`). Esto permite monitorear visualmente qué módulos de decisión (ej. Volatility Filter, Echo Signal) están activos o inactivos a lo largo del tiempo, separándolos de los gráficos de parámetros numéricos continuos.
+81. **Prompt Optimization (LLM):** Se expandió el `StrategyParameterOptimizer` para soportar parámetros categóricos (listas) y se actualizó `src/config/prompts.json` con variaciones de prompts (ej. `risk_analyst_paranoid` vs `risk_analyst_rational`). `LLMAnalyzer` ahora selecciona dinámicamente el estilo del prompt basado en la configuración optimizada para el régimen actual, permitiendo que el Meta-Agent evolucione la "personalidad" de sus analistas.
 
 ### 🛠️ Technical Debt
 *   *None currently identified.*
 
 ### 🚀 Future Roadmap (Profitability Improvements)
-*   **Prompt Optimization (LLM):** Expandir el Meta-Agent para que pueda optimizar los prompts del sistema utilizando algoritmos evolutivos o feedback loops.
+*   *None currently identified.*
 
 ---
 

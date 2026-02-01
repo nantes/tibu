@@ -1,19 +1,21 @@
-## Logic Switch Visualization (Dashboard)
+## Prompt Optimization (Adaptive LLM Persona)
 
 ### 🎯 Objetivo
-Improve observability of the "Adaptive Strategy Selection" feature by visualizing the evolution of boolean logic switches (e.g., Volatility Filter ON/OFF) in the Dashboard, separate from numeric parameters.
+Habilitar la optimización evolutiva de los "Prompt Styles" (Personalidad) de los agentes LLM. Esto permite que el sistema adapte no solo sus parámetros numéricos y lógica booleana, sino también el sesgo analítico de sus modelos de lenguaje (ej. cambiar de un Gestor de Riesgos "Paranoico" a uno "Racional" según el régimen de mercado).
 
 ### 📝 Cambios Realizados
-- `src/dashboard/charts.py`: Implemented `create_logic_state_heatmap` using Plotly Heatmap to visualize boolean states over time.
-- `src/dashboard/app.py`: Updated logic to split parameter history into "Continuous" and "Logic" groups, displaying the new heatmap for logic switches and formatting them as ✅/❌ in the active parameters table.
-- `tests/dashboard/test_charts_logic.py`: Added unit tests for the heatmap generation.
+- `src/config/prompts.json`: Se definieron variaciones de prompts con claves sufijadas (ej. `risk_analyst_rational`, `growth_analyst_sustainable`).
+- `src/learning/parameter_optimizer.py`: Se extendió el `StrategyParameterOptimizer` para soportar **parámetros categóricos** (listas de strings). Ahora puede evolucionar `risk_analyst_style` y `growth_analyst_style` seleccionando entre opciones predefinidas.
+- `src/signals/llm_analysis.py`: Se actualizó `LLMAnalyzer` para construir dinámicamente la clave del prompt a utilizar (ej. `risk_analyst_{style}`) basándose en los parámetros optimizados inyectados por el `MetaAgent`.
 
 ### 🧪 Testing
-- Verified `create_logic_state_heatmap` with `pytest` using mock data.
-- Regression tested existing charts with `tests/dashboard/test_charts.py`.
+- `tests/learning/test_parameter_optimizer.py`: Nuevo test unitario `test_categorical_parameters` verifica que el algoritmo genético inicializa y muta correctamente parámetros categóricos.
+- `tests/signals/test_adaptive_prompts.py`: Nuevo conjunto de pruebas verifica que `LLMAnalyzer` selecciona el prompt correcto según la configuración y hace fallback al default si es necesario.
+- Ejecutado `python -m pytest` pasando 7/7 tests.
 
 ### ⚠️ Notas
-- Depends on `plotly` and `pandas`.
+- Los prompts por defecto (`risk_analyst`, `growth_analyst`) se mantienen como fallback para asegurar retrocompatibilidad.
+- La optimización de estos parámetros ocurrirá automáticamente en el próximo ciclo de `MetaAgent.optimize_strategy_parameters()`.
 
 ### 🔗 Relacionado con
-- Recent Fixes: Adaptive Strategy Selection (Logic Switches)
+- Roadmap: Prompt Optimization (LLM)
