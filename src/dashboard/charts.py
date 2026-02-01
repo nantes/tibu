@@ -175,3 +175,34 @@ def create_logic_state_heatmap(df_evo: pd.DataFrame, logic_cols: list) -> go.Fig
     )
 
     return fig
+
+def create_categorical_scatter_chart(df_evo: pd.DataFrame, cat_col: str) -> go.Figure:
+    """
+    Creates a scatter chart for a categorical parameter evolution.
+    """
+    if df_evo.empty or cat_col not in df_evo.columns:
+        return go.Figure()
+
+    df_plot = df_evo.copy().sort_values('datetime')
+
+    # Create the figure
+    fig = go.Figure()
+
+    # Add trace
+    fig.add_trace(go.Scatter(
+        x=df_plot['datetime'],
+        y=df_plot[cat_col],
+        mode='markers+lines',
+        name=cat_col,
+        line=dict(shape='hv'), # Step line to show state persistence
+        marker=dict(size=10, symbol='square')
+    ))
+
+    fig.update_layout(
+        title=f"Evolution of {cat_col}",
+        xaxis_title="Optimization Event",
+        yaxis_title="Selected Style",
+        yaxis=dict(type='category') # Ensure categorical axis
+    )
+
+    return fig
