@@ -5,6 +5,8 @@ import concurrent.futures
 import tempfile
 import os
 import shutil
+import pickle
+import hashlib
 from typing import Dict, List, Tuple, TYPE_CHECKING, Any
 
 from src.database.manager import initialize_database
@@ -71,6 +73,12 @@ class StrategyParameterOptimizer:
         # Initialize fitness cache for this run
         # Key: tuple(sorted(items)), Value: fitness score
         self.fitness_cache = {}
+
+        # Load persistent cache if available
+        persistent_cache = self._load_persistent_cache()
+        if persistent_cache:
+            self.fitness_cache.update(persistent_cache)
+            logger.info(f"Loaded {len(persistent_cache)} entries from persistent cache.")
 
         # 1. Initialize Population
         population = self._initialize_population()
@@ -172,12 +180,61 @@ class StrategyParameterOptimizer:
 
         logger.info(f"Optimization complete. Best Params: {best_individual} (Fitness: {best_fitness:.2f})")
 
+        # Save persistent cache
+        self._save_persistent_cache()
+
         metrics = {
             "final_mutation_rate": self.current_mutation_rate,
             "generations_completed": self.generations
         }
 
         return best_individual, best_fitness, metrics
+
+    def _get_data_signature(self) -> str:
+        """
+        Generates a unique hash based on the current regime and data characteristics.
+        """
+        df = self.backtest_engine.df
+        if df is None or df.empty:
+            return "empty"
+
+        data_str = f"{self.current_regime}_{len(df)}_{df.index[0]}_{df.index[-1]}"
+        return hashlib.md5(data_str.encode()).hexdigest()
+
+    def _get_cache_path(self) -> str:
+        """
+        Returns the file path for the persistent cache based on data signature.
+        Ensures the cache directory exists.
+        """
+        signature = self._get_data_signature()
+        cache_dir = os.path.join("data", "cache")
+        os.makedirs(cache_dir, exist_ok=True)
+        return os.path.join(cache_dir, f"optimizer_fitness_{signature}.pkl")
+
+    def _load_persistent_cache(self) -> Dict[Tuple, float]:
+        """
+        Loads the persistent cache from disk if it exists.
+        """
+        try:
+            path = self._get_cache_path()
+            if os.path.exists(path):
+                with open(path, "rb") as f:
+                    return pickle.load(f)
+        except Exception as e:
+            logger.warning(f"Failed to load persistent cache: {e}")
+        return {}
+
+    def _save_persistent_cache(self):
+        """
+        Saves the current fitness cache to disk.
+        """
+        try:
+            path = self._get_cache_path()
+            with open(path, "wb") as f:
+                pickle.dump(self.fitness_cache, f)
+            logger.info(f"Saved persistent cache to {path}")
+        except Exception as e:
+            logger.error(f"Failed to save persistent cache: {e}")
 
     def _initialize_population(self) -> List[Dict[str, Any]]:
         population = []
