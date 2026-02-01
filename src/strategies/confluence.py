@@ -135,8 +135,9 @@ class ConfluenceStrategy(BaseStrategy):
         # --- Generate Echo Signal ---
         if use_echo_signal:
             logger.debug("Generating echo signal...")
-            market_data['echo'] = self.echo_analyzer.generate_signal(market_data)
-            logger.info(f"Echo signal generated: {market_data['echo']}")
+            market_regime = market_data.get('market_regime')
+            market_data['echo'] = self.echo_analyzer.generate_signal(market_data, regime=market_regime)
+            logger.info(f"Echo signal generated: {market_data['echo']} (Regime: {market_regime})")
         else:
             logger.debug("Echo signal disabled by adaptive strategy.")
             market_data['echo'] = 0

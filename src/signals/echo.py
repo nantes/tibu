@@ -27,26 +27,58 @@ class EchoAnalyzer:
         self.db_file = db_file or DB_FILE
         # Define the order of signals to ensure consistency
         self.signal_keys = ['technical_signal', 'sentiment_signal', 'derivatives_signal', 'onchain_signal', 'volatility_value']
+
         self.historical_signatures_df = pd.DataFrame()
         self.index = None
+
+        # Context-Aware partitions
+        self.regime_dfs = {}
+        self.regime_indexes = {}
+
         self.prime_cache()
         logger.debug(f"{__name__}.EchoAnalyzer.__init__ completed.")
 
     def prime_cache(self):
-        """Loads historical trade signatures and builds the FAISS index."""
+        """Loads historical trade signatures and builds the FAISS indexes (Global + Per-Regime)."""
         logger.debug(f"Executing {__name__}.prime_cache...")
         logger.info("EchoAnalyzer: Priming historical trade signature cache...")
+
+        self.regime_dfs = {}
+        self.regime_indexes = {}
+
         try:
             with sqlite3.connect(self.db_file) as conn:
-                self.historical_signatures_df = pd.read_sql_query("SELECT * FROM trade_signatures", conn)
+                # JOIN with trade_log to get market_regime
+                # If trade_log entry is missing, it will be excluded (INNER JOIN), which is safer.
+                query = """
+                SELECT ts.*, tl.market_regime
+                FROM trade_signatures ts
+                JOIN trade_log tl ON ts.trade_id = tl.trade_id
+                """
+                self.historical_signatures_df = pd.read_sql_query(query, conn)
+
+                # Fallback for existing tests or data if JOIN returns nothing but trade_signatures exists (orphaned signatures)
+                # But strict consistency suggests we should only use fully linked data.
+                if self.historical_signatures_df.empty:
+                    # Attempt to load without join just in case, for legacy support or empty trade_log
+                    logger.warning("EchoAnalyzer: Join with trade_log returned empty. Attempting legacy load...")
+                    self.historical_signatures_df = pd.read_sql_query("SELECT * FROM trade_signatures", conn)
+                    if 'market_regime' not in self.historical_signatures_df.columns:
+                        self.historical_signatures_df['market_regime'] = 'Unknown'
 
             if not self.historical_signatures_df.empty:
-                vectors = np.ascontiguousarray(self.historical_signatures_df[self.signal_keys].values.astype('float32'))
-                faiss.normalize_L2(vectors)  # Normalize vectors for cosine similarity
-                d = vectors.shape[1]
-                self.index = faiss.IndexFlatIP(d)  # Use Inner Product index for cosine similarity
-                self.index.add(vectors)
-                logger.info(f"EchoAnalyzer: Cache primed with {len(self.historical_signatures_df)} signatures and FAISS index built (IP).")
+                # 1. Build Global Index
+                self._build_index(self.historical_signatures_df, is_global=True)
+
+                # 2. Build Per-Regime Indexes
+                regimes = self.historical_signatures_df['market_regime'].unique()
+                for regime in regimes:
+                    if regime and regime != 'Unknown':
+                        regime_df = self.historical_signatures_df[self.historical_signatures_df['market_regime'] == regime].reset_index(drop=True)
+                        if not regime_df.empty:
+                            self.regime_dfs[regime] = regime_df
+                            self.regime_indexes[regime] = self._create_faiss_index(regime_df)
+                            logger.info(f"EchoAnalyzer: Built index for regime '{regime}' with {len(regime_df)} signatures.")
             else:
                 logger.info("EchoAnalyzer: No historical signatures found to build index.")
                 self.index = None
@@ -57,24 +89,56 @@ class EchoAnalyzer:
             self.index = None
         logger.debug(f"{__name__}.prime_cache completed.")
 
+    def _create_faiss_index(self, df: pd.DataFrame):
+        """Helper to create a FAISS index from a DataFrame."""
+        vectors = np.ascontiguousarray(df[self.signal_keys].values.astype('float32'))
+        faiss.normalize_L2(vectors)
+        d = vectors.shape[1]
+        index = faiss.IndexFlatIP(d)
+        index.add(vectors)
+        return index
+
+    def _build_index(self, df: pd.DataFrame, is_global: bool = False):
+        """Builds and stores the index."""
+        index = self._create_faiss_index(df)
+        if is_global:
+            self.index = index
+            logger.info(f"EchoAnalyzer: Global cache primed with {len(df)} signatures.")
+        return index
+
     def refresh_cache(self):
         """Public method to refresh the cache."""
         logger.debug(f"Executing {__name__}.refresh_cache...")
         self.prime_cache()
         logger.debug(f"{__name__}.refresh_cache completed.")
 
-    def generate_signal(self, current_signals: dict, k: int = 10) -> int:
+    def generate_signal(self, current_signals: dict, k: int = 10, regime: str = None) -> int:
         """
         Generates an echo signal by comparing current market signals to historical ones using FAISS.
 
         :param current_signals: A dictionary of the current signals.
         :param k: The number of nearest neighbors to search for.
+        :param regime: The current market regime (e.g., 'Uptrend'). If provided, filters memory by regime.
         :return: 1 for a bullish echo, -1 for a bearish echo, 0 for no significant echo.
         """
-        logger.debug(f"Executing {__name__}.generate_signal...")
-        if self.historical_signatures_df.empty or self.index is None:
+        logger.debug(f"Executing {__name__}.generate_signal with regime={regime}...")
+
+        target_index = None
+        target_df = None
+
+        # 1. Select Index based on Regime
+        if regime and regime in self.regime_indexes:
+            target_index = self.regime_indexes[regime]
+            target_df = self.regime_dfs[regime]
+            logger.debug(f"EchoAnalyzer: Using Context-Aware Index for '{regime}'.")
+        else:
+            if regime:
+                logger.debug(f"EchoAnalyzer: Regime '{regime}' not found in memory. Falling back to Global Index.")
+            target_index = self.index
+            target_df = self.historical_signatures_df
+
+        if target_df is None or target_df.empty or target_index is None:
             logger.debug("No historical signatures or FAISS index available. No echo signal.")
-            logger.debug(f"{__name__}.generate_signal completed. Result: 0")
             return 0
 
         vec_list = []
@@ -89,18 +153,20 @@ class EchoAnalyzer:
 
         current_vector = np.ascontiguousarray(np.array(vec_list, dtype='float32').reshape(1, -1))
         faiss.normalize_L2(current_vector)  # Normalize the query vector
-        logger.debug(f"Current normalized signal vector for echo analysis: {current_vector}")
 
-        # FAISS search with IndexFlatIP. For normalized vectors, IP is cosine similarity.
-        # The 'distances' returned are the actual cosine similarity scores.
-        scores, indices = self.index.search(current_vector, k)
+        # Limit k if fewer samples exist
+        search_k = min(k, len(target_df))
+
+        # FAISS search
+        scores, indices = target_index.search(current_vector, search_k)
 
         strong_echoes = []
-        # The returned scores are the cosine similarities. Higher is better.
         for i, score in enumerate(scores[0]):
             if score >= self.similarity_threshold:
                 idx = indices[0][i]
-                outcome = self.historical_signatures_df.loc[idx, 'outcome']
+                # Map FAISS index back to DataFrame row
+                # Since we reset_index(drop=True) for sub-dfs, idx corresponds directly to iloc
+                outcome = target_df.iloc[idx]['outcome']
                 if outcome == 'WIN':
                     strong_echoes.append(1)
                 elif outcome == 'LOSS':
@@ -113,7 +179,7 @@ class EchoAnalyzer:
         final_signal = np.sign(sum(strong_echoes))
 
         if final_signal != 0:
-            logger.info(f"EchoSense Signal: {final_signal}. Found {len(strong_echoes)} similar past trades ({strong_echoes.count(1)} WINs, {strong_echoes.count(-1)} LOSSes).")
+            context_str = f"Regime: {regime}" if regime in self.regime_indexes else "Global"
+            logger.info(f"EchoSense ({context_str}): Signal {final_signal}. Found {len(strong_echoes)} similar trades ({strong_echoes.count(1)} W, {strong_echoes.count(-1)} L).")
 
-        logger.debug(f"{__name__}.generate_signal completed. Result: {int(final_signal)}")
         return int(final_signal)
