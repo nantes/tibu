@@ -1,6 +1,22 @@
 # Memoria de Iteraciones
 
-## Última Iteración: 2025-05-20 (3)
+## Última Iteración: 2025-05-20 (4)
+### Tarea elegida: Categorical Parameter Visualization (Dashboard)
+### Razón de elección: Improvement idea from previous iteration to visualize LLM personalities (`risk_analyst_style`), completing the observability of the new Adaptive Strategy features.
+### Cambios realizados:
+- `src/dashboard/charts.py`: Added `create_categorical_scatter_chart` to visualize string parameter evolution using step lines.
+- `src/dashboard/app.py`: Updated "Strategy Parameter Evolution" section to automatically detect and graph categorical parameters.
+- `tests/dashboard/test_charts.py`: Verified existing charts pass.
+- Verified new chart logic via temporary test script.
+### Problemas encontrados:
+- Verification script initially failed due to importing from `src` without `PYTHONPATH` set. Resolved by running with `PYTHONPATH=.`.
+- `ModuleNotFoundError` for pandas/plotly. Resolved by installing dependencies.
+### Ideas para próximas iteraciones:
+- None currently.
+
+---
+
+## Iteración: 2025-05-20 (3)
 ### Tarea elegida: Prompt Optimization (LLM)
 ### Razón de elección: Roadmap item to allow the Meta-Agent to evolve the personality and risk tolerance of its LLM analysts using the existing genetic algorithm.
 ### Cambios realizados:
