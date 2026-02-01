@@ -6,10 +6,12 @@
 ### Cambios realizados:
 - `src/learning/parameter_optimizer.py`: Implementada caché (`self.fitness_cache`) en `optimize` para almacenar resultados de fitness indexados por parámetros ordenados.
 - `tests/learning/test_parameter_optimizer.py`: Añadido test `test_caching_mechanism` que verifica que la función de evaluación no se llama para individuos cacheados.
+- `src/learning/parameter_optimizer.py`: Implementada persistencia de caché en disco (`pickle`) usando hashing de datos y régimen.
+- `tests/learning/test_optimizer_persistence.py`: Añadidos tests para verificar creación, carga e invalidación de caché persistente.
 ### Problemas encontrados:
-- Ninguno significativo. La implementación requirió separar la lógica de envío al executor para verificar la caché primero.
+- El test de carga de caché falló inicialmente porque `generations=0` no ejecutaba el bucle de evolución, causando un error de variable no definida. Se corrigió usando `generations=1`.
 ### Ideas para próximas iteraciones:
-- Implementar persistencia de caché entre sesiones (usando hash de dataframe y régimen) para acelerar optimizaciones futuras si los datos no han cambiado mucho.
+- Implementar limpieza automática de cachés antiguas para no llenar el disco con archivos pickle obsoletos.
 
 ---
 
