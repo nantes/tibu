@@ -52,11 +52,14 @@ class StrategyParameterOptimizer:
             "tp_atr_multiplier": (1.0, 10.0),
             # Logic Switches (0=False, 1=True)
             "use_volatility_filter": (0, 1),
-            "use_abyssal_override": (0, 1),
+            # use_abyssal_override removed, replaced by abyssal_vision_mode
             "use_echo_signal": (0, 1),
             "use_sentiment_frenzy": (0, 1),
             "use_ecosystem_veto": (0, 1),
             "use_timeframe_alignment": (0, 1),
+            # Adaptive Logic Modes
+            "whale_event_reaction": ["evade", "ignore"],
+            "abyssal_vision_mode": ["absolute_override", "booster", "off"],
             # Prompt Optimization (Categorical)
             "risk_analyst_style": ["paranoid", "rational"],
             "growth_analyst_style": ["aggressive", "sustainable"],

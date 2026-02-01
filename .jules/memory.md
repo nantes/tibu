@@ -1,6 +1,21 @@
 # Memoria de Iteraciones
 
 ## Última Iteración: 2026-02-05
+### Tarea elegida: Adaptive Strategy Logic Selection (Whale/Abyssal Modes)
+### Razón de elección: Roadmap / Ambición. Expandir la capacidad del Meta-Agent para evolucionar la *lógica* de decisión (no solo parámetros numéricos) aumenta drásticamente la adaptabilidad del sistema ante regímenes de mercado cambiantes.
+### Cambios realizados:
+- `src/strategies/confluence.py`: Refactorizado para reemplazar interruptores binarios con modos categóricos. Implementado `whale_event_reaction` ('evade', 'ignore') y `abyssal_vision_mode` ('absolute_override', 'booster', 'off').
+- `src/learning/parameter_optimizer.py`: Actualizado el espacio de búsqueda genética para incluir los nuevos parámetros categóricos y eliminar los obsoletos (`use_abyssal_override`).
+- `tests/strategies/test_adaptive_logic.py`: Actualizados tests para verificar los nuevos modos y asegurar compatibilidad hacia atrás con configuraciones antiguas.
+### Problemas encontrados:
+- Ninguno bloqueante. Se aseguró la compatibilidad hacia atrás en `ConfluenceStrategy.__init__` para evitar romper configuraciones existentes que usen `use_abyssal_override`.
+### Ideas para próximas iteraciones:
+- **LLM Logic Suggestion:** Permitir que el Meta-Agent use el LLM para *sugerir* rangos de parámetros o modos lógicos específicos al optimizador genético, en lugar de confiar solo en la mutación aleatoria.
+- **New Modes:** Explorar modos adicionales como `trend_filter_type` (SMA vs EMA vs Off).
+
+---
+
+## Iteración: 2026-02-05
 ### Tarea elegida: Neural Link Chat Integration
 ### Razón de elección: Sincronización Neural / Ambición. El usuario priorizó explícitamente convertir el Neural Link en un "punto de encuentro" bidireccional. Esto aumenta la alineación estratégica y la autonomía percibida del agente.
 ### Cambios realizados:
