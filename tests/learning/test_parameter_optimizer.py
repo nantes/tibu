@@ -174,3 +174,36 @@ def test_adaptive_mutation(mock_backtest_engine):
     assert optimizer_high.current_mutation_rate < 0.5
     # Again, allow for single update in test env
     assert optimizer_high.current_mutation_rate <= 0.45
+
+def test_caching_mechanism(mock_backtest_engine):
+    """
+    Verifies that identical parameters are served from cache and not re-evaluated.
+    """
+    optimizer = StrategyParameterOptimizer(
+        mock_backtest_engine,
+        population_size=2,
+        generations=2,
+        elite_size=2, # Keep both individuals as elites
+        mutation_rate=0.0, # Disable mutation to ensure identical offspring/elites
+        crossover_rate=0.0 # Disable crossover to ensure clones
+    )
+
+    # Patch ProcessPoolExecutor to use ThreadPoolExecutor
+    with patch("concurrent.futures.ProcessPoolExecutor", side_effect=ThreadPoolExecutor):
+        # Mock _evaluate_fitness_isolated to track calls
+        # Return a fixed score
+        with patch.object(optimizer, '_evaluate_fitness_isolated', return_value=10.0) as mock_eval:
+            optimizer.optimize("Uptrend")
+
+            # Explanation:
+            # Gen 0: 2 individuals. Both unknown. 2 calls. Cache has 2 items.
+            # Selection: Elites are the 2 individuals.
+            # Next Population: [Ind1, Ind2] (since elite_size=2).
+            # Gen 1: 2 individuals. Both are in cache. 0 calls.
+            # Gen 2: (loop runs for `generations` times).
+            # Loop range(2) -> 0, 1.
+            # So 2 generations total.
+
+            # Total calls should be exactly 2 (initial evaluation).
+            # Without caching, it would be 2 (Gen 0) + 2 (Gen 1) = 4.
+            assert mock_eval.call_count == 2
