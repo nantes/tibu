@@ -25,6 +25,8 @@ graph TD
         NA[NewsAPI - Hearing]
         ST[Stocktwits - Pulse]
         FG[Fear & Greed Index]
+        GT[Google Trends - Satellite]
+        WA[Whale Alert - Sonar]
     end
 
     subgraph Nervous_System [Core Engine]
@@ -32,6 +34,7 @@ graph TD
         CM[ConfigManager]
         DM[DatabaseManager - SQLite]
         EA[EchoAnalyzer - FAISS Vector Memory]
+        MA[MetaAgent - Dynamic Role Manager]
     end
 
     subgraph Sensory_Cortex [Signal Generation]
@@ -49,6 +52,7 @@ graph TD
         RD[Regime Detector - SMA Filter]
         CS[Confluence Strategy - Weighted Fusion]
         PS[Position Sizer - Risk Management]
+        GA[Genetic Optimizer - Evolutionary Weights]
     end
 
     subgraph Motor_System [Execution]
@@ -75,7 +79,8 @@ graph TD
     MB --> EA
     EA <--> DM
     MB --> DM
-```
+    MB --> MA
+    MA --> GA
 
 ---
 
@@ -227,10 +232,8 @@ ollama pull llama3
 ## 8. Technical Debt & Maintenance
 
 ### ✅ Recent Fixes (Mantenimiento)
-1.  **Strategy Stability Visualization:** Implementada la visualización de la métrica de estabilidad (fitness score) en el Dashboard (`src/dashboard/app.py`). Ahora se puede auditar la robustez de los parámetros optimizados por régimen. `StrategyParameterOptimizer` retorna el score y `MetaAgent` lo persiste en `config.json`.
-2.  **Oracle Dashboard Integration:** Integrado el Tiburon Oracle en el Dashboard de Streamlit (`src/dashboard/app.py`). Ahora incluye una interfaz de chat interactiva que permite interrogar al sistema sobre operaciones recientes, estado del mercado y logs de razonamiento LLM.
-3.  **Tiburon Oracle (Natural Language Query Interface):** Implementado un módulo de consulta (`src/oracle`) y CLI (`ask_oracle.py`) que permite interrogar al sistema sobre su estado y historial utilizando el motor LLM existente con precisión quirúrgica.
-4.  **Command Control via Chat:** Implementada la capacidad de controlar el bot vía comandos de Telegram (`/status`, `/stop`, `/force`, `/ping`) mediante long polling y threading, mejorando la gestión operativa en tiempo real.
+1.  **Tiburon Oracle (Natural Language Query Interface):** Implementado un módulo de consulta (`src/oracle`) y CLI (`ask_oracle.py`) que permite interrogar al sistema sobre su estado y historial utilizando el motor LLM existente con precisión quirúrgica.
+2.  **Command Control via Chat:** Implementada la capacidad de controlar el bot vía comandos de Telegram (`/status`, `/stop`, `/force`, `/ping`) mediante long polling y threading, mejorando la gestión operativa en tiempo real.
 2.  **Cerebro Profundo e Instinto Visual:** Se implementaron los nuevos sentidos `vision` (reconocimiento de patrones geométricos) y `llm` (análisis profundo vía Ollama) inspirados en la visión de IA avanzada para trading (Shark Tank).
 2.  **Aprendizaje Autónomo Reforzado:** El `optimizer.py` ahora calibra automáticamente 10 capas analíticas y posee un umbral de "supervivencia" más agresivo para descartar señales ruidosas.
 3.  **Migración de Base de Datos:** Se añadió lógica de migración automática en `DatabaseManager` para soportar nuevas columnas de señales sin perder datos históricos.
@@ -297,36 +300,12 @@ ollama pull llama3
 60. **Tests de Integración MetaAgent:** Se añadió `test_optimize_strategy_parameters` en `tests/test_meta_agent.py` para verificar el ciclo completo de optimización de parámetros de estrategia, mockeando el motor de backtest y el optimizador para asegurar que los resultados se guardan correctamente en la configuración.
 61. **Tests de Integración Genética:** Se implementó `tests/learning/test_integration_genetic.py` para validar la integración real (sin mocks completos) entre `StrategyParameterOptimizer` y `BacktestEngine`. Esto asegura que el algoritmo genético converge y produce parámetros válidos utilizando datos sintéticos, verificando la estabilidad del bucle de optimización.
 62. **Tiburon Oracle Persona:** Injected "TIBURÓN-01" persona into the Oracle system prompt. The Oracle now responds with a specific personality: accumulation-focused, hates losing money ("money is blood"), and ruthless efficiency, aligning with the "Shark" identity.
-63. **Stability-Adjusted Fitness:** Se implementó una métrica de "estabilidad" en `StrategyParameterOptimizer` utilizando K-Fold Cross-Validation. Ahora, el optimizador penaliza estrategias que muestran alta varianza en sus resultados a través de diferentes periodos de tiempo, favoreciendo la consistencia sobre el retorno bruto. Se actualizó `BacktestEngine` para soportar filtrado por fechas.
-64. **Strategy Stability Alerts (Dashboard):** Se implementó un sistema de alertas visuales en el Dashboard (`src/dashboard/app.py`). Ahora, si la puntuación de estabilidad de una estrategia optimizada cae por debajo de 0.5, se muestra una advertencia crítica ("⚠️ CRITICAL") en la sección "Agent Intelligence", recomendando una re-optimización. La lógica se encapsuló en `src/dashboard/utils.py` para facilitar pruebas unitarias.
-65. **Adaptive Strategy Integration (Loop):** Se integró la llamada a `optimize_strategy_parameters` en el bucle principal de `TiburonBot` (`src/main.py`), permitiendo que el sistema optimice periódicamente sus parámetros técnicos (ej. RSI length). Se actualizó `BacktestEngine` para regenerar automáticamente datos históricos obsoletos (>24h) y se implementó la gestión de intervalos en `MetaAgent` y `ConfigManager`.
-66. **Configurable Timeframe Alignment (Optimization):** Se hicieron configurables los umbrales de RSI (Overbought/Oversold) para la alineación multi-temporal en `ConfluenceStrategy`. Anteriormente estaban hardcoded (70/30). Ahora se pueden optimizar vía `StrategyParameterOptimizer` (Genetic Algorithm) e inyectar dinámicamente tanto en Backtesting como en Ejecución en Vivo. Esto permite que el sistema adapte sus vetos de tendencia secundaria a las condiciones del mercado.
-67. **Visualize Effective Strategy Parameters:** Se actualizó el Dashboard (`src/dashboard/app.py`) para visualizar los parámetros de estrategia *activos* por régimen ("Uptrend", "Downtrend", "Sideways"). Anteriormente solo mostraba parámetros optimizados si existían, dejando invisible la configuración por defecto o mixta. Ahora fusiona valores por defecto del código, configuración base (`config.json`) y overrides optimizados para mostrar la "verdad" de lo que está ejecutando el bot.
-68. **Adaptive Optimization of Risk & Volatility:** Se expandió `StrategyParameterOptimizer` en `src/learning/parameter_optimizer.py` para incluir parámetros de punto flotante: multiplicadores de ATR (`sl_atr_multiplier`, `tp_atr_multiplier`) y umbrales de volatilidad (`volatility_min_threshold`, `volatility_max_threshold`). Se actualizó `BacktestEngine` y `TiburonBot` para permitir la inyección y override dinámico de estos valores desde la configuración optimizada, permitiendo que el bot adapte su gestión de riesgo y filtros de volatilidad a cada régimen de mercado.
-69. **Graphical Parameter Evolution (Observability):** Se implementó la persistencia histórica de parámetros optimizados en `strategy_parameter_history` (`src/database/manager.py`) y su visualización en el Dashboard (`src/dashboard/app.py`). Ahora se muestra un gráfico de líneas con la evolución de cada parámetro (ej. RSI length) y el puntaje de estabilidad a lo largo del tiempo, permitiendo analizar tendencias en la adaptación del bot a los regímenes de mercado.
-71. **Alerting on Parameter Drift (Observability):** Se implementó la detección automática de desviación de parámetros en `MetaAgent`. Si un parámetro optimizado cambia más de un 20% respecto a su valor anterior, el sistema envía automáticamente una alerta de advertencia vía Telegram (`Parameter Drift Detected`), permitiendo al operador humano investigar cambios drásticos en la estrategia del bot.
-72. **Parameter vs PnL Correlation (Observability):** Se añadió al Dashboard (`src/dashboard/app.py`) un gráfico de doble eje para correlacionar la evolución de parámetros de estrategia con el PnL acumulado. Esto permite visualizar el impacto de los cambios adaptativos en la rentabilidad del sistema. Incluye función `get_cumulative_pnl_history` en `src/dashboard/data.py` y tests de integración.
-73. **Event Markers on PnL Charts (Causality):** Se mejoró el gráfico de correlación en el Dashboard (`src/dashboard/app.py`) añadiendo líneas verticales (Event Markers) que indican visualmente cuándo ocurrieron los eventos de optimización. Esto facilita analizar la causalidad entre cambios de parámetros y cambios en la pendiente de la curva de PnL. Se refactorizó la lógica de gráficos a `src/dashboard/charts.py` y se añadieron tests unitarios.
-74. **Annotated Tooltips for Event Markers:** Se mejoró la visualización de la evolución de parámetros en el Dashboard (`src/dashboard/charts.py`). Ahora, al pasar el cursor sobre los marcadores de eventos de optimización, se muestra un tooltip detallado que lista exactamente qué parámetros cambiaron y en qué magnitud (diff), facilitando el análisis de causalidad.
-75. **System Health Monitoring (Observability):** Se implementó un sistema de monitoreo de salud en el Dashboard (`src/dashboard/app.py`) respaldado por la tabla `system_metrics` en la base de datos. Permite visualizar el uso de CPU, Memoria y tiempos de ejecución de ciclos en tiempo real, mejorando la capacidad de diagnóstico de escalabilidad y estabilidad del sistema.
-76. **EchoAnalyzer Efficiency Optimization:** Se refactorizó la lógica en `src/main.py` y `src/broker/position_manager.py` para que la costosa operación de reconstrucción de caché FAISS (`refresh_cache`) solo se ejecute cuando el estado de una operación cambia (PENDING -> WIN/LOSS). Esto elimina el cálculo O(N) * Assets innecesario en cada ciclo, mejorando el rendimiento y la escalabilidad.
-77. **Database Index Optimization:** Se añadieron índices en `src/database/manager.py` para las columnas críticas (`timestamp`, `session_id`, `outcome`, `symbol`) en las tablas `trade_log`, `market_data`, `trade_signatures` y `llm_analysis_logs`. Esto optimiza drásticamente el rendimiento de consultas frecuentes en `EchoAnalyzer` y el Dashboard, reduciendo la latencia O(N) a O(log N) en búsquedas históricas.
-78. **Externalized LLM Prompts:** Se extrajeron los prompts hardcoded de `src/signals/llm_analysis.py` a un archivo de configuración externo `src/config/prompts.json` cargado por `ConfigManager`. Esto desacopla la lógica de negocio de la "personalidad" del agente, facilitando la edición de prompts sin tocar código y pavimentando el camino para que el Meta-Agent optimice prompts dinámicamente ("Adaptive Strategy Selection").
-79. **Adaptive Strategy Selection (Logic Switches):** Expanded `StrategyParameterOptimizer` and `ConfluenceStrategy` to support boolean logic switches (genes). The system can now evolve to enable/disable specific logic blocks (Volatility Filter, Abyssal Override, Echo Signal, etc.) per regime, effectively altering its decision-making architecture.
-80. **Logic Switch Visualization (Dashboard):** Se actualizó el Dashboard (`src/dashboard/app.py` y `src/dashboard/charts.py`) para visualizar la evolución de los interruptores lógicos booleanos (Logic Switches) utilizando un mapa de calor (`px.imshow`). Esto permite monitorear visualmente qué módulos de decisión (ej. Volatility Filter, Echo Signal) están activos o inactivos a lo largo del tiempo, separándolos de los gráficos de parámetros numéricos continuos.
-81. **Prompt Optimization (LLM):** Se expandió el `StrategyParameterOptimizer` para soportar parámetros categóricos (listas) y se actualizó `src/config/prompts.json` con variaciones de prompts (ej. `risk_analyst_paranoid` vs `risk_analyst_rational`). `LLMAnalyzer` ahora selecciona dinámicamente el estilo del prompt basado en la configuración optimizada para el régimen actual, permitiendo que el Meta-Agent evolucione la "personalidad" de sus analistas.
-82. **Categorical Parameter Visualization:** Se implementó `create_categorical_scatter_chart` en `src/dashboard/charts.py` y se actualizó `src/dashboard/app.py` para visualizar la evolución de parámetros no numéricos (como personalidades de LLM) utilizando gráficos escalonados. Esto completa la observabilidad de la optimización de estrategias, permitiendo auditar cambios en `risk_analyst_style` y otros parámetros categóricos.
-83. **Adaptive Mutation Rate (Genetic Algorithm):** Se implementó una lógica de mutación adaptativa en `StrategyParameterOptimizer` (`src/learning/parameter_optimizer.py`). El sistema ahora ajusta dinámicamente la tasa de mutación (entre `min_mutation_rate` y `max_mutation_rate`) basándose en la diversidad de la población (desviación estándar del fitness). Esto previene la convergencia prematura en óptimos locales y mejora la capacidad de exploración cuando la evolución se estanca.
-84. **Mutation Rate Visualization (Dashboard):** Se actualizó el Dashboard (`src/dashboard/app.py` y `src/dashboard/charts.py`) para visualizar la evolución histórica de la tasa de mutación adaptativa utilizada en cada optimización. Para esto, se modificó `StrategyParameterOptimizer` y `MetaAgent` para propagar y persistir el `final_mutation_rate` en la base de datos, completando la observabilidad del algoritmo genético.
-85. **Parallel Strategy Optimization (Performance):** Se implementó la ejecución paralela en `StrategyParameterOptimizer` utilizando `ProcessPoolExecutor`. Ahora la evaluación de fitness de la población genética se realiza utilizando múltiples núcleos de CPU simultáneamente. Se garantizaron entornos aislados (DB y Wallet temporales) para cada simulación mediante mejoras en `BacktestEngine` y `SimulationBroker`, previniendo condiciones de carrera y corrupcion de datos.
-86. **Parameter Optimization Caching (Efficiency):** Se implementó memoization en `StrategyParameterOptimizer` para almacenar en caché los puntajes de fitness de combinaciones de parámetros ya evaluadas. Esto evita la re-ejecución costosa de backtests para individuos duplicados o élites que persisten entre generaciones, reduciendo significativamente el tiempo de computación en fases avanzadas de la evolución genética.
-87. **Persistent Fitness Cache (Self-Learning):** Se implementó la persistencia de la caché de fitness en disco (`data/cache/optimizer_fitness_*.pkl`). El optimizador ahora calcula una firma única (hash) basada en el régimen de mercado y los datos históricos (longitud y fechas) para cargar resultados previos. Esto permite que el sistema "recuerde" evaluaciones pasadas entre reinicios, acelerando drásticamente la re-optimización cuando los datos no han cambiado.
 
 ### 🛠️ Technical Debt
-*   *None currently identified.*
+*   **Legacy Data in Market Data:** (Resuelto) Se implementó el script de backfill.
 
 ### 🚀 Future Roadmap (Profitability Improvements)
-*   *None currently identified.*
+*   **Adaptive Strategy Selection (Logic):** Expandir el Meta-Agent para que pueda sugerir cambios en la lógica de decisión, no solo parámetros y pesos.
 
 ---
 
