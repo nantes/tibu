@@ -138,7 +138,8 @@ def _create_tables(conn):
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             timestamp INTEGER NOT NULL,
             content TEXT NOT NULL,
-            source TEXT DEFAULT 'NEURAL_LINK'
+            source TEXT DEFAULT 'NEURAL_LINK',
+            is_pinned INTEGER DEFAULT 0
         )
     """)
 
@@ -146,7 +147,8 @@ def _create_tables(conn):
     for table, columns in {
         "trade_log": ["echo", "ecosystem", "vision", "llm", "whale_alert", "symbol", "session_id", "exit_price", "pnl_percent"],
         "trade_signatures": ["echo_signal", "ecosystem_signal", "vision_signal", "llm_signal", "whale_alert_signal"],
-        "market_data": ["whale_tx_100k", "whale_tx_1m", "fear_greed_index"]
+        "market_data": ["whale_tx_100k", "whale_tx_1m", "fear_greed_index"],
+        "neural_memory": ["is_pinned"]
     }.items():
         for col in columns:
             try:
@@ -435,42 +437,65 @@ def save_system_metrics(cpu_percent: float, memory_mb: float, context: str, exec
         logger.error(f"Error saving system metrics: {e}")
 
 
-def save_neural_memory(content: str, source: str = "NEURAL_LINK", db_file: str = DB_FILE):
+def save_neural_memory(content: str, source: str = "NEURAL_LINK", is_pinned: bool = False, db_file: str = DB_FILE):
     """
     Saves a new thought or instruction to the Neural Memory stream.
     """
     logger.debug(f"Executing {__name__}.save_neural_memory...")
     timestamp = int(time.time())
+    pinned_val = 1 if is_pinned else 0
     try:
         with sqlite3.connect(db_file) as conn:
             cursor = conn.cursor()
             cursor.execute("""
-                INSERT INTO neural_memory (timestamp, content, source)
-                VALUES (?, ?, ?)
-            """, (timestamp, content, source))
+                INSERT INTO neural_memory (timestamp, content, source, is_pinned)
+                VALUES (?, ?, ?, ?)
+            """, (timestamp, content, source, pinned_val))
             conn.commit()
-            logger.info("🧠 Neural Memory Saved: New thought persisted.")
+            logger.info(f"🧠 Neural Memory Saved (Pinned={is_pinned}): New thought persisted.")
     except Exception as e:
         logger.error(f"Error saving neural memory: {e}")
 
 
 def get_recent_neural_memories(limit: int = 5, db_file: str = DB_FILE) -> list:
     """
-    Retrieves the most recent memories from the stream.
-    Returns a list of dictionaries: [{'timestamp': int, 'content': str, 'source': str}]
+    Retrieves the most recent memories from the stream, ensuring pinned memories are always included.
+    Strategy:
+    1. Fetch all pinned memories.
+    2. Fetch top N unpinned memories (recent).
+    3. Merge and sort by timestamp.
     """
     try:
         with sqlite3.connect(db_file) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
+
+            # Fetch Pinned
             cursor.execute("""
-                SELECT timestamp, content, source
+                SELECT timestamp, content, source, is_pinned
                 FROM neural_memory
+                WHERE is_pinned = 1
+                ORDER BY timestamp ASC
+            """)
+            pinned_rows = [dict(row) for row in cursor.fetchall()]
+
+            # Fetch Recent Unpinned (Handle NULLs from migration)
+            cursor.execute("""
+                SELECT timestamp, content, source, is_pinned
+                FROM neural_memory
+                WHERE (is_pinned = 0 OR is_pinned IS NULL)
                 ORDER BY timestamp DESC
                 LIMIT ?
             """, (limit,))
-            rows = cursor.fetchall()
-            return [dict(row) for row in rows]
+            recent_rows = [dict(row) for row in cursor.fetchall()]
+
+            # Combine
+            all_memories = pinned_rows + recent_rows
+
+            # Sort chronologically (Oldest first for context flow)
+            all_memories.sort(key=lambda x: x['timestamp'])
+
+            return all_memories
     except Exception as e:
         logger.error(f"Error retrieving neural memories: {e}")
         return []
