@@ -224,47 +224,47 @@ class LLMAnalyzer:
         self.neural_link_path = "NEURAL_LINK.md"
         logger.info(f"LLMAnalyzer initialized with provider: {self.provider_type}, model: {self.model}, mode: {self.reasoning_mode}")
 
+    def save_thought(self, content: str, source: str = "NEURAL_LINK", is_pinned: bool = False):
+        """
+        Persists a specific thought or instruction to the Neural Memory.
+        """
+        db_path = self.config_manager.get_database_path()
+        try:
+            save_neural_memory(content, source=source, is_pinned=is_pinned, db_file=db_path)
+            logger.info(f"🧠 Neural Link: Thought saved (Pinned={is_pinned})")
+        except Exception as e:
+            logger.error(f"Error saving thought to Neural Link: {e}")
+
     def _get_neural_link_context(self) -> str:
         """
-        Reads the Neural Link (NEURAL_LINK.md) to get the user's current vibes/instructions.
-        Implements a Memory Stream that persists new thoughts to the database.
+        Retrieves the Neural Link context from the database (Memory Stream).
+        Includes both pinned "Core Memories" and the recent stream.
         """
         db_path = self.config_manager.get_database_path()
 
         try:
-            # 1. Read the current file content
-            current_file_content = ""
-            if os.path.exists(self.neural_link_path):
-                with open(self.neural_link_path, 'r', encoding='utf-8') as f:
-                    current_file_content = f.read().strip()
+            # Retrieve the memory stream history (Pinned + Recent)
+            # Logic handled in DB manager: returns sorted by timestamp ASC
+            memories = get_recent_neural_memories(limit=5, db_file=db_path)
 
-            # 2. Check against the latest memory in DB
-            latest_memory = get_latest_neural_memory(db_file=db_path)
-            latest_db_content = latest_memory['content'] if latest_memory else ""
-
-            # 3. If content is new and not empty, save it
-            # We strip whitespace to avoid false positives on empty lines
-            if current_file_content and current_file_content != latest_db_content:
-                save_neural_memory(current_file_content, db_file=db_path)
-                logger.info("🧠 NEURAL LINK: New thought ingested into Memory Stream.")
-
-            # 4. Retrieve the memory stream history (Context Window)
-            recent_memories = get_recent_neural_memories(limit=5, db_file=db_path)
-
-            if not recent_memories:
+            if not memories:
                 return "No human intuition provided yet."
 
-            # 5. Format the context for the LLM
-            # We present them in chronological order (oldest first) so the LLM follows the narrative
+            # Format the context for the LLM
             context_lines = []
-            for mem in reversed(recent_memories):
+            for mem in memories:
                 ts = time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(mem['timestamp']))
-                context_lines.append(f"[{ts}] USER: {mem['content']}")
+                prefix = "[PINNED] " if mem.get('is_pinned') else ""
+                source_label = "USER" # Default
+                if mem.get('source') == "NEURAL_LINK_BOT":
+                    source_label = "TIBURON"
+
+                context_lines.append(f"{prefix}[{ts}] {source_label}: {mem['content']}")
 
             return "\n\n".join(context_lines)
 
         except Exception as e:
-            logger.warning(f"Failed to process NEURAL_LINK.md: {e}")
+            logger.warning(f"Failed to retrieve Neural Link context: {e}")
             return "Error reading human intuition."
 
     def _initialize_provider(self, provider_type: str, model: str, config: dict) -> LLMProvider:

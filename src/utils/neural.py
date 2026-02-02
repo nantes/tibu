@@ -59,9 +59,19 @@ def process_neural_link(llm_analyzer, filepath: str = "NEURAL_LINK.md", context_
 
         logger.info(f"🧠 NEURAL LINK: User input detected ('{user_message[:30]}...'). Generating response...")
 
+        # Analyze for Core Memory keywords
+        keywords = ["remember this", "recordar esto", "priority", "prioridad", "importante", "important", "memoria", "memory"]
+        is_pinned = any(k in user_message.lower() for k in keywords)
+
+        # Save User Message to DB (Hippocampus)
+        llm_analyzer.save_thought(user_message, source="NEURAL_LINK_USER", is_pinned=is_pinned)
+
         # Generate Response
         context_summary = str(context_data) if context_data else "Estado: ACTIVO"
         response = llm_analyzer.generate_neural_response(user_message, context_summary)
+
+        # Save Bot Response to DB
+        llm_analyzer.save_thought(response, source="NEURAL_LINK_BOT", is_pinned=False)
 
         timestamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
         formatted_response = f"\n\n> **TIBURÓN:** {response}\n> *{timestamp}*\n"
