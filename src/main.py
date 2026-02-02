@@ -53,7 +53,7 @@ from src.risk.position_sizer import calculate_position_size
 from src.broker.position_manager import check_and_update_trades
 from src.learning.meta_agent import MetaAgent
 from src.trade_recorder.recorder import record_trade
-from src.trade_recorder.performance_analyzer import analyze_performance
+from src.trade_recorder.performance_analyzer import analyze_performance, update_kpi_file
 from src.market_regime.detector import detect_market_regime
 from src.utils.performance_monitor import PerformanceMonitor
 from src.notification.telegram_bot import TelegramBot
@@ -794,7 +794,8 @@ class TiburonBot:
                                 continue
 
                         # Run global tasks after all assets are processed (only if circuit breaker didn't trigger)
-                        analyze_performance()
+                        performance_metrics = analyze_performance()
+                        update_kpi_file(performance_metrics)
                         self.meta_agent.optimize_strategy()
                         self.meta_agent.optimize_roles()
 
