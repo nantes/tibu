@@ -53,7 +53,7 @@ def detect_double_top_bottom(peaks, valleys, tolerance=0.01):
 
     return signal
 
-def detect_head_and_shoulders(peaks, valleys, tolerance=0.02):
+def detect_head_and_shoulders(peaks, valleys, tolerance=0.01):
     """
     Detects Head and Shoulders (H&S) or Inverse H&S.
     H&S: Shoulder1 < Head > Shoulder2
@@ -122,7 +122,7 @@ def detect_triangles(peaks, valleys, lookback=5):
 
     return 0
 
-def get_vision_signal(context) -> int:
+def get_vision_signal(context, window: int = 5, tolerance: float = 0.01) -> int:
     """
     Analyzes the 'visual' patterns of the price chart.
     Returns: 1 (Bullish), -1 (Bearish), 0 (Neutral)
@@ -133,13 +133,13 @@ def get_vision_signal(context) -> int:
             return 0
 
         close = df['close']
-        peaks, valleys = find_extrema(close, window=5)
+        peaks, valleys = find_extrema(close, window=window)
 
         # We combine signals. Priorities can be set.
-        hs_signal = detect_head_and_shoulders(peaks, valleys)
-        dtb_signal = detect_double_top_bottom(peaks, valleys)
+        hs_signal = detect_head_and_shoulders(peaks, valleys, tolerance=tolerance)
+        dtb_signal = detect_double_top_bottom(peaks, valleys, tolerance=tolerance)
 
-        tri_signal = detect_triangles(peaks, valleys)
+        tri_signal = detect_triangles(peaks, valleys, lookback=window)
 
         # Confluence of vision signals
         if hs_signal != 0:

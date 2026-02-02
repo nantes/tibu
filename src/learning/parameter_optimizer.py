@@ -65,7 +65,10 @@ class StrategyParameterOptimizer:
             "growth_analyst_style": ["aggressive", "sustainable"],
             # Whale Strategy Parameters
             "whale_shadow_threshold": (2.0, 5.0),
-            "whale_volatility_sensitivity": (0.1, 1.0)
+            "whale_volatility_sensitivity": (0.1, 1.0),
+            # Vision Sense Parameters
+            "vision_window": (3, 10),
+            "vision_tolerance": (0.005, 0.05)
         }
 
     def optimize(self, regime: str, suggestions: Dict[str, Any] = None) -> Tuple[Dict[str, Any], float, Dict[str, Any]]:
