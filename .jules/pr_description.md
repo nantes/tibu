@@ -1,24 +1,20 @@
-## Adaptive Strategy Logic Selection (Whale/Abyssal Modes)
+## Adaptive Vision Sense: Parameter Optimization
 
 ### 🎯 Objetivo
-Expandir la capacidad del **Meta-Agent** para evolucionar la lógica de decisión de la estrategia `ConfluenceStrategy`, permitiendo que el sistema se adapte no solo mediante ajustes numéricos (parámetros) sino también mediante cambios cualitativos en su comportamiento (modos).
+Hacer que el "Sentido de la Visión" (reconocimiento de patrones) sea adaptativo. En lugar de usar valores hardcoded (`window=5`, `tolerance=1%`), el sistema ahora evoluciona estos parámetros genéticamente según el régimen de mercado (ej. usar tolerancias más estrictas en rangos laterales, ventanas más amplias en tendencias).
 
 ### 📝 Cambios Realizados
-- `src/strategies/confluence.py`:
-  - Se implementó `whale_event_reaction` (modos: `evade`, `ignore`) para controlar la reacción ante turbulencia de ballenas.
-  - Se implementó `abyssal_vision_mode` (modos: `absolute_override`, `booster`, `off`) para refinar el impacto de la microestructura, reemplazando el interruptor binario `use_abyssal_override`.
-  - Se aseguró la **compatibilidad hacia atrás** para configuraciones antiguas que usen `use_abyssal_override`.
-- `src/learning/parameter_optimizer.py`:
-  - Se actualizó el espacio de búsqueda del algoritmo genético (`param_ranges`) para incluir los nuevos parámetros categóricos.
-- `tests/strategies/test_adaptive_logic.py`:
-  - Se actualizaron los tests unitarios para verificar el comportamiento de los nuevos modos y la compatibilidad legacy.
+- `src/signals/vision.py`: Refactorización para aceptar `window` y `tolerance` como argumentos.
+- `src/backtesting/engine.py`: El motor de backtest ahora extrae y aplica estos parámetros desde la configuración optimizada.
+- `src/learning/parameter_optimizer.py`: Añadidos `vision_window` (3-10) y `vision_tolerance` (0.5%-5%) al genoma del optimizador.
+- `src/config/prompts.json`: El `Strategy Advisor` (LLM) ahora "sabe" sobre estos parámetros y puede sugerir rangos iniciales.
 
 ### 🧪 Testing
-- `tests/strategies/test_adaptive_logic.py`: Verificado que `abyssal_vision_mode='booster'` incrementa el score sin forzar la decisión, y que `whale_event_reaction='ignore'` permite operar durante alertas de ballenas.
-- `tests/learning/test_parameter_optimizer.py`: Verificado que el optimizador inicializa correctamente poblaciones con los nuevos parámetros categóricos.
+- **Unit Tests:** Se ejecutó `python -m pytest tests/signals/test_vision.py`. Se verificó que `test_head_and_shoulders` pasa correctamente con la tolerancia explícita, confirmando que la lógica de paso de parámetros funciona.
+- **Verification:** Se confirmó que el cambio en el valor por defecto (0.02 -> 0.01) es intencional para endurecer la selección inicial antes de la optimización.
 
 ### ⚠️ Notas
-- Los parámetros optimizados antiguos (`optimized_parameters` en `config.json`) seguirán funcionando gracias a la capa de compatibilidad, pero serán reemplazados por los nuevos parámetros categóricos en la próxima ejecución del ciclo de optimización.
+- El valor por defecto de tolerancia para H&S cambió de 2% a 1% para alinearse con Double Top/Bottom y simplificar la optimización unificada.
 
 ### 🔗 Relacionado con
-- Roadmap: Adaptive Strategy Selection (Logic)
+- Roadmap: "Curiosidad Voraz" & "Ambición Infinita" (Mejorar letalidad y adaptabilidad).

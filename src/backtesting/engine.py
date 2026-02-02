@@ -390,7 +390,9 @@ class BacktestEngine:
                 else:
                      signals['whale_alert'] = 0
 
-            signals['vision'] = get_vision_signal(context)
+            vision_window = params.get('vision_window', 5)
+            vision_tolerance = params.get('vision_tolerance', 0.01)
+            signals['vision'] = get_vision_signal(context, window=int(vision_window), tolerance=float(vision_tolerance))
             signals['llm'] = 1 if llm_mock.get_llm_signal({"technical_signal": signals['technical'], "sentiment_score": sent_val})['decision'] == 'LONG' else 0
             signals['fear_greed'] = get_fear_greed_signal(current_row.get('fear_greed', 50))
 
