@@ -1,5 +1,23 @@
 # Memoria de Iteraciones
 
+## Iteración: 2026-02-06
+### Tarea elegida: Adaptive Vision Sense (Parameter Optimization)
+### Razón de elección: Roadmap / Curiosidad Voraz / Ambición. Mejorar la capacidad del bot para detectar patrones visuales adaptándose a la volatilidad y ruido del mercado mediante optimización evolutiva.
+### Cambios realizados:
+- `src/signals/vision.py`: Actualizado `get_vision_signal` y funciones de detección (`detect_head_and_shoulders`, `detect_double_top_bottom`) para aceptar `window` y `tolerance` dinámicos.
+- `src/backtesting/engine.py`: Integrada la inyección de `vision_window` y `vision_tolerance` desde los parámetros optimizados.
+- `src/learning/parameter_optimizer.py`: Añadidos los nuevos parámetros al espacio de búsqueda genética.
+- `src/config/prompts.json`: Actualizado el prompt `strategy_advisor` para que el LLM sugiera rangos para estos nuevos parámetros.
+- `tests/signals/test_vision.py`: Actualizados tests para reflejar la tolerancia por defecto más estricta (0.01) y verificar el paso de parámetros.
+### Problemas encontrados:
+- El test `test_head_and_shoulders` falló al cambiar el default de `tolerance` de 0.02 a 0.01. Se corrigió explícitamente pasando `tolerance=0.02` en el test para validar la lógica sin cambiar los datos de prueba.
+- Falta de librerías (`pytest`, `pandas`, `numpy`) en el entorno de ejecución, resuelto instalándolas.
+### Ideas para próximas iteraciones:
+- **Expanded Vision Patterns:** Implementar detección de patrones más complejos como Cuñas (Wedges) o Banderas (Flags).
+- **Dynamic Time Warping:** Investigar si DTW puede mejorar la detección de patrones en series temporales ruidosas.
+
+---
+
 ## Última Iteración: 2026-02-05
 ### Tarea elegida: Adaptive Strategy Logic Selection (Whale/Abyssal Modes)
 ### Razón de elección: Roadmap / Ambición. Expandir la capacidad del Meta-Agent para evolucionar la *lógica* de decisión (no solo parámetros numéricos) aumenta drásticamente la adaptabilidad del sistema ante regímenes de mercado cambiantes.

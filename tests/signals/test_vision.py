@@ -95,7 +95,9 @@ class TestVisionSense(unittest.TestCase):
         valleys = []
 
         from src.signals.vision import detect_head_and_shoulders
-        signal = detect_head_and_shoulders(peaks, valleys)
+        # 1/90 = 0.011, which is > 0.01 default tolerance.
+        # So we must pass tolerance=0.02 to pass.
+        signal = detect_head_and_shoulders(peaks, valleys, tolerance=0.02)
         self.assertEqual(signal, -1)
 
 if __name__ == '__main__':
