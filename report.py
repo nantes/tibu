@@ -3,7 +3,7 @@ import pandas as pd
 
 DB_FILE = "data/tiburon_lair.db"
 
-from src.trade_recorder.performance_analyzer import analyze_performance
+from src.trade_recorder.performance_analyzer import analyze_performance, update_kpi_file
 
 def generate_report():
     """
@@ -32,6 +32,10 @@ def generate_report():
 
         # Integración de KPIs reales
         performance = analyze_performance(DB_FILE)
+
+        # Persistir KPIs en archivo
+        update_kpi_file(performance)
+        print("(KPI.md actualizado automáticamente)")
 
         print("\nAnálisis de Resultados (KPIs):")
         if performance['total_trades'] > 0:
