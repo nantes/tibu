@@ -158,7 +158,7 @@ class TiburonOracle:
         try:
             # We use _call_llm which expects JSON back
             response = self.llm_analyzer._call_llm(prompt)
-            return response.get("answer", "Error: The Oracle spoke, but the message was unclear (Missing 'answer' key).")
+            return response.get("answer", response.get("reasoning", response.get("decision", str(response))))
         except Exception as e:
             logger.error(f"Error asking Oracle: {e}")
             return f"Error: The Oracle is silent. ({e})"

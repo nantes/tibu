@@ -32,9 +32,16 @@ class TestPerformanceAnalyzer(unittest.TestCase):
 
     def tearDown(self):
         """Remove the temporary database directory."""
+        import logging
+        import time
+        import shutil
+        logging.shutdown()
+        time.sleep(0.1)
         if os.path.exists(self.test_dir):
-            import shutil
-            shutil.rmtree(self.test_dir)
+            try:
+                shutil.rmtree(self.test_dir)
+            except Exception:
+                pass
 
     def test_analyze_performance_with_data(self):
         """Test performance analysis with a populated database."""

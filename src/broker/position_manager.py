@@ -127,23 +127,39 @@ def check_and_update_trades(current_price: float, config_manager: ConfigManager,
                     logger.warning(f"Skipping trade {trade['trade_id']} due to invalid entry price: {entry_price}")
                     continue
 
-                pnl_percent = ((current_price - entry_price) / entry_price)
+                # --- OUTCOME DETERMINATION ---
                 outcome = 'PENDING'
-
-                if trade['decision'] == 'LONG':
-                    if pnl_percent >= take_profit_pct:
-                        outcome = 'WIN'
-                    elif pnl_percent <= -stop_loss_pct:
-                        outcome = 'LOSS'
-                elif trade['decision'] == 'SHORT':
-                    if -pnl_percent >= take_profit_pct:
-                        outcome = 'WIN'
-                    elif -pnl_percent <= -stop_loss_pct:
-                        outcome = 'LOSS'
+                
+                # Priority 1: Trade-specific SL/TP prices (Dynamic Risk / ATR)
+                try:
+                    specific_sl = trade['stop_loss']
+                    specific_tp = trade['take_profit']
+                except (IndexError, KeyError):
+                    specific_sl = None
+                    specific_tp = None
+                
+                if specific_sl and specific_tp and specific_sl > 0 and specific_tp > 0:
+                    if trade['decision'] == 'LONG':
+                        if current_price >= specific_tp: outcome = 'WIN'
+                        elif current_price <= specific_sl: outcome = 'LOSS'
+                    elif trade['decision'] == 'SHORT':
+                        if current_price <= specific_tp: outcome = 'WIN'
+                        elif current_price >= specific_sl: outcome = 'LOSS'
+                
+                # Priority 2: Global fixed percentages (Legacy Fallback)
+                if outcome == 'PENDING':
+                    pnl_percent = ((current_price - entry_price) / entry_price)
+                    if trade['decision'] == 'LONG':
+                        if pnl_percent >= take_profit_pct: outcome = 'WIN'
+                        elif pnl_percent <= -stop_loss_pct: outcome = 'LOSS'
+                    elif trade['decision'] == 'SHORT':
+                        if -pnl_percent >= take_profit_pct: outcome = 'WIN'
+                        elif -pnl_percent <= -stop_loss_pct: outcome = 'LOSS'
 
                 if outcome != 'PENDING':
                     # Calculate realized PnL correctly based on direction
-                    realized_pnl = pnl_percent if trade['decision'] == 'LONG' else -pnl_percent
+                    pnl_percent_actual = ((current_price - entry_price) / entry_price)
+                    realized_pnl = pnl_percent_actual if trade['decision'] == 'LONG' else -pnl_percent_actual
 
                     logger.info(f"Trade {trade['trade_id']} outcome determined: {outcome}. PnL: {realized_pnl:.2%}. Updating log.")
                     # This function now correctly handles updating the DB and creating the signature

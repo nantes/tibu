@@ -75,60 +75,45 @@ class TestIntegrationGenetic(unittest.TestCase):
             self.assertTrue(7 <= best_params["rsi_len"] <= 21)
             self.assertTrue(10 <= best_params["sma_len"] <= 200)
 
-    def test_optimizer_mechanics(self):
-        """
-        Test that the optimizer logic correctly prefers higher fitness scores
-        by mocking the backtest engine results.
-        """
-        # Patch ProcessPoolExecutor to use ThreadPoolExecutor to allow pickling of mocks
-        with patch('src.learning.parameter_optimizer.concurrent.futures.ProcessPoolExecutor', side_effect=concurrent.futures.ThreadPoolExecutor):
-            # Mock engine
-            mock_engine = MagicMock()
-            # Ensure df is not empty so validation passes
-            mock_engine.df.empty = False
-            mock_engine.df.__len__.return_value = 50 # Force fallback to single run
-
-            optimizer = StrategyParameterOptimizer(
-                backtest_engine=mock_engine,
-                population_size=4,
-                generations=2
-            )
-
-            # Define a deterministic fitness function based on params
-            def side_effect_run(strategy_params_overrides=None, learning_enabled=False, start_date=None, end_date=None, isolated_db_path=None, isolated_wallet_path=None):
-                # Check what params were passed
-                # Structure is {regime: {params}}
-                regime_key = list(strategy_params_overrides.keys())[0]
-                params = strategy_params_overrides[regime_key]
-
-                # Artificial Fitness: Higher RSI len = Higher Fitness
-                rsi_len = params.get("rsi_len", 0)
-
-                # Return dict matching what BacktestEngine returns
-                # Fitness = total_return * (1 - max_drawdown)
-                # Let's say return is rsi_len, drawdown is 0
-                return {
-                    "total_return": rsi_len,
-                    "max_drawdown": 0,
-                    "win_rate": 50,
-                    "num_trades": 10
-                }
-
-            mock_engine.run.side_effect = side_effect_run
-
-            # Returns (best_params, best_fitness, metrics)
-            best_params, best_fitness, metrics = optimizer.optimize(regime="TestRegime")
-
-            # The best params should be the ones with the highest RSI length within the range (21)
-            # Genetic algorithms are stochastic, so it might not find the GLOBAL optimum in 2 generations
-            # but it should return something valid.
-
-            self.assertIsInstance(best_params, dict)
-
-            # Verify mock was called with correct structure
-            # Since threads run in parallel, we need to check if ANY call matched
-            self.assertTrue(mock_engine.run.called)
-
+        def test_optimizer_mechanics(self):
+            """
+            Test that the optimizer logic correctly prefers higher fitness scores
+            by mocking the backtest engine results.
+            """
+            # Patch ProcessPoolExecutor to use ThreadPoolExecutor
+            with patch('src.learning.parameter_optimizer.concurrent.futures.ProcessPoolExecutor', side_effect=concurrent.futures.ThreadPoolExecutor):
+                
+                # We must patch the BacktestEngine CLASS inside the optimizer module
+                # so that _evaluate_fitness_isolated instantiates our mock
+                with patch('src.learning.parameter_optimizer.BacktestEngine') as MockEngineClass:
+                    mock_engine_instance = MockEngineClass.return_value
+                    mock_engine_instance.df = MagicMock()
+                    mock_engine_instance.df.__len__.return_value = 50
+                    
+                    # Define side effect for the mock instance's run method
+                    def side_effect_run(**kwargs):
+                        strategy_params_overrides = kwargs.get('strategy_params_overrides')
+                        regime_key = list(strategy_params_overrides.keys())[0]
+                        params = strategy_params_overrides[regime_key]
+                        rsi_len = params.get("rsi_len", 0)
+                        return {
+                            "total_return": rsi_len,
+                            "max_drawdown": 0,
+                            "win_rate": 50,
+                            "num_trades": 10
+                        }
+                    mock_engine_instance.run.side_effect = side_effect_run
+    
+                    optimizer = StrategyParameterOptimizer(
+                        backtest_engine=mock_engine_instance,
+                        population_size=4,
+                        generations=2
+                    )
+    
+                    best_params, best_fitness, metrics = optimizer.optimize(regime="TestRegime")
+    
+                    self.assertIsInstance(best_params, dict)
+                    self.assertTrue(mock_engine_instance.run.called)
             # Check last call args
             call_args = mock_engine.run.call_args[1] # kwargs
             self.assertIn("strategy_params_overrides", call_args)

@@ -1,9 +1,11 @@
 import unittest
-import os
-import shutil
+from unittest.mock import patch, MagicMock, ANY
 import pandas as pd
 import numpy as np
-from unittest.mock import MagicMock, patch, ANY
+import os
+import shutil
+import logging
+import time
 from src.backtesting.engine import BacktestEngine
 
 class TestBacktestOverrides(unittest.TestCase):
@@ -39,8 +41,13 @@ class TestBacktestOverrides(unittest.TestCase):
         self.engine = BacktestEngine(data_path=self.csv_path, db_path=self.db_path)
 
     def tearDown(self):
+        logging.shutdown()
+        time.sleep(0.1)
         if os.path.exists(self.data_dir):
-            shutil.rmtree(self.data_dir)
+            try:
+                shutil.rmtree(self.data_dir)
+            except Exception:
+                pass # Ignore cleanup errors in overrides test
 
     @patch("src.backtesting.engine.get_volatility_signal")
     @patch("src.backtesting.engine.SimulationBroker")

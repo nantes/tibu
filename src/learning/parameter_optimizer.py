@@ -16,6 +16,113 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+def _evaluate_fitness_isolated(params: Dict[str, Any], data_path: str, regime: str, n_folds: int, stability_penalty: float) -> float:
+    """
+    Standalone wrapper to run fitness evaluation in isolation (temp directory).
+    This function is designed to be run in a separate process and must NOT rely on 'self'.
+    It re-instantiates BacktestEngine to avoid pickling issues with DB connections.
+    """
+    # Import locally to avoid circular imports during pickling reconstruction if needed
+    from src.backtesting.engine import BacktestEngine
+    import tempfile
+    import shutil
+    import os
+
+    temp_dir = tempfile.mkdtemp()
+    try:
+        temp_db_path = os.path.join(temp_dir, "temp_backtest.db")
+        temp_wallet_path = os.path.join(temp_dir, "temp_wallet.json")
+
+        # Initialize DB Schema (empty tables)
+        initialize_database(temp_db_path)
+
+        # Re-create engine instance for this process
+        # We assume data_path exists and is valid.
+        engine = BacktestEngine(data_path=data_path, db_path=temp_db_path)
+        
+        # --- LOGIC COPIED FROM _evaluate_fitness to avoid self dependency ---
+        df = engine.df
+        if df is None or df.empty:
+            return -float('inf')
+
+        total_rows = len(df)
+        # Check sufficient data
+        if total_rows < 100 or n_folds <= 1:
+            # Run single backtest
+            overrides = {regime: params} if regime else params
+            results = engine.run(
+                strategy_params_overrides=overrides,
+                learning_enabled=False,
+                start_date=None,
+                end_date=None,
+                isolated_db_path=temp_db_path,
+                isolated_wallet_path=temp_wallet_path
+            )
+            if not results: return -float('inf')
+            
+            total_return = results.get('total_return', 0)
+            max_drawdown = results.get('max_drawdown', 0) / 100.0
+            
+            if total_return < 0:
+                return total_return * (1 + max_drawdown)
+            return total_return * (1 - max_drawdown)
+
+        # K-Fold Cross Validation
+        scores = []
+        start_time = df.index.min()
+        end_time = df.index.max()
+        total_duration = end_time - start_time
+        fold_duration = total_duration / n_folds
+
+        for i in range(n_folds):
+            fold_start = start_time + (fold_duration * i)
+            fold_end = start_time + (fold_duration * (i + 1))
+            if i == n_folds - 1:
+                fold_end = end_time
+
+            overrides = {regime: params} if regime else params
+            results = engine.run(
+                strategy_params_overrides=overrides,
+                learning_enabled=False,
+                start_date=fold_start,
+                end_date=fold_end,
+                isolated_db_path=temp_db_path,
+                isolated_wallet_path=temp_wallet_path
+            )
+            
+            if not results:
+                continue
+
+            total_return = results.get('total_return', 0)
+            max_drawdown = results.get('max_drawdown', 0) / 100.0
+
+            if total_return < 0:
+                fold_score = total_return * (1 + max_drawdown)
+            else:
+                fold_score = total_return * (1 - max_drawdown)
+            
+            scores.append(fold_score)
+
+        if not scores:
+            return -float('inf')
+
+        mean_score = sum(scores) / len(scores)
+        std_dev = 0
+        if len(scores) > 1:
+            variance = sum((x - mean_score) ** 2 for x in scores) / (len(scores) - 1)
+            std_dev = variance ** 0.5
+
+        # Stability Adjusted Fitness
+        fitness = mean_score - (std_dev * stability_penalty)
+        return fitness
+
+    except Exception as e:
+        logger.error(f"Failed in _evaluate_fitness_isolated: {e}", exc_info=True)
+        return -float('inf')
+    finally:
+        shutil.rmtree(temp_dir, ignore_errors=True)
+
+
 class StrategyParameterOptimizer:
     """
     Optimizes strategy parameters (like rsi_len, sma_len) using a Genetic Algorithm
@@ -52,7 +159,6 @@ class StrategyParameterOptimizer:
             "tp_atr_multiplier": (1.0, 10.0),
             # Logic Switches (0=False, 1=True)
             "use_volatility_filter": (0, 1),
-            # use_abyssal_override removed, replaced by abyssal_vision_mode
             "use_echo_signal": (0, 1),
             "use_sentiment_frenzy": (0, 1),
             "use_ecosystem_veto": (0, 1),
@@ -101,6 +207,10 @@ class StrategyParameterOptimizer:
         # We limit workers to avoid excessive memory usage if population/df is huge
         max_workers = os.cpu_count() or 1
 
+        # Prepare arguments for the worker function
+        # We pass data_path string so the worker can reload data cleanly.
+        data_path = self.backtest_engine.data_path
+
         with concurrent.futures.ProcessPoolExecutor(max_workers=max_workers) as executor:
             for generation in range(self.generations):
                 logger.info(f"Generation {generation+1}/{self.generations} | Mutation Rate: {self.current_mutation_rate:.2f}")
@@ -116,8 +226,15 @@ class StrategyParameterOptimizer:
                         # Cache Hit
                         fitness_scores.append((self.fitness_cache[ind_key], ind))
                     else:
-                        # Cache Miss - Submit to executor
-                        future = executor.submit(self._evaluate_fitness_isolated, ind)
+                        # Cache Miss - Submit to executor using standalone function
+                        future = executor.submit(
+                            _evaluate_fitness_isolated, 
+                            params=ind, 
+                            data_path=data_path, 
+                            regime=self.current_regime, 
+                            n_folds=self.n_folds, 
+                            stability_penalty=self.stability_penalty
+                        )
                         futures[future] = ind
 
                 # Collect new results
@@ -201,187 +318,6 @@ class StrategyParameterOptimizer:
 
         return best_individual, best_fitness, metrics
 
-    def _get_data_signature(self) -> str:
-        """
-        Generates a unique hash based on the current regime and data characteristics.
-        """
-        df = self.backtest_engine.df
-        if df is None or df.empty:
-            return "empty"
-
-        data_str = f"{self.current_regime}_{len(df)}_{df.index[0]}_{df.index[-1]}"
-        return hashlib.md5(data_str.encode()).hexdigest()
-
-    def _get_cache_path(self) -> str:
-        """
-        Returns the file path for the persistent cache based on data signature.
-        Ensures the cache directory exists.
-        """
-        signature = self._get_data_signature()
-        cache_dir = os.path.join("data", "cache")
-        os.makedirs(cache_dir, exist_ok=True)
-        return os.path.join(cache_dir, f"optimizer_fitness_{signature}.pkl")
-
-    def _load_persistent_cache(self) -> Dict[Tuple, float]:
-        """
-        Loads the persistent cache from disk if it exists.
-        """
-        try:
-            path = self._get_cache_path()
-            if os.path.exists(path):
-                with open(path, "rb") as f:
-                    return pickle.load(f)
-        except Exception as e:
-            logger.warning(f"Failed to load persistent cache: {e}")
-        return {}
-
-    def _save_persistent_cache(self):
-        """
-        Saves the current fitness cache to disk.
-        """
-        try:
-            path = self._get_cache_path()
-            with open(path, "wb") as f:
-                pickle.dump(self.fitness_cache, f)
-            logger.info(f"Saved persistent cache to {path}")
-        except Exception as e:
-            logger.error(f"Failed to save persistent cache: {e}")
-
-    def _initialize_population(self, suggestions: Dict[str, Any] = None) -> List[Dict[str, Any]]:
-        population = []
-        # Bias factor: 50% of population is influenced by suggestions
-        bias_count = self.population_size // 2 if suggestions else 0
-
-        for i in range(self.population_size):
-            individual = {}
-            use_suggestion = i < bias_count
-
-            for param, global_range in self.param_ranges.items():
-                range_val = global_range
-
-                # If suggestion available and we are in biased portion
-                if use_suggestion and param in suggestions:
-                    suggested_val = suggestions[param]
-
-                    # Validate and override range
-                    if isinstance(global_range, list):
-                        # Categorical: If suggestion is valid, force it
-                        if suggested_val in global_range:
-                            individual[param] = suggested_val
-                            continue
-                    elif isinstance(global_range, tuple):
-                        # Numerical: suggestions might be [min, max]
-                        if isinstance(suggested_val, list) and len(suggested_val) == 2:
-                            s_min, s_max = suggested_val
-                            # Clamp to global bounds
-                            g_min, g_max = global_range
-                            eff_min = max(g_min, s_min)
-                            eff_max = min(g_max, s_max)
-
-                            if eff_min <= eff_max:
-                                range_val = (eff_min, eff_max)
-
-                # Standard generation using range_val
-                if isinstance(range_val, list):
-                    # Categorical parameter
-                    individual[param] = random.choice(range_val)
-                elif isinstance(range_val, tuple):
-                    min_val, max_val = range_val
-                    if isinstance(min_val, float) or isinstance(max_val, float):
-                        val = random.uniform(min_val, max_val)
-                        individual[param] = round(val, 2)
-                    else:
-                        individual[param] = random.randint(min_val, max_val)
-            population.append(individual)
-        return population
-
-    def _evaluate_fitness_isolated(self, individual: Dict[str, Any]) -> float:
-        """
-        Wrapper to run fitness evaluation in isolation (temp directory).
-        This method is designed to be run in a separate process.
-        """
-        try:
-            # Create temp dir for this evaluation
-            with tempfile.TemporaryDirectory() as temp_dir:
-                temp_db_path = os.path.join(temp_dir, "temp_backtest.db")
-                temp_wallet_path = os.path.join(temp_dir, "temp_wallet.json")
-
-                # Initialize DB Schema (empty tables)
-                initialize_database(temp_db_path)
-
-                # Run fitness evaluation using isolated paths
-                return self._evaluate_fitness(individual, isolated_db_path=temp_db_path, isolated_wallet_path=temp_wallet_path)
-        except Exception as e:
-            logger.error(f"Failed in _evaluate_fitness_isolated: {e}", exc_info=True)
-            return -float('inf')
-
-    def _evaluate_fitness(self, params: Dict[str, Any], isolated_db_path: str = None, isolated_wallet_path: str = None) -> float:
-        """
-        Runs backtests using K-Fold Block Cross-Validation and returns a stability-adjusted fitness score.
-        Score = Mean(Score_i) - (Std(Score_i) * stability_penalty)
-        """
-        df = self.backtest_engine.df
-        if df is None or df.empty:
-            return -float('inf')
-
-        total_rows = len(df)
-        if total_rows < 100 or self.n_folds <= 1:
-            return self._run_single_backtest(params, None, None, isolated_db_path, isolated_wallet_path)
-
-        scores = []
-        start_time = df.index.min()
-        end_time = df.index.max()
-        total_duration = end_time - start_time
-        fold_duration = total_duration / self.n_folds
-
-        for i in range(self.n_folds):
-            fold_start = start_time + (fold_duration * i)
-            fold_end = start_time + (fold_duration * (i + 1))
-
-            # Ensure last fold covers everything up to end
-            if i == self.n_folds - 1:
-                fold_end = end_time
-
-            score = self._run_single_backtest(params, fold_start, fold_end, isolated_db_path, isolated_wallet_path)
-            if score != -float('inf'):
-                scores.append(score)
-
-        if not scores:
-            return -float('inf')
-
-        mean_score = sum(scores) / len(scores)
-        std_dev = 0
-        if len(scores) > 1:
-            variance = sum((x - mean_score) ** 2 for x in scores) / (len(scores) - 1)
-            std_dev = variance ** 0.5
-
-        # Stability Adjusted Fitness
-        fitness = mean_score - (std_dev * self.stability_penalty)
-        return fitness
-
-    def _run_single_backtest(self, params, start_date, end_date, isolated_db_path=None, isolated_wallet_path=None):
-        overrides = {self.current_regime: params} if self.current_regime else params
-        results = self.backtest_engine.run(
-            strategy_params_overrides=overrides,
-            learning_enabled=False,
-            start_date=start_date,
-            end_date=end_date,
-            isolated_db_path=isolated_db_path,
-            isolated_wallet_path=isolated_wallet_path
-        )
-
-        if not results:
-            return -float('inf')
-
-        total_return = results.get('total_return', 0)
-        max_drawdown = results.get('max_drawdown', 0) / 100.0
-
-        if total_return < 0:
-            return total_return * (1 + max_drawdown)
-
-        score = total_return * (1 - max_drawdown)
-        return score
-
     def _tournament_selection(self, fitness_scores, tournament_size=3):
         candidates = random.sample(fitness_scores, k=min(tournament_size, len(fitness_scores)))
         candidates.sort(key=lambda x: x[0], reverse=True)
@@ -422,3 +358,98 @@ class StrategyParameterOptimizer:
                         mutated[key] = max(min_val, min(max_val, new_val))
 
         return mutated
+
+    def _initialize_population(self, suggestions: Dict[str, Any] = None) -> List[Dict[str, Any]]:
+        population = []
+        
+        # If we have LLM suggestions, create a few individuals biased towards them
+        if suggestions:
+            for _ in range(max(1, self.population_size // 5)): # 20% of population
+                ind = {}
+                for key in self.param_ranges:
+                    if key in suggestions:
+                        # Suggestion might be a specific value or a narrow range
+                        sug = suggestions[key]
+                        if isinstance(sug, list) and len(sug) == 2 and isinstance(sug[0], (int, float)):
+                             # It's a range, pick random within it
+                             if isinstance(sug[0], float):
+                                 ind[key] = round(random.uniform(sug[0], sug[1]), 2)
+                             else:
+                                 ind[key] = random.randint(int(sug[0]), int(sug[1]))
+                        else:
+                             # It's a value or categorical
+                             ind[key] = sug
+                    else:
+                        ind[key] = self._generate_random_param(key)
+                population.append(ind)
+
+        # Fill the rest with random individuals
+        while len(population) < self.population_size:
+            ind = {}
+            for key in self.param_ranges:
+                ind[key] = self._generate_random_param(key)
+            population.append(ind)
+            
+        return population
+
+    def _generate_random_param(self, key):
+        range_val = self.param_ranges[key]
+        if isinstance(range_val, list):
+            return random.choice(range_val)
+        elif isinstance(range_val, tuple):
+            min_val, max_val = range_val
+            if isinstance(min_val, float) or isinstance(max_val, float):
+                return round(random.uniform(min_val, max_val), 2)
+            else:
+                return random.randint(min_val, max_val)
+        return 0
+
+    # Persistence & Caching Methods
+    def _get_data_signature(self) -> str:
+        """Generates a unique hash based on the current regime and data length."""
+        if not self.backtest_engine.df.empty:
+            data_len = len(self.backtest_engine.df)
+            last_timestamp = self.backtest_engine.df.index[-1].isoformat()
+        else:
+            data_len = 0
+            last_timestamp = "empty"
+            
+        raw_str = f"{self.current_regime}_{data_len}_{last_timestamp}"
+        return hashlib.md5(raw_str.encode()).hexdigest()
+
+    def _get_cache_path(self) -> str:
+        cache_dir = os.path.join("data", "cache", "optimization")
+        os.makedirs(cache_dir, exist_ok=True)
+        sig = self._get_data_signature()
+        return os.path.join(cache_dir, f"opt_cache_{sig}.pkl")
+
+    def _load_persistent_cache(self) -> Dict:
+        path = self._get_cache_path()
+        if os.path.exists(path):
+            try:
+                with open(path, 'rb') as f:
+                    return pickle.load(f)
+            except Exception as e:
+                logger.warning(f"Failed to load optimization cache: {e}")
+        return {}
+
+    def _save_persistent_cache(self):
+        path = self._get_cache_path()
+        try:
+            with open(path, 'wb') as f:
+                pickle.dump(self.fitness_cache, f)
+        except Exception as e:
+            logger.error(f"Failed to save optimization cache: {e}")
+            
+    def _evaluate_fitness(self, params: Dict[str, Any]) -> float:
+        """
+        Helper for unit tests that want to bypass the process pool.
+        Redirects to the isolated function but handles data_path.
+        """
+        return _evaluate_fitness_isolated(
+            params=params,
+            data_path=self.backtest_engine.data_path,
+            regime=self.current_regime,
+            n_folds=self.n_folds,
+            stability_penalty=self.stability_penalty
+        )

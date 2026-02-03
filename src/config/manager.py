@@ -158,6 +158,10 @@ class ConfigManager:
         asset_map = symbol_map.get(target_slug, {})
         return asset_map.get("mexc", f"{target_slug.upper()}USDT")
 
+    def get_satellite_config(self) -> dict:
+        """Recupera la configuración para el SatelliteAnalyzer."""
+        return self._get_config_value("satellite", {})
+
     def get_sma_periods(self) -> tuple[int, int]:
         """Devuelve los períodos para las medias móviles simple."""
         short_term = self._get_config_value("short_term_sma_period", 50)
@@ -189,13 +193,18 @@ class ConfigManager:
         return self._get_config_value("fng_aggression_factor", 0.5)
 
     def get_target_cashtag(self) -> str:
+        """Convenience method for the main target cashtag."""
+        slug = self.get_target_slug()
+        return self.get_cashtag(slug)
+
+    def get_cashtag(self, target_slug: str) -> str:
         """
         Recupera el cashtag del activo objetivo (ej: $BTC).
         Este es su nombre de guerra.
         """
         symbol_map = self.get_symbol_mapping()
-        asset_map = symbol_map.get(self.get_target_slug(), {})
-        return asset_map.get("cashtag", f"${self.get_target_slug().upper()}")
+        asset_map = symbol_map.get(target_slug, {})
+        return asset_map.get("cashtag", f"${target_slug.upper()}")
 
     def get_stocktwits_symbol(self, target_slug: str) -> str:
         """Recupera el símbolo de Stocktwits para el slug del activo."""
@@ -329,6 +338,20 @@ class ConfigManager:
 
         self._config["weights"] = all_weights
 
+        # --- SANITIZATION STEP ---
+        # Ensure we don't save injected runtime objects in strategy params
+        if "strategy" in self._config and "params" in self._config["strategy"]:
+            params = self._config["strategy"]["params"]
+            keys_to_remove = []
+            for k, v in params.items():
+                if not isinstance(v, (str, int, float, bool, list, dict, type(None))):
+                    keys_to_remove.append(k)
+            
+            for k in keys_to_remove:
+                logger.warning(f"Sanitizing config: Removing runtime object '{k}' from strategy params before save.")
+                del params[k]
+        # -------------------------
+
         script_dir = Path(__file__).parent
         project_root = script_dir.parent.parent
         config_path = project_root / "config.json"
@@ -353,6 +376,17 @@ class ConfigManager:
         # Update internal state
         self._config["llm"] = llm_config
 
+        # --- SANITIZATION STEP ---
+        if "strategy" in self._config and "params" in self._config["strategy"]:
+            params = self._config["strategy"]["params"]
+            keys_to_remove = []
+            for k, v in params.items():
+                if not isinstance(v, (str, int, float, bool, list, dict, type(None))):
+                    keys_to_remove.append(k)
+            for k in keys_to_remove:
+                del params[k]
+        # -------------------------
+
         # Persist to file
         script_dir = Path(__file__).parent
         project_root = script_dir.parent.parent
@@ -369,11 +403,22 @@ class ConfigManager:
         """
         Saves the optimized parameters (e.g. rsi_len) for a specific regime in config.json.
         This enables Adaptive Strategy Selection.
+        Filters out non-serializable objects to prevent config corruption.
         """
         logger.info(f"Saving optimized parameters for regime '{regime}' in config.json...")
 
+        # Filter out known non-serializable keys or complex objects
+        safe_params = {}
+        for k, v in params.items():
+            if k in ['echo_analyzer', 'ecosystem_analyzer', 'weights']: 
+                continue # Skip injected dependencies and weights (managed separately)
+            if isinstance(v, (str, int, float, bool, list, dict, type(None))):
+                safe_params[k] = v
+            else:
+                logger.warning(f"Skipping non-serializable parameter '{k}' of type {type(v)} during save.")
+
         optimized_params = self._get_config_value("optimized_parameters", {})
-        optimized_params[regime] = params
+        optimized_params[regime] = safe_params
 
         self._config["optimized_parameters"] = optimized_params
 
@@ -405,6 +450,17 @@ class ConfigManager:
         Saves the timestamp of the completed parameter optimization to config.json.
         """
         self._config["last_parameter_optimization_timestamp"] = timestamp
+
+        # --- SANITIZATION STEP ---
+        if "strategy" in self._config and "params" in self._config["strategy"]:
+            params = self._config["strategy"]["params"]
+            keys_to_remove = []
+            for k, v in params.items():
+                if not isinstance(v, (str, int, float, bool, list, dict, type(None))):
+                    keys_to_remove.append(k)
+            for k in keys_to_remove:
+                del params[k]
+        # -------------------------
 
         script_dir = Path(__file__).parent
         project_root = script_dir.parent.parent

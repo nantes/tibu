@@ -9,8 +9,12 @@ def test_get_prompt_loads_from_real_file():
     Integration test: Verifies that ConfigManager actually loads the prompts.json file
     we created in the repository.
     """
-    # We assume ConfigManager might be already initialized by other tests or previous runs,
-    # but we can check its state.
+    # Reset singleton to ensure it loads real files
+    ConfigManager._instance = None
+    ConfigManager._config = None
+    if hasattr(ConfigManager, '_prompts'):
+        del ConfigManager._prompts
+        
     cm = ConfigManager()
 
     # Force reload if empty (though it should be loaded on first init)

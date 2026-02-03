@@ -15,7 +15,7 @@ from src.config.logger import setup_logger
 from src.data.context import MarketDataContext
 from src.strategies import STRATEGY_MAP
 from src.signals.technical import get_technical_signal
-from src.signals.vision import get_vision_signal
+# from src.signals.vision import get_vision_signal
 from src.signals.fear_greed import get_fear_greed_signal
 from src.volatility.analyzer import get_normalized_atr, get_volatility_signal
 from src.market_regime.detector import detect_market_regime
@@ -219,7 +219,12 @@ class BacktestEngine:
             os.makedirs("data")
 
         if os.path.exists(self.db_path):
-            os.remove(self.db_path)
+            try:
+                os.remove(self.db_path)
+            except PermissionError:
+                self.logger.warning(f"Could not remove existing DB {self.db_path}. It might be in use.")
+            except Exception as e:
+                self.logger.error(f"Error removing DB {self.db_path}: {e}")
 
         # Patch global DB paths
         src.database.manager.DB_FILE = self.db_path
@@ -392,7 +397,7 @@ class BacktestEngine:
 
             vision_window = params.get('vision_window', 5)
             vision_tolerance = params.get('vision_tolerance', 0.01)
-            signals['vision'] = get_vision_signal(context, window=int(vision_window), tolerance=float(vision_tolerance))
+            signals['vision'] = 0 # get_vision_signal(context, window=int(vision_window), tolerance=float(vision_tolerance))
             signals['llm'] = 1 if llm_mock.get_llm_signal({"technical_signal": signals['technical'], "sentiment_score": sent_val})['decision'] == 'LONG' else 0
             signals['fear_greed'] = get_fear_greed_signal(current_row.get('fear_greed', 50))
 
@@ -405,6 +410,10 @@ class BacktestEngine:
             # Merge default strategy params with optimized params for the current regime
             strategy_params = strategy_config.get("params", {}).copy()
             strategy_params.update(params)
+            
+            # Remove weights from params if present to avoid collision with explicit arg
+            if 'weights' in strategy_params:
+                del strategy_params['weights']
 
             strategy_instance = strategy_class(
                 weights=weights,

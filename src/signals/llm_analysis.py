@@ -35,34 +35,35 @@ class OllamaProvider(LLMProvider):
 
     @retry_with_backoff(retries=2, backoff_in_seconds=1)
     def _send_request(self, payload: dict) -> dict:
-        response = requests.post(self.base_url, json=payload, timeout=30)
+        response = requests.post(self.base_url, json=payload, timeout=120)
         response.raise_for_status()
         return response.json()
 
-    def generate(self, prompt: str) -> dict:
+    def generate(self, prompt: str, expect_json: bool = True) -> dict:
         try:
             payload = {
                 "model": self.model,
                 "prompt": prompt,
-                "stream": False,
-                "format": "json"
+                "stream": False
             }
+            if expect_json:
+                payload["format"] = "json"
 
             result = self._send_request(payload)
-            raw_response = result.get("response", "{}")
+            raw_response = result.get("response", "")
+
+            if not expect_json:
+                return {"response": raw_response}
 
             # Intentar extraer bloque JSON si está envuelto en markdown
             json_match = re.search(r'```json\s*(.*?)\s*```', raw_response, re.DOTALL)
-            if json_match:
-                cleaned_response = json_match.group(1)
-            else:
-                cleaned_response = raw_response.strip()
-                if cleaned_response.startswith('```') and cleaned_response.endswith('```'):
-                     cleaned_response = cleaned_response[3:-3].strip()
-                     if cleaned_response.startswith('json'):
-                         cleaned_response = cleaned_response[4:].strip()
-
-            return json.loads(cleaned_response)
+            cleaned_response = json_match.group(1) if json_match else raw_response.strip()
+            
+            try:
+                return json.loads(cleaned_response)
+            except json.JSONDecodeError:
+                logger.warning(f"Ollama JSON Error. Raw: {raw_response[:100]}...")
+                return {"decision": "NEUTRAL", "reasoning": raw_response, "confidence": 0}
 
         except requests.exceptions.RequestException as e:
             logger.warning(f"Ollama no disponible: {e}")
@@ -428,6 +429,56 @@ class LLMAnalyzer:
         }
         return Template(template_str).safe_substitute(params)
 
+    def _generate_position_management_prompt(self, context_data: dict) -> str:
+        """
+        Prompt for managing existing positions (DCA, Hold, Close).
+        """
+        template_str = self.config_manager.get_prompt("position_manager")
+        if not template_str:
+            template_str = """
+            You are a Position Manager for a crypto trading bot.
+            Current Position: $current_position (Entry: $entry_price, Size: $position_size, PnL: $pnl_pct%)
+            Current Market Price: $current_price
+            
+            Technical Signal: $technical_signal
+            Sentiment Score: $sentiment_score
+            Market Regime: $regime
+            User Intuition: $user_vibes
+
+            Decide on the best course of action:
+            - INCREASE: Add to position (DCA) if conviction is high and price is favorable.
+            - HOLD: Maintain current position.
+            - REDUCE: Sell a portion to lock profits or reduce risk.
+            - CLOSE: Close the entire position immediately.
+
+            Respond in JSON:
+            {
+                "decision": "INCREASE" | "HOLD" | "REDUCE" | "CLOSE",
+                "quantity_modifier": float (0.0 to 1.0, e.g., 0.5 to increase by 50% or close 50%),
+                "reasoning": "brief explanation"
+            }
+            """
+        
+        params = {
+            'current_position': context_data.get('side', 'LONG'),
+            'entry_price': context_data.get('entry_price', 0),
+            'position_size': context_data.get('position_size', 0),
+            'pnl_pct': context_data.get('pnl_pct', 0),
+            'current_price': context_data.get('current_price', 0),
+            'technical_signal': context_data.get('technical_signal', 0),
+            'sentiment_score': context_data.get('sentiment_score', 0),
+            'regime': context_data.get('regime', 'Unknown'),
+            'user_vibes': self._get_neural_link_context()
+        }
+        return Template(template_str).safe_substitute(params)
+
+    def analyze_position_management(self, context_data: dict) -> dict:
+        """
+        Asks the LLM how to manage an existing position.
+        """
+        prompt = self._generate_position_management_prompt(context_data)
+        return self._call_llm(prompt)
+
     def analyze_sentiment(self, asset: str, headlines: list) -> dict:
         """
         Analiza un conjunto de titulares de noticias y devuelve un sentimiento y razonamiento.
@@ -490,6 +541,50 @@ class LLMAnalyzer:
         except Exception as e:
             logger.error(f"Error getting strategy suggestions: {e}")
             return {}
+
+    def get_market_opinion(self, context_data: dict, trade_history: list = None) -> str:
+        """
+        Generates a 'Shark Vision' narrative report of the market.
+        """
+        template_str = """
+        You are TIBURON-01, an elite autonomous trading system based on biological principles.
+        
+        CONTEXT:
+        - Price: $price
+        - Trend (SMA200): $regime
+        - Technical Signal: $technical_signal
+        - Sentiment Score: $sentiment_score
+        - Liquidity/Microstructure: $microstructure_signal
+        - Recent Trades: $history
+        
+        USER INTUITION (Neural Link): $user_vibes
+
+        Task: Give me a direct, professional, yet slightly cynical market assessment. 
+        Are we hunting (high conviction) or lurking (waiting)? 
+        Why? Explain the conflict between the signals (e.g. if sentiment contradicts technicals).
+        Keep it under 100 words. Be sharp.
+        """
+        
+        history_str = "No recent trades."
+        if trade_history:
+            history_str = ", ".join([f"{t['decision']} ({t['outcome']})" for t in trade_history[:3]])
+
+        params = {
+            'history': history_str,
+            'price': context_data.get('price', 'N/A'),
+            'technical_signal': context_data.get('technical_signal', 0),
+            'sentiment_score': context_data.get('sentiment_score', 0),
+            'microstructure_signal': context_data.get('microstructure_signal', 0),
+            'regime': context_data.get('regime', 'Unknown'),
+            'user_vibes': self._get_neural_link_context()
+        }
+        
+        prompt = Template(template_str).safe_substitute(params)
+        
+        # We expect a text response, not JSON here.
+        res = self._call_llm(prompt, expect_json=False)
+        
+        return f"🦈 **SHARK VISION** 🦈\n\n{res.get('response', 'Sin señal clara.')}"
 
     def execute_reasoning_chain(self, context_data: dict) -> dict:
         """
@@ -583,7 +678,94 @@ class LLMAnalyzer:
             }]
             return result
 
-    def _call_llm(self, prompt: str, provider: LLMProvider = None) -> dict:
+    def get_deep_predator_reasoning(self, context_data: dict, trade_history: list = None) -> dict:
+        """
+        Final Level: Predator Reasoning.
+        Analyzes the current moment PLUS the recent history to avoid flip-flopping.
+        """
+        template_str = self.config_manager.get_prompt("deep_predator")
+        if not template_str:
+            # Fallback inline prompt if not in prompts.json
+            template_str = """
+            You are an Institutional HFT Predator.
+            RECENT HISTORY: $history
+            CURRENT STATE:
+            - Price: $price
+            - Technicals: $technical_signal
+            - Sentiment: $sentiment_score
+            - Microstructure: $microstructure_signal
+            - Market Regime: $regime
+            
+            USER INTUITION: $user_vibes
+
+            Your goal is to maximize PnL and AVOID flip-flopping (frequent switching between LONG/SHORT).
+            If a trade is open, decide if we should HOLD or CLOSE.
+            If no trade is open, decide if we should ENTER or WAIT.
+
+            Respond ONLY in valid JSON:
+            {
+                "decision": "LONG" | "SHORT" | "NEUTRAL" | "HOLD" | "CLOSE",
+                "confidence": float (0-1),
+                "reasoning": "string",
+                "hft_emulation_note": "string"
+            }
+            """
+        
+        history_str = "No recent trades."
+        if trade_history:
+            history_str = "\n".join([f"- Trade {t['trade_id']}: {t['decision']} | PnL: {t['pnl_percent']}% | Reason: {t['market_regime']}" for t in trade_history])
+
+        params = {
+            'history': history_str,
+            'price': context_data.get('price', 0),
+            'technical_signal': context_data.get('technical_signal', 0),
+            'sentiment_score': context_data.get('sentiment_score', 0),
+            'microstructure_signal': context_data.get('microstructure_signal', 0),
+            'regime': context_data.get('regime', 'Unknown'),
+            'user_vibes': self._get_neural_link_context()
+        }
+        
+        prompt = Template(template_str).safe_substitute(params)
+        return self._call_llm(prompt)
+
+    def repair_and_parse_json(self, raw_text: str) -> dict:
+        """
+        Attempts to clean and repair malformed JSON from LLMs.
+        Handles missing commas, unescaped newlines, and surrounding prose.
+        """
+        if not raw_text:
+            return {}
+
+        try:
+            # 1. Clean prose before/after JSON
+            json_match = re.search(r'(\{.*\})', raw_text, re.DOTALL)
+            if json_match:
+                raw_text = json_match.group(1)
+
+            # 2. Pre-repair: Remove trailing commas in lists/objects
+            raw_text = re.sub(r',\s*([\]\}])', r'\1', raw_text)
+            
+            # 3. Handle missing commas between key-value pairs (common in local models)
+            # Find instances of "key": "value" "next_key":
+            raw_text = re.sub(r'("\s*:\s*[^,]*?)\s*("\s*[a-zA-Z0-9_]+\s*"\s*:)', r'\1,\2', raw_text)
+
+            # 4. Handle unescaped newlines within strings
+            # This is tricky, but we can replace newlines that aren't followed by a key
+            # (Simplification: just try to load first)
+            
+            return json.loads(raw_text)
+
+        except json.JSONDecodeError:
+            # Last ditch effort: simple regex extraction for known keys
+            logger.warning(f"JSON Repair failed. Attempting regex extraction. Raw: {raw_text[:50]}...")
+            extracted = {}
+            for key in ["decision", "confidence", "reasoning", "pattern", "signal", "score"]:
+                val_match = re.search(f'"{key}"\\s*:\\s*"?(.*?)"?\\s*[,}}]', raw_text, re.IGNORECASE)
+                if val_match:
+                    extracted[key] = val_match.group(1).strip('"')
+            return extracted if extracted else {}
+
+    def _call_llm(self, prompt: str, provider: LLMProvider = None, expect_json: bool = True) -> dict:
         """
         Helper method to call the configured provider or use mock.
         """
@@ -601,12 +783,15 @@ class LLMAnalyzer:
 
         # Delegar al proveedor
         try:
-            llm_response = target_provider.generate(prompt)
+            llm_response = target_provider.generate(prompt, expect_json=expect_json)
 
             # Determine provider name for logging
             provider_name = target_provider.__class__.__name__.replace("Provider", "").upper()
 
-            logger.info(f"Cerebro Profundo ({provider_name}): {llm_response.get('decision', llm_response.get('score'))} - {llm_response.get('reasoning')}")
+            if expect_json:
+                logger.info(f"Cerebro Profundo ({provider_name}): {llm_response.get('decision', llm_response.get('score'))} - {llm_response.get('reasoning')}")
+            else:
+                logger.info(f"Cerebro Profundo ({provider_name}): Texto crudo recibido.")
             return llm_response
 
         except Exception as e:

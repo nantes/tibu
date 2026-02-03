@@ -72,15 +72,19 @@ class MarketDataContext:
         if df is None or df.empty:
             return
 
-        # Standardize column names (case-insensitive check)
-        # pandas-ta expects lowercase, but let's be safe
-        close_col = 'close' if 'close' in df.columns else 'Close'
+        # Standardize column names to lowercase for pandas-ta
+        df.columns = [c.lower() for c in df.columns]
+        close_col = 'close'
 
         # SMA
         df.ta.sma(close=close_col, length=50, append=True)
-        # SMA 200 for regime/trend
-        if len(df) >= 200:
-            df.ta.sma(close=close_col, length=200, append=True)
+        # SMA 200 for regime/trend - Dynamic fallback
+        sma200_len = 200 if len(df) >= 200 else len(df)
+        if sma200_len > 1:
+            df.ta.sma(close=close_col, length=sma200_len, append=True)
+            # Rename the column to SMA_200 for consistency if it used a shorter length
+            if sma200_len != 200:
+                df.rename(columns={f'SMA_{sma200_len}': 'SMA_200'}, inplace=True)
 
         # RSI
         df.ta.rsi(close=close_col, length=14, append=True)

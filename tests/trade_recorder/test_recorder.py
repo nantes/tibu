@@ -20,9 +20,16 @@ class TestTradeRecorder(unittest.TestCase):
 
     def tearDown(self):
         """Remove the temporary database directory."""
+        import logging
+        import time
+        import shutil
+        logging.shutdown()
+        time.sleep(0.1)
         if os.path.exists(self.test_dir):
-            import shutil
-            shutil.rmtree(self.test_dir)
+            try:
+                shutil.rmtree(self.test_dir)
+            except Exception:
+                pass
 
     def test_record_trade_writes_to_db(self):
         """Test that record_trade correctly writes a new trade to the database."""
@@ -43,7 +50,8 @@ class TestTradeRecorder(unittest.TestCase):
         self.assertGreater(trade_id, 0)
 
         # Verify the data in the database
-        with sqlite3.connect(self.db_file) as conn:
+        conn = sqlite3.connect(self.db_file)
+        try:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
             cursor.execute("SELECT * FROM trade_log WHERE trade_id = ?", (trade_id,))
@@ -56,6 +64,8 @@ class TestTradeRecorder(unittest.TestCase):
             self.assertEqual(row['market_regime'], 'Uptrend')
             self.assertEqual(row['technical'], 1)
             self.assertEqual(row['sentiment'], -1)
+        finally:
+            conn.close()
 
     def test_update_trade_outcome_updates_db_and_creates_signature(self):
         """Test that update_trade_outcome updates the log and creates a signature."""
@@ -70,7 +80,8 @@ class TestTradeRecorder(unittest.TestCase):
         update_trade_outcome(trade_id, 'WIN', db_file=self.db_file)
 
         # 3. Verify the changes in the database
-        with sqlite3.connect(self.db_file) as conn:
+        conn = sqlite3.connect(self.db_file)
+        try:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
 
@@ -86,6 +97,8 @@ class TestTradeRecorder(unittest.TestCase):
             self.assertEqual(sig_row['outcome'], 'WIN')
             self.assertEqual(sig_row['technical_signal'], 1)
             self.assertEqual(sig_row['volatility_value'], 0.5)
+        finally:
+            conn.close()
 
 if __name__ == '__main__':
     unittest.main()

@@ -17,13 +17,21 @@ class TestTradeRecorderWithNewSignals(unittest.TestCase):
 
     def tearDown(self):
         """Remove the temporary database directory."""
+        import logging
+        import time
+        import shutil
+        logging.shutdown()
+        time.sleep(0.1)
         if os.path.exists(self.test_dir):
-            import shutil
-            shutil.rmtree(self.test_dir)
+            try:
+                shutil.rmtree(self.test_dir)
+            except Exception:
+                pass
 
     def test_database_schema_has_new_columns(self):
         """Verify that the trade_log and trade_signatures tables have the new columns."""
-        with sqlite3.connect(self.db_file) as conn:
+        conn = sqlite3.connect(self.db_file)
+        try:
             cursor = conn.cursor()
 
             # Check trade_log
@@ -37,6 +45,8 @@ class TestTradeRecorderWithNewSignals(unittest.TestCase):
             columns = [row[1] for row in cursor.fetchall()]
             self.assertIn("microstructure_signal", columns)
             self.assertIn("fear_greed_signal", columns)
+        finally:
+            conn.close()
 
     def test_record_trade_with_signal_dict(self):
         """Test that record_trade correctly writes a new trade using a dictionary of signals."""
@@ -62,7 +72,8 @@ class TestTradeRecorderWithNewSignals(unittest.TestCase):
 
         self.assertGreater(trade_id, 0)
 
-        with sqlite3.connect(self.db_file) as conn:
+        conn = sqlite3.connect(self.db_file)
+        try:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
             cursor.execute("SELECT * FROM trade_log WHERE trade_id = ?", (trade_id,))
@@ -72,6 +83,8 @@ class TestTradeRecorderWithNewSignals(unittest.TestCase):
             self.assertEqual(row['decision'], 'SHORT')
             self.assertEqual(row['microstructure'], 0.8)
             self.assertEqual(row['fear_greed'], -0.2)
+        finally:
+            conn.close()
 
     def test_update_trade_outcome_with_new_signals(self):
         """Test that update_trade_outcome creates a signature with the new signals."""
@@ -91,7 +104,8 @@ class TestTradeRecorderWithNewSignals(unittest.TestCase):
 
         update_trade_outcome(trade_id, 'WIN', db_file=self.db_file)
 
-        with sqlite3.connect(self.db_file) as conn:
+        conn = sqlite3.connect(self.db_file)
+        try:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
 
@@ -102,6 +116,8 @@ class TestTradeRecorderWithNewSignals(unittest.TestCase):
             self.assertEqual(sig_row['outcome'], 'WIN')
             self.assertEqual(sig_row['microstructure_signal'], -0.7)
             self.assertEqual(sig_row['fear_greed_signal'], 0.9)
+        finally:
+            conn.close()
 
 if __name__ == '__main__':
     unittest.main()

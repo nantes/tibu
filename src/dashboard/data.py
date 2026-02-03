@@ -14,39 +14,43 @@ def get_trades_df():
     """
     Fetches the trade log from the database.
     """
+    conn = get_connection()
     try:
-        with get_connection() as conn:
-            df = pd.read_sql_query("SELECT * FROM trade_log ORDER BY timestamp DESC", conn)
-            if not df.empty and 'timestamp' in df.columns:
-                 # Try parsing ISO format first
-                 df['timestamp'] = pd.to_datetime(df['timestamp'], errors='coerce')
-            return df
+        df = pd.read_sql_query("SELECT * FROM trade_log ORDER BY timestamp DESC", conn)
+        if not df.empty and 'timestamp' in df.columns:
+             # Try parsing ISO format first
+             df['timestamp'] = pd.to_datetime(df['timestamp'], errors='coerce')
+        return df
     except Exception as e:
         logger.error(f"Error fetching trades: {e}")
         return pd.DataFrame()
+    finally:
+        conn.close()
 
 def get_market_data_df(symbol: str, limit: int = 1000):
     """
     Fetches market data for a specific symbol.
     """
+    conn = get_connection()
     try:
-        with get_connection() as conn:
-            query = """
-                SELECT * FROM market_data
-                WHERE symbol = ?
-                ORDER BY timestamp DESC
-                LIMIT ?
-            """
-            df = pd.read_sql_query(query, conn, params=(symbol, limit))
-            if not df.empty and 'timestamp' in df.columns:
-                # timestamp in market_data is INTEGER (Unix timestamp)
-                df['datetime'] = pd.to_datetime(df['timestamp'], unit='s')
-                df.set_index('datetime', inplace=True)
-                df.sort_index(inplace=True)
-            return df
+        query = """
+            SELECT * FROM market_data
+            WHERE symbol = ?
+            ORDER BY timestamp DESC
+            LIMIT ?
+        """
+        df = pd.read_sql_query(query, conn, params=(symbol, limit))
+        if not df.empty and 'timestamp' in df.columns:
+            # timestamp in market_data is INTEGER (Unix timestamp)
+            df['datetime'] = pd.to_datetime(df['timestamp'], unit='s')
+            df.set_index('datetime', inplace=True)
+            df.sort_index(inplace=True)
+        return df
     except Exception as e:
         logger.error(f"Error fetching market data for {symbol}: {e}")
         return pd.DataFrame()
+    finally:
+        conn.close()
 
 def get_performance_metrics():
     """
@@ -98,8 +102,11 @@ def get_llm_performance_metrics(lookback_days: int = 30) -> pd.DataFrame:
           AND t.outcome IN ('WIN', 'LOSS')
         """
 
-        with get_connection() as conn:
+        conn = get_connection()
+        try:
             df = pd.read_sql_query(query, conn, params=(cutoff_date,))
+        finally:
+            conn.close()
 
         if df.empty:
             return pd.DataFrame()
@@ -181,8 +188,11 @@ def get_strategy_parameter_history(regime: str = None) -> pd.DataFrame:
             params.append(regime)
         query += " ORDER BY timestamp ASC"
 
-        with get_connection() as conn:
+        conn = get_connection()
+        try:
             df = pd.read_sql_query(query, conn, params=tuple(params))
+        finally:
+            conn.close()
 
         if df.empty:
             return pd.DataFrame()
@@ -221,8 +231,11 @@ def get_cumulative_pnl_history(start_date: datetime = None) -> pd.DataFrame:
     """
     try:
         query = "SELECT timestamp, pnl_percent, outcome FROM trade_log WHERE outcome IN ('WIN', 'LOSS') ORDER BY timestamp ASC"
-        with get_connection() as conn:
+        conn = get_connection()
+        try:
             df = pd.read_sql_query(query, conn)
+        finally:
+            conn.close()
 
         if df.empty:
             return pd.DataFrame()
@@ -267,8 +280,11 @@ def get_system_metrics(limit: int = 500) -> pd.DataFrame:
     """
     try:
         query = "SELECT * FROM system_metrics ORDER BY timestamp DESC LIMIT ?"
-        with get_connection() as conn:
+        conn = get_connection()
+        try:
             df = pd.read_sql_query(query, conn, params=(limit,))
+        finally:
+            conn.close()
 
         if not df.empty:
             df['datetime'] = pd.to_datetime(df['timestamp'], unit='s')

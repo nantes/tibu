@@ -10,12 +10,24 @@ TEST_DB = "data/test_neural_memory.db"
 
 @pytest.fixture
 def setup_environment():
+    import logging
+    import time
+    logging.shutdown()
+    time.sleep(0.1)
     if os.path.exists(TEST_DB):
-        os.remove(TEST_DB)
+        try:
+            os.remove(TEST_DB)
+        except Exception:
+            pass
     initialize_database(TEST_DB)
     yield
+    logging.shutdown()
+    time.sleep(0.1)
     if os.path.exists(TEST_DB):
-        os.remove(TEST_DB)
+        try:
+            os.remove(TEST_DB)
+        except Exception:
+            pass
 
 @patch("src.signals.llm_analysis.ConfigManager")
 @patch("src.database.manager.time.time")

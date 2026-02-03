@@ -42,3 +42,12 @@ class BaseBroker(ABC):
         :return: Un diccionario con la respuesta de la API.
         """
         pass
+
+    @abstractmethod
+    def close_position(self, symbol: str) -> Dict:
+        """
+        Cierra completamente la posición para el símbolo dado.
+        En Spot: Vende todo el saldo disponible.
+        En Futuros: Cierra la posición larga/corta.
+        """
+        pass

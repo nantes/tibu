@@ -46,7 +46,7 @@ class TestCommandControl(unittest.TestCase):
         self.bot._handle_telegram_command("/stop", [], "123")
         self.assertTrue(self.bot.shutdown_event.is_set())
         self.assertTrue(self.bot.wake_event.is_set())
-        self.bot.telegram_bot.send_message.assert_called_with("🛑 Stopping TIBURÓN-01...")
+        self.bot.telegram_bot.send_message.assert_called_with("🛑 Bot detenido por el usuario.")
 
     def test_force_command(self):
         old_ts = self.bot.next_full_cycle_timestamp
@@ -58,7 +58,7 @@ class TestCommandControl(unittest.TestCase):
         # Timestamp should be updated to approx now (greater than old init time)
         self.assertGreaterEqual(self.bot.next_full_cycle_timestamp, old_ts)
         self.assertTrue(self.bot.wake_event.is_set())
-        self.bot.telegram_bot.send_message.assert_called_with("⚡ Forcing analysis cycle...")
+        self.bot.telegram_bot.send_message.assert_called_with("⚡ Ciclo forzado.")
 
     def test_ping_command(self):
         self.bot._handle_telegram_command("/ping", [], "123")

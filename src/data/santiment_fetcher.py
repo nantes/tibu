@@ -174,13 +174,13 @@ def get_batch_metrics(slugs: List[str]) -> Dict[str, Dict[str, List[Dict[str, An
                   value
                 }}
               }}
-              whale_100k_{i}: getMetric(metric: "whale_transaction_count_100k_usd") {{
+              whale_100k_{i}: getMetric(metric: "whale_transaction_count_100k_usd_to_inf") {{
                 timeseriesData(slug: "{slug}", from: "{from_date_30d_str}", to: "{to_date_str}", interval: "1d") {{
                   datetime
                   value
                 }}
               }}
-              whale_1m_{i}: getMetric(metric: "whale_transaction_count_1m_usd") {{
+              whale_1m_{i}: getMetric(metric: "whale_transaction_count_1m_usd_to_inf") {{
                 timeseriesData(slug: "{slug}", from: "{from_date_30d_str}", to: "{to_date_str}", interval: "1d") {{
                   datetime
                   value
@@ -240,3 +240,41 @@ def get_latest_ohlcv(slug: str) -> list:
     to_date_str = to_date.isoformat().replace('+00:00', 'Z')
 
     return fetch_ohlcv(slug, from_date_str, to_date_str)
+
+def get_sentiment_score(**kwargs) -> Optional[Dict[str, Any]]:
+    """
+    Adapter for SentimentAnalyzer compliance.
+    Fetches sentiment balance and normalizes it to a score.
+    """
+    slug = kwargs.get('asset_slug') or kwargs.get('asset_name')
+    if not slug:
+        logger.warning("Santiment adapter called without asset_slug.")
+        return None
+
+    to_date = datetime.now(timezone.utc)
+    from_date = to_date - timedelta(days=2) # Fetch last 2 days to get latest
+    from_date_str = from_date.isoformat().replace('+00:00', 'Z')
+    to_date_str = to_date.isoformat().replace('+00:00', 'Z')
+
+    data = fetch_sentiment_balance(slug, from_date_str, to_date_str)
+    
+    if not data:
+        return None
+
+    # Get latest value
+    latest_val = data[-1]['value']
+    
+    # Normalize (Basic heuristic: Sigmoid-ish or simply claming)
+    # Sentiment balance can be very large positive or negative numbers.
+    # We treat > 0 as positive, < 0 as negative.
+    # For a score between -1 and 1, we can use tanh or simple clamping.
+    # Let's assume range can be +/- 1000 for large assets? 
+    # Actually, let's just return the raw value normalized roughly.
+    import math
+    score = math.tanh(latest_val / 1000.0) # Soft clamp around 1000
+
+    return {
+        'score': score,
+        'headlines': [], # Santiment sentiment balance doesn't give specific headlines here
+        'raw_value': latest_val
+    }

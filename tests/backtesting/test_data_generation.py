@@ -26,16 +26,28 @@ class TestDataGeneration(unittest.TestCase):
             cursor = conn.cursor()
             # Timestamp 1000, 2000
             cursor.execute("""
-                INSERT INTO market_data (timestamp, symbol, close, fear_greed_index)
+                INSERT OR IGNORE INTO market_data (timestamp, symbol, close, fear_greed_index)
                 VALUES
                 (1000, 'BTCUSDT', 50000, 25),
                 (2000, 'BTCUSDT', 51000, 75)
             """)
             conn.commit()
+            conn.commit()
 
     def tearDown(self):
+        import logging
+        import time
+        logging.shutdown()
+        time.sleep(0.1)
         if os.path.exists(self.data_dir):
-            shutil.rmtree(self.data_dir)
+            try:
+                shutil.rmtree(self.data_dir)
+            except PermissionError:
+                time.sleep(0.5)
+                try:
+                    shutil.rmtree(self.data_dir)
+                except Exception:
+                    pass
 
     def test_generate_from_db(self):
         # We patch the methods of ConfigManager class so that any instance (including the singleton) uses them.

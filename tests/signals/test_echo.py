@@ -60,9 +60,16 @@ class TestEchoAnalyzer(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         """Clean up the test database."""
+        import logging
+        import time
+        import shutil
+        logging.shutdown()
+        time.sleep(0.1)
         if os.path.exists(cls.test_dir):
-            import shutil
-            shutil.rmtree(cls.test_dir)
+            try:
+                shutil.rmtree(cls.test_dir)
+            except Exception:
+                pass
 
     def test_initialization(self):
         """Test the analyzer initializes correctly."""

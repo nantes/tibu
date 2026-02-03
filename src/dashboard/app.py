@@ -109,21 +109,24 @@ elif page == "Market Data":
     except:
         slugs = [config.get_target_slug()]
 
-    symbol = st.selectbox("Select Asset", slugs)
-
-    df_market = get_market_data_df(symbol, limit=500)
+    symbol_slug = st.selectbox("Select Asset", slugs)
+    
+    # Map slug to symbol for DB query
+    db_symbol = config.get_mexc_symbol(symbol_slug)
+    
+    df_market = get_market_data_df(db_symbol, limit=500)
 
     if not df_market.empty:
-        st.subheader(f"Price Action: {symbol}")
+        st.subheader(f"Price Action: {db_symbol}")
 
         # Simple Price Chart
-        fig = px.line(df_market, x=df_market.index, y='close', title=f"{symbol} Price")
+        fig = px.line(df_market, x=df_market.index, y='close', title=f"{db_symbol} Price")
         st.plotly_chart(fig, use_container_width=True)
 
         st.subheader("Raw Data")
         st.dataframe(df_market.tail(50))
     else:
-        st.warning(f"No market data found for {symbol}.")
+        st.warning(f"No market data found for {db_symbol}.")
 
 elif page == "Agent Intelligence":
     st.header("Cerebro Profundo: Agent Intelligence")

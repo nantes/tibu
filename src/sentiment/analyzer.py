@@ -40,6 +40,7 @@ class SentimentAnalyzer:
         self.historical_fused_scores = deque(maxlen=self.baseline_window)
         self.baseline_mean = 0.0
         self.baseline_std = 1.0  # Default to 1 to avoid division by zero
+        self.last_breakdown = {} # Stores the latest detailed scores per source
 
         if not self.load_state():
             self.recalculate_baseline()
@@ -148,7 +149,13 @@ class SentimentAnalyzer:
         for source in self.sources:
             logger.debug(f"Activating sentiment source: '{source}'")
             try:
-                module_path = f'src.sentiment.fetchers.{source}_fetcher'
+
+                # Resolve module path based on source
+                if source == 'santiment':
+                    module_path = f'src.data.{source}_fetcher'
+                else:
+                    module_path = f'src.sentiment.fetchers.{source}_fetcher'
+                
                 fetcher_module = importlib.import_module(module_path)
 
                 # Prepare arguments for the specific fetcher
@@ -156,11 +163,27 @@ class SentimentAnalyzer:
                 source_config = self.source_configs.get(source, {})
                 if source == 'newsapi':
                     query_template = source_config.get('query', "{asset_slug}")
-                    fetcher_args['query'] = query_template.format(asset_name=kwargs.get('asset_slug'), asset_cashtag=kwargs.get('asset_cashtag'))
+                    # Fix KeyError: Ensure asset_slug is passed to format
+                    fetcher_args['query'] = query_template.format(
+                        asset_slug=kwargs.get('asset_slug'), 
+                        asset_name=kwargs.get('asset_slug'), 
+                        asset_cashtag=kwargs.get('asset_cashtag')
+                    )
                     fetcher_args['fetch_interval'] = self.news_fetch_interval
                 elif source == 'stocktwits':
                     fetcher_args['asset_symbol'] = kwargs.get('stocktwits_symbol')
                     fetcher_args['limit'] = source_config.get('limit', 30)
+                elif source == 'cryptopanic':
+                    # Extract base symbol from stocktwits_symbol (e.g. BTC.X -> BTC)
+                    # or from asset_cashtag (e.g. $BTC -> BTC)
+                    symbol = kwargs.get('stocktwits_symbol', 'BTC').split('.')[0]
+                    if not symbol or symbol == 'None':
+                         symbol = kwargs.get('asset_cashtag', '$BTC').replace('$', '')
+                    
+                    fetcher_args['currency'] = symbol
+                    fetcher_args['filter_type'] = source_config.get('filter', 'hot')
+                elif source == 'coingecko':
+                    fetcher_args['asset_id'] = kwargs.get('asset_slug', 'bitcoin')
 
                 result = fetcher_module.get_sentiment_score(**fetcher_args)
 
@@ -189,7 +212,11 @@ class SentimentAnalyzer:
 
         if not scores:
             logger.warning("No sentiment scores could be fetched from any source.")
+            self.last_breakdown = {}
             return {"signal": 0, "fused_score": 0.0, "frenzy_mode_active": False}
+
+        # Store for observability
+        self.last_breakdown = scores
 
         # 2. Fuse the scores using the new weighted method
         fused_score = self._fuse_scores(scores)

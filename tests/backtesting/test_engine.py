@@ -1,11 +1,13 @@
 import unittest
-import os
-import shutil
+from unittest.mock import patch, MagicMock, ANY
 import pandas as pd
 import numpy as np
-from unittest.mock import MagicMock, patch
+import os
+import shutil
+import logging
+import time
+from datetime import datetime
 from src.backtesting.engine import BacktestEngine, BacktestConfigManager
-from src.config.manager import ConfigManager
 
 class TestBacktestConfigManager(unittest.TestCase):
     def setUp(self):
@@ -68,8 +70,22 @@ class TestBacktestEngine(unittest.TestCase):
         self.engine = BacktestEngine(data_path=self.csv_path, db_path=self.db_path)
 
     def tearDown(self):
+        # Shutdown logging to release file handles
+        logging.shutdown()
+        
+        # Give a brief moment for OS to release handles
+        time.sleep(0.1)
+        
         if os.path.exists(self.data_dir):
-            shutil.rmtree(self.data_dir)
+            try:
+                shutil.rmtree(self.data_dir)
+            except PermissionError:
+                # Retry once if Windows is locking files
+                time.sleep(0.5)
+                try:
+                    shutil.rmtree(self.data_dir)
+                except Exception as e:
+                    print(f"Warning: Could not clean up {self.data_dir}: {e}")
 
     def test_setup_environment(self):
         """Test that the environment (DB) is set up correctly."""

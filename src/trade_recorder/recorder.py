@@ -5,7 +5,7 @@ from src.database.manager import DB_FILE
 
 logger = logging.getLogger(__name__)
 
-def record_trade(decision: str, outcome: str, entry_price: float, quantity: float, signals_dict: dict, market_regime: str, symbol: str = None, session_id: str = None, db_file: str = None) -> int:
+def record_trade(decision: str, outcome: str, entry_price: float, quantity: float, signals_dict: dict, market_regime: str, symbol: str = None, stop_loss: float = None, take_profit: float = None, session_id: str = None, db_file: str = None) -> int:
     """
     Records a trade decision and its outcome to the database using a dictionary of signals.
 
@@ -17,6 +17,8 @@ def record_trade(decision: str, outcome: str, entry_price: float, quantity: floa
     :param signals_dict: The dictionary of signals from all layers (e.g., {'technical': 0.8, 'sentiment': -0.5}).
     :param market_regime: The detected market regime at the time of the trade.
     :param symbol: The symbol/slug of the asset traded.
+    :param stop_loss: The initial Stop Loss price.
+    :param take_profit: The initial Take Profit price.
     :param session_id: The UUID of the analysis session that generated this trade (for LLM correlation).
     :return: The ID of the newly recorded trade.
     """
@@ -34,6 +36,14 @@ def record_trade(decision: str, outcome: str, entry_price: float, quantity: floa
     if symbol:
         columns_to_insert.append('symbol')
         values_to_insert.append(symbol)
+        
+    if stop_loss is not None:
+        columns_to_insert.append('stop_loss')
+        values_to_insert.append(stop_loss)
+        
+    if take_profit is not None:
+        columns_to_insert.append('take_profit')
+        values_to_insert.append(take_profit)
 
     if session_id:
         columns_to_insert.append('session_id')
@@ -67,19 +77,21 @@ def record_trade(decision: str, outcome: str, entry_price: float, quantity: floa
 
     database = db_file or DB_FILE
 
+    conn = sqlite3.connect(database)
     try:
-        with sqlite3.connect(database) as conn:
-            cursor = conn.cursor()
-            cursor.execute(sql, tuple(values_to_insert))
-            conn.commit()
-            trade_id = cursor.lastrowid
-            logger.info(f"Successfully recorded trade {trade_id} to database with {len(signals_dict)} signals.")
-            logger.debug(f"{__name__}.record_trade completed. Trade ID: {trade_id}")
-            return trade_id
+        cursor = conn.cursor()
+        cursor.execute(sql, tuple(values_to_insert))
+        conn.commit()
+        trade_id = cursor.lastrowid
+        logger.info(f"Successfully recorded trade {trade_id} to database with {len(signals_dict)} signals.")
+        logger.debug(f"{__name__}.record_trade completed. Trade ID: {trade_id}")
+        return trade_id
     except sqlite3.Error as e:
         logger.error(f"Fallo en {__name__} al escribir en el log de trades: {e}")
         logger.debug(f"{__name__}.record_trade completed with error.")
         return -1
+    finally:
+        conn.close()
 
 
 def update_trade_outcome(trade_id: int, outcome: str, exit_price: float = None, pnl_percent: float = None, db_file: str = None):
@@ -93,8 +105,9 @@ def update_trade_outcome(trade_id: int, outcome: str, exit_price: float = None, 
     :param db_file: Optional path to a specific database file.
     """
     logger.debug(f"Executing {__name__}.update_trade_outcome for trade_id {trade_id}...")
-    if outcome not in ['WIN', 'LOSS']:
-        logger.error(f"Invalid outcome '{outcome}' for trade update. Must be 'WIN' or 'LOSS'.")
+    allowed_outcomes = ['WIN', 'LOSS', 'MANUAL_CLOSE', 'LIQUIDATED', 'BREAK_EVEN']
+    if outcome not in allowed_outcomes:
+        logger.error(f"Invalid outcome '{outcome}' for trade update. Must be one of {allowed_outcomes}.")
         logger.debug(f"{__name__}.update_trade_outcome completed early: invalid outcome.")
         return
 
@@ -106,64 +119,91 @@ def update_trade_outcome(trade_id: int, outcome: str, exit_price: float = None, 
     get_signals_sql = f"SELECT {', '.join(signal_columns)} FROM trade_log WHERE trade_id = ?"
     database = db_file or DB_FILE
 
+    conn = sqlite3.connect(database)
     try:
-        with sqlite3.connect(database) as conn:
-            cursor = conn.cursor()
+        cursor = conn.cursor()
 
-            # Retrieve the signals associated with the trade
-            cursor.execute(get_signals_sql, (trade_id,))
-            signals = cursor.fetchone()
+        # Retrieve the signals associated with the trade
+        cursor.execute(get_signals_sql, (trade_id,))
+        signals = cursor.fetchone()
 
-            if not signals:
-                logger.error(f"No trade found with ID {trade_id} to update.")
-                logger.debug(f"{__name__}.update_trade_outcome completed, trade not found.")
-                return
+        if not signals:
+            logger.error(f"No trade found with ID {trade_id} to update.")
+            logger.debug(f"{__name__}.update_trade_outcome completed, trade not found.")
+            return
 
-            # Begin transaction
-            cursor.execute("BEGIN")
+        # Begin transaction
+        cursor.execute("BEGIN")
 
-            try:
-                # 1. Insert the signature into trade_signatures
-                # The column names in trade_signatures should correspond to signal_columns
-                signature_signal_columns = [
-                    'technical_signal', 'sentiment_signal', 'derivatives_signal',
-                    'onchain_signal', 'volatility_value', 'microstructure_signal',
-                    'fear_greed_signal', 'echo_signal', 'ecosystem_signal', 'vision_signal',
-                    'llm_signal', 'whale_alert_signal'
-                ]
-                columns_sql = ", ".join(['trade_id', 'outcome'] + signature_signal_columns)
-                placeholders_sql = ", ".join(["?"] * (2 + len(signature_signal_columns)))
-                insert_signature_sql = f"INSERT INTO trade_signatures ({columns_sql}) VALUES ({placeholders_sql})"
+        try:
+            # 1. Insert the signature into trade_signatures
+            # The column names in trade_signatures should correspond to signal_columns
+            signature_signal_columns = [
+                'technical_signal', 'sentiment_signal', 'derivatives_signal',
+                'onchain_signal', 'volatility_value', 'microstructure_signal',
+                'fear_greed_signal', 'echo_signal', 'ecosystem_signal', 'vision_signal',
+                'llm_signal', 'whale_alert_signal'
+            ]
+            columns_sql = ", ".join(['trade_id', 'outcome'] + signature_signal_columns)
+            placeholders_sql = ", ".join(["?"] * (2 + len(signature_signal_columns)))
+            insert_signature_sql = f"INSERT INTO trade_signatures ({columns_sql}) VALUES ({placeholders_sql})"
 
-                signature_params = (trade_id, outcome) + signals
-                cursor.execute(insert_signature_sql, signature_params)
+            signature_params = (trade_id, outcome) + signals
+            cursor.execute(insert_signature_sql, signature_params)
 
-                # 2. Update the outcome in the original trade_log
-                # We update outcome, exit_price (if provided), and pnl_percent (if provided)
-                update_fields = ["outcome = ?"]
-                update_params = [outcome]
+            # 2. Update the outcome in the original trade_log
+            # We update outcome, exit_price (if provided), and pnl_percent (if provided)
+            update_fields = ["outcome = ?"]
+            update_params = [outcome]
 
-                if exit_price is not None:
-                    update_fields.append("exit_price = ?")
-                    update_params.append(exit_price)
+            if exit_price is not None:
+                update_fields.append("exit_price = ?")
+                update_params.append(exit_price)
 
-                if pnl_percent is not None:
-                    update_fields.append("pnl_percent = ?")
-                    update_params.append(pnl_percent)
+            if pnl_percent is not None:
+                update_fields.append("pnl_percent = ?")
+                update_params.append(pnl_percent)
 
-                update_params.append(trade_id)
+            update_params.append(trade_id)
 
-                update_log_sql = f"UPDATE trade_log SET {', '.join(update_fields)} WHERE trade_id = ?"
-                cursor.execute(update_log_sql, tuple(update_params))
+            update_log_sql = f"UPDATE trade_log SET {', '.join(update_fields)} WHERE trade_id = ?"
+            cursor.execute(update_log_sql, tuple(update_params))
 
-                # Commit transaction
-                conn.commit()
-                logger.info(f"Successfully closed trade {trade_id} as '{outcome}' and recorded its signature.")
+            # Commit transaction
+            conn.commit()
+            logger.info(f"Successfully closed trade {trade_id} as '{outcome}' and recorded its signature.")
 
-            except sqlite3.Error as e:
-                logger.error(f"Fallo en {__name__} durante la transacción de actualización de trade. Reversión. Error: {e}")
-                conn.rollback()
+        except sqlite3.Error as e:
+            logger.error(f"Fallo en {__name__} durante la transacción de actualización de trade. Reversión. Error: {e}")
+            conn.rollback()
 
     except sqlite3.Error as e:
         logger.error(f"Fallo de conexión de base de datos durante la actualización de trade: {e}")
+    finally:
+        conn.close()
     logger.debug(f"{__name__}.update_trade_outcome completed.")
+
+def get_open_trades(symbol: str = None, db_file: str = None) -> list:
+    """
+    Retrieves currently open (PENDING) trades from the database.
+    """
+    database = db_file or DB_FILE
+    query = "SELECT * FROM trade_log WHERE outcome = 'PENDING'"
+    params = []
+    
+    if symbol:
+        query += " AND symbol = ?"
+        params.append(symbol)
+        
+    conn = sqlite3.connect(database)
+    try:
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+        cursor.execute(query, tuple(params))
+        rows = cursor.fetchall()
+        return [dict(row) for row in rows]
+    except sqlite3.Error as e:
+        logger.error(f"Error fetching open trades: {e}")
+        return []
+    finally:
+        conn.close()

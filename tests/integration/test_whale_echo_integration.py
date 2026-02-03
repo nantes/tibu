@@ -15,13 +15,25 @@ logger = logging.getLogger(__name__)
 
 @pytest.fixture
 def setup_db():
+    import time
+    import logging
+    logging.shutdown()
+    time.sleep(0.1)
     if os.path.exists(DB_PATH):
-        os.remove(DB_PATH)
+        try:
+            os.remove(DB_PATH)
+        except Exception:
+            pass
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
     initialize_database(DB_PATH)
     yield
+    logging.shutdown()
+    time.sleep(0.1)
     if os.path.exists(DB_PATH):
-        os.remove(DB_PATH)
+        try:
+            os.remove(DB_PATH)
+        except Exception:
+            pass
 
 def test_whale_shadowing_echo_veto(setup_db):
     """

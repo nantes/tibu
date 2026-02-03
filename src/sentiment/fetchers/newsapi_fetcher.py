@@ -40,12 +40,16 @@ def get_sentiment_score(query: str, page_size: int = 20, fetch_interval: int = 9
 
     logger.info(f"Fetching news for query: '{query}' from NewsAPI...")
     newsapi = NewsApiClient(api_key=api_key)
-    all_articles = newsapi.get_everything(
-        q=query,
-        language='en',
-        sort_by='publishedAt',
-        page_size=page_size
-    )
+    try:
+        all_articles = newsapi.get_everything(
+            q=query,
+            language='en',
+            sort_by='publishedAt',
+            page_size=page_size
+        )
+    except Exception as e:
+        logger.warning(f"Failed to fetch news from NewsAPI: {e}. Skipping sentiment analysis.")
+        return None
 
     headlines = [article['title'] for article in all_articles.get('articles', []) if article.get('title')]
     if not headlines:

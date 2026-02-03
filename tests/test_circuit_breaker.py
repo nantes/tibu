@@ -1,6 +1,7 @@
 import unittest
 from unittest.mock import patch, MagicMock, ANY
 import time
+import pandas as pd
 from src.main import TiburonBot
 
 class TestCircuitBreaker(unittest.TestCase):
@@ -40,15 +41,13 @@ class TestCircuitBreaker(unittest.TestCase):
         result = self.bot._run_analysis_cycle('btc')
         self.assertFalse(result)
 
-    @patch('src.main.get_all_metrics')
-    def test_run_analysis_cycle_returns_false_on_empty_price(self, mock_get_metrics):
+    @patch('src.main.get_mexc_candles')
+    def test_run_analysis_cycle_returns_false_on_empty_price(self, mock_get_candles):
         """Test that _run_analysis_cycle returns False if price data is empty."""
         self.mock_config_instance.get_mexc_symbol.return_value = 'BTCUSDT'
-        self.mock_config_instance.get_trading_mode.return_value = 'swing'
-        self.mock_config_instance.get_timeframes.return_value = {'primary': '1d'}
-
+        
         # Mock empty data
-        mock_get_metrics.return_value = {'ohlcv': []}
+        mock_get_candles.return_value = pd.DataFrame()
 
         result = self.bot._run_analysis_cycle('btc')
         self.assertFalse(result)

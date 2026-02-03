@@ -11,26 +11,38 @@ DB_PATH = "tests/test_fng.db"
 @pytest.fixture
 def db_connection():
     if os.path.exists(DB_PATH):
-        os.remove(DB_PATH)
+        try:
+            os.remove(DB_PATH)
+        except Exception:
+            pass
 
     initialize_database(DB_PATH)
     yield DB_PATH
 
+    import logging
+    logging.shutdown()
+    time.sleep(0.1)
     if os.path.exists(DB_PATH):
-        os.remove(DB_PATH)
+        try:
+            os.remove(DB_PATH)
+        except Exception:
+            pass
 
 def test_fng_persistence(db_connection):
-    # Mock Data
-    today = datetime.now().date()
-    yesterday = today - timedelta(days=1)
+    # Mock Data (Always using UTC for consistency)
+    from datetime import timezone
+    today_dt = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    yesterday_dt = today_dt - timedelta(days=1)
+    
+    today = today_dt.date()
+    yesterday = yesterday_dt.date()
 
     # 1. Mock Market Data (Hourly for 2 days)
-    # We use timestamps that will parse correctly in save_timeseries_data
     timestamps = [
-        datetime.combine(yesterday, datetime.min.time()), # Yesterday 00:00
-        datetime.combine(yesterday, datetime.min.time()) + timedelta(hours=12), # Yesterday 12:00
-        datetime.combine(today, datetime.min.time()), # Today 00:00
-        datetime.combine(today, datetime.min.time()) + timedelta(hours=12) # Today 12:00
+        today_dt - timedelta(days=1), # Yesterday 00:00
+        today_dt - timedelta(days=1, hours=-12), # Yesterday 12:00
+        today_dt, # Today 00:00
+        today_dt + timedelta(hours=12) # Today 12:00
     ]
 
     ohlcv = []
@@ -43,11 +55,10 @@ def test_fng_persistence(db_connection):
     data = {'ohlcv': ohlcv}
 
     # 2. Mock F&G History (Daily)
-    # Yesterday: 20 (Extreme Fear), Today: 80 (Extreme Greed)
-    # We use unix timestamps for F&G history as expected by the fetcher output
+    # We use explicit UTC unix timestamps
     fng_history = [
-        {'timestamp': int(time.mktime(yesterday.timetuple())), 'value': 20},
-        {'timestamp': int(time.mktime(today.timetuple())), 'value': 80}
+        {'timestamp': int(yesterday_dt.timestamp()), 'value': 20},
+        {'timestamp': int(today_dt.timestamp()), 'value': 80}
     ]
 
     # 3. Save

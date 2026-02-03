@@ -376,6 +376,7 @@ class TestMetaAgent(unittest.TestCase):
         self.mock_config_manager.get_parameter_optimization_interval_hours.return_value = 24
 
         agent = MetaAgent(config_manager=self.mock_config_manager)
+        agent.llm_analyzer.get_strategy_suggestions = MagicMock(return_value={})
         agent.optimize_strategy_parameters()
 
         # Check BacktestEngine initialized correctly
@@ -393,7 +394,11 @@ class TestMetaAgent(unittest.TestCase):
 
         # Check optimize calls
         from unittest.mock import call
-        expected_optimize_calls = [call("Uptrend"), call("Downtrend"), call("Sideways")]
+        expected_optimize_calls = [
+            call("Uptrend", suggestions={}), 
+            call("Downtrend", suggestions={}), 
+            call("Sideways", suggestions={})
+        ]
         mock_optimizer_instance.optimize.assert_has_calls(expected_optimize_calls, any_order=True)
 
         # Check config saving
@@ -454,6 +459,7 @@ class TestMetaAgent(unittest.TestCase):
         mock_bot_instance = mock_telegram_bot_cls.return_value
 
         agent = MetaAgent(config_manager=self.mock_config_manager)
+        agent.llm_analyzer.get_strategy_suggestions = MagicMock(return_value={})
         agent.optimize_strategy_parameters()
 
         # Verify Telegram Alert was sent

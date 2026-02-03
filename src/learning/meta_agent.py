@@ -285,13 +285,21 @@ class MetaAgent:
     def should_optimize_parameters(self) -> bool:
         """
         Checks if it's time to run the strategy parameter optimization.
+        Includes a safety cooldown on startup to prevent blocking first hunts.
         """
         last_run = self.config_manager.get_last_parameter_optimization_timestamp()
         interval_hours = self.config_manager.get_parameter_optimization_interval_hours()
 
-        # If never run (0.0), run it.
+        # Startup Cooldown: If never run, don't run immediately. 
+        # Wait for at least 10 minutes of system life to prioritize hunting.
         if last_run == 0.0:
-            return True
+            # We initialize it with a 'soft start' by setting it to 
+            # now - (interval + some_time) but here we just return False 
+            # and let the next check (after interval) handle it.
+            # OR better: save current time as 'fake last run' to delay it.
+            logger.info("Meta-Agent: Initializing optimization schedule. Cooldown active for first 10 minutes.")
+            self.config_manager.save_last_parameter_optimization_timestamp(time.time() - (interval_hours * 3600) + 600)
+            return False
 
         elapsed_hours = (time.time() - last_run) / 3600
         return elapsed_hours >= interval_hours

@@ -12,7 +12,10 @@ TEST_DB_FILE = "tests/dashboard/test_pnl.db"
 def mock_db():
     # Setup: Create a temporary DB with trade_log table
     if os.path.exists(TEST_DB_FILE):
-        os.remove(TEST_DB_FILE)
+        try:
+            os.remove(TEST_DB_FILE)
+        except Exception:
+            pass
 
     conn = sqlite3.connect(TEST_DB_FILE)
     cursor = conn.cursor()
@@ -27,7 +30,7 @@ def mock_db():
     """)
 
     # Insert sample data
-    base_time = datetime.utcnow()
+    base_time = datetime.now()
 
     trades = [
         # Time, Outcome, PnL
@@ -50,8 +53,15 @@ def mock_db():
     yield TEST_DB_FILE
 
     # Teardown
+    import logging
+    logging.shutdown()
+    import time
+    time.sleep(0.1)
     if os.path.exists(TEST_DB_FILE):
-        os.remove(TEST_DB_FILE)
+        try:
+            os.remove(TEST_DB_FILE)
+        except Exception:
+            pass
 
 @patch("src.dashboard.data.DB_FILE", TEST_DB_FILE)
 def test_get_cumulative_pnl_history(mock_db):

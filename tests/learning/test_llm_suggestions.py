@@ -23,8 +23,9 @@ def test_initialize_population_with_suggestions():
     # Verify Population Size
     assert len(population) == 10
 
-    # Verify Bias (first 5 individuals should respect suggestions)
-    biased_individuals = population[:5]
+    # Verify Bias (first 20% individuals should respect suggestions)
+    bias_count = max(1, 10 // 5) # 2
+    biased_individuals = population[:bias_count]
 
     for i, ind in enumerate(biased_individuals):
         # RSI should be between 10 and 12

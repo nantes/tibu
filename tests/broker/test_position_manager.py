@@ -2,7 +2,8 @@ import unittest
 import os
 import sqlite3
 import pandas as pd
-from unittest.mock import patch, MagicMock
+import time
+from unittest.mock import patch, MagicMock, ANY
 from src.broker.position_manager import check_and_update_trades, PositionManager
 from src.config.manager import ConfigManager
 from src.database.manager import initialize_database
@@ -15,10 +16,16 @@ class TestCheckAndUpdateTrades(unittest.TestCase):
         self.db_file = os.path.join(self.test_dir, "test_pos_manager.db")
 
         if os.path.exists(self.db_file):
-            os.remove(self.db_file)
+            try:
+                os.remove(self.db_file)
+            except Exception:
+                pass
 
         initialize_database(db_path=self.db_file)
         self.conn = sqlite3.connect(self.db_file)
+        # Ensure table is clean even if file persists
+        self.conn.execute("DELETE FROM trade_log")
+        self.conn.commit()
 
         self.mock_config_manager = MagicMock(spec=ConfigManager)
         self.mock_config_manager.get_stop_loss_pct.return_value = 0.02 # 2%
@@ -26,9 +33,13 @@ class TestCheckAndUpdateTrades(unittest.TestCase):
 
     def tearDown(self):
         self.conn.close()
+        time.sleep(0.1)
         if os.path.exists(self.test_dir):
             import shutil
-            shutil.rmtree(self.test_dir)
+            try:
+                shutil.rmtree(self.test_dir)
+            except Exception:
+                pass
 
     def _insert_pending_trade(self, trade_id, decision, entry_price):
         """Helper to insert a trade into the test DB."""
@@ -41,47 +52,47 @@ class TestCheckAndUpdateTrades(unittest.TestCase):
     @patch('src.broker.position_manager.update_trade_outcome')
     def test_long_trade_hits_tp(self, mock_update_trade):
         """Test a LONG trade closes as a WIN when TP is hit."""
-        self._insert_pending_trade(1, 'LONG', 100.0)
+        self._insert_pending_trade(10, 'LONG', 100.0)
 
         with patch('src.broker.position_manager.DB_FILE', self.db_file):
             check_and_update_trades(current_price=105.0, config_manager=self.mock_config_manager)
 
-        mock_update_trade.assert_called_once_with(1, 'WIN')
+        mock_update_trade.assert_called_once_with(10, 'WIN', exit_price=ANY, pnl_percent=ANY)
 
     @patch('src.broker.position_manager.update_trade_outcome')
     def test_long_trade_hits_sl(self, mock_update_trade):
         """Test a LONG trade closes as a LOSS when SL is hit."""
-        self._insert_pending_trade(1, 'LONG', 100.0)
+        self._insert_pending_trade(20, 'LONG', 100.0)
 
         with patch('src.broker.position_manager.DB_FILE', self.db_file):
             check_and_update_trades(current_price=98.0, config_manager=self.mock_config_manager)
 
-        mock_update_trade.assert_called_once_with(1, 'LOSS')
+        mock_update_trade.assert_called_once_with(20, 'LOSS', exit_price=ANY, pnl_percent=ANY)
 
     @patch('src.broker.position_manager.update_trade_outcome')
     def test_short_trade_hits_tp(self, mock_update_trade):
         """Test a SHORT trade closes as a WIN when TP is hit."""
-        self._insert_pending_trade(1, 'SHORT', 100.0)
+        self._insert_pending_trade(30, 'SHORT', 100.0)
 
         with patch('src.broker.position_manager.DB_FILE', self.db_file):
             check_and_update_trades(current_price=95.0, config_manager=self.mock_config_manager)
 
-        mock_update_trade.assert_called_once_with(1, 'WIN')
+        mock_update_trade.assert_called_once_with(30, 'WIN', exit_price=ANY, pnl_percent=ANY)
 
     @patch('src.broker.position_manager.update_trade_outcome')
     def test_short_trade_hits_sl(self, mock_update_trade):
         """Test a SHORT trade closes as a LOSS when SL is hit."""
-        self._insert_pending_trade(1, 'SHORT', 100.0)
+        self._insert_pending_trade(40, 'SHORT', 100.0)
 
         with patch('src.broker.position_manager.DB_FILE', self.db_file):
             check_and_update_trades(current_price=102.0, config_manager=self.mock_config_manager)
 
-        mock_update_trade.assert_called_once_with(1, 'LOSS')
+        mock_update_trade.assert_called_once_with(40, 'LOSS', exit_price=ANY, pnl_percent=ANY)
 
     @patch('src.broker.position_manager.update_trade_outcome')
     def test_no_update_if_no_target_hit(self, mock_update_trade):
         """Test no update happens if price is between SL and TP."""
-        self._insert_pending_trade(1, 'LONG', 100.0)
+        self._insert_pending_trade(50, 'LONG', 100.0)
 
         with patch('src.broker.position_manager.DB_FILE', self.db_file):
             check_and_update_trades(current_price=101.0, config_manager=self.mock_config_manager)

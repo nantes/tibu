@@ -187,3 +187,47 @@ class MexcBroker(BaseBroker):
             'stopPrice': stop_price
         }
         return self._execute_order(params)
+
+    def get_asset_balance(self, asset: str) -> float:
+        """Recupera el saldo libre de un activo específico."""
+        logger.debug(f"Fetching balance for asset: {asset}...")
+        account_info = self._get_account_info()
+        
+        if "error" in account_info or 'balances' not in account_info:
+            logger.warning(f"Could not fetch account info for {asset} balance.")
+            return 0.0
+
+        for balance in account_info['balances']:
+            if balance['asset'] == asset:
+                try:
+                    free = float(balance['free'])
+                    return free
+                except (ValueError, KeyError):
+                    logger.error(f"Error parsing balance for {asset}.", exc_info=True)
+                    return 0.0
+        return 0.0
+
+    def close_position(self, symbol: str) -> Dict:
+        """
+        Cierra completamente la posición para el símbolo dado (Spot).
+        Vende todo el saldo disponible del activo base.
+        """
+        logger.info(f"Closing position for {symbol}...")
+        
+        # Assume USDT pair for simplicity and extract base asset
+        # e.g. BTCUSDT -> BTC
+        if not symbol.endswith("USDT"):
+             logger.error(f"Cannot close position for non-USDT pair {symbol} automatically yet.")
+             return {"error": "Unsupported pair"}
+             
+        base_asset = symbol.replace("USDT", "")
+        quantity = self.get_asset_balance(base_asset)
+        
+        if quantity <= 0:
+            logger.warning(f"No balance found for {base_asset}. Cannot close.")
+            return {"error": "No balance", "quantity": 0.0}
+            
+        logger.info(f"Flipping switch: SELLING {quantity} of {base_asset} (Symbol: {symbol})")
+        
+        # Place Market Sell
+        return self.place_order(symbol, 'SELL', 'MARKET', quantity)

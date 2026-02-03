@@ -46,25 +46,25 @@ class EchoAnalyzer:
         self.regime_dfs = {}
         self.regime_indexes = {}
 
+        conn = sqlite3.connect(self.db_file)
         try:
-            with sqlite3.connect(self.db_file) as conn:
-                # JOIN with trade_log to get market_regime
-                # If trade_log entry is missing, it will be excluded (INNER JOIN), which is safer.
-                query = """
-                SELECT ts.*, tl.market_regime
-                FROM trade_signatures ts
-                JOIN trade_log tl ON ts.trade_id = tl.trade_id
-                """
-                self.historical_signatures_df = pd.read_sql_query(query, conn)
+            # JOIN with trade_log to get market_regime
+            # If trade_log entry is missing, it will be excluded (INNER JOIN), which is safer.
+            query = """
+            SELECT ts.*, tl.market_regime
+            FROM trade_signatures ts
+            JOIN trade_log tl ON ts.trade_id = tl.trade_id
+            """
+            self.historical_signatures_df = pd.read_sql_query(query, conn)
 
-                # Fallback for existing tests or data if JOIN returns nothing but trade_signatures exists (orphaned signatures)
-                # But strict consistency suggests we should only use fully linked data.
-                if self.historical_signatures_df.empty:
-                    # Attempt to load without join just in case, for legacy support or empty trade_log
-                    logger.warning("EchoAnalyzer: Join with trade_log returned empty. Attempting legacy load...")
-                    self.historical_signatures_df = pd.read_sql_query("SELECT * FROM trade_signatures", conn)
-                    if 'market_regime' not in self.historical_signatures_df.columns:
-                        self.historical_signatures_df['market_regime'] = 'Unknown'
+            # Fallback for existing tests or data if JOIN returns nothing but trade_signatures exists (orphaned signatures)
+            # But strict consistency suggests we should only use fully linked data.
+            if self.historical_signatures_df.empty:
+                # Attempt to load without join just in case, for legacy support or empty trade_log
+                logger.warning("EchoAnalyzer: Join with trade_log returned empty. Attempting legacy load...")
+                self.historical_signatures_df = pd.read_sql_query("SELECT * FROM trade_signatures", conn)
+                if 'market_regime' not in self.historical_signatures_df.columns:
+                    self.historical_signatures_df['market_regime'] = 'Unknown'
 
             if not self.historical_signatures_df.empty:
                 # 1. Build Global Index
@@ -87,6 +87,8 @@ class EchoAnalyzer:
             logger.error(f"Fallo en {__name__} al preparar el caché desde la base de datos: {e}", exc_info=True)
             self.historical_signatures_df = pd.DataFrame()
             self.index = None
+        finally:
+            conn.close()
         logger.debug(f"{__name__}.prime_cache completed.")
 
     def _create_faiss_index(self, df: pd.DataFrame):

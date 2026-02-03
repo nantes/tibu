@@ -3,6 +3,8 @@
     "target_slug": "bitcoin",
     "target_cashtag": "$BTC",
     "trading_mode": "swing",
+    "trading_type": "futures",
+    "leverage": 5,
     "timeframes": {
         "swing": {
             "primary": "1d",
@@ -13,8 +15,16 @@
             "secondary": "15m"
         }
     },
-    "paper_trading_mode": false,
+    "paper_trading_mode": true,
     "simulation_mode": true,
+    "asset_mapping": {
+        "bitcoin": {
+            "mexc": "BTCUSDT",
+            "bybit": "BTCUSDT",
+            "cashtag": "$BTC",
+            "stocktwits": "BTC.X"
+        }
+    },
     "simulation_mode_config": {
         "initial_balance_usdt": 10000.0
     },
@@ -22,11 +32,43 @@
     "sensory_health_threshold": 0.5,
     "circuit_breaker_failure_threshold": 0.3,
     "circuit_breaker_cooldown_seconds": 300,
+    "volatility_min_threshold_pct": 0.005,
+    "volatility_max_threshold_pct": 10.0,
+    "sentiment": {
+        "sources": [
+            "santiment",
+            "newsapi",
+            "coingecko"
+        ],
+        "fusion_weights": {
+            "santiment": 0.5,
+            "newsapi": 0.25,
+            "cryptopanic": 0.15,
+            "coingecko": 0.1
+        },
+        "cryptopanic": {
+            "filter": "hot",
+            "fetch_interval_seconds": 28800
+        },
+        "coingecko": {
+            "fetch_interval_seconds": 3600
+        },
+        "frenzy_threshold": 2.0,
+        "frenzy_multiplier": 1.5,
+        "baseline_window": 200,
+        "extreme_threshold": 0.8
+    },
+    "whale_alert": {
+        "enabled": false,
+        "min_value_usd": 500000,
+        "fetch_interval_seconds": 3600
+    },
     "notifications": {
         "telegram": {
-            "enabled": false,
-            "bot_token": "",
-            "chat_id": ""
+            "enabled": true,
+            "bot_token": "REDACTED",
+            "chat_id": "REDACTED",
+            "require_confirmation": true
         },
         "discord": {
             "enabled": false,
@@ -37,7 +79,7 @@
         "enabled": true,
         "reasoning_mode": "simple",
         "provider": "ollama",
-        "model": "llama3",
+        "model": "qwen2.5:7b",
         "openai": {
             "api_key": "env:OPENAI_API_KEY",
             "model": "gpt-4o"
@@ -57,15 +99,15 @@
         "agent_roles": {
             "risk_analyst": {
                 "provider": "ollama",
-                "model": "llama3"
+                "model": "qwen2.5:7b"
             },
             "growth_analyst": {
                 "provider": "ollama",
-                "model": "llama3"
+                "model": "qwen2.5:7b"
             },
             "portfolio_manager": {
                 "provider": "ollama",
-                "model": "llama3"
+                "model": "qwen2.5:7b"
             }
         }
     },
@@ -77,153 +119,51 @@
     "learning_rate": 0.05,
     "echo_similarity_threshold": 0.8,
     "fng_aggression_factor": 0.1,
+    "weights": {
+        "Uptrend": {
+            "technical": 0.3,
+            "vision": 0.3,
+            "sentiment": 0.2,
+            "derivatives": 0.1,
+            "onchain": 0.1,
+            "echo": 0.0
+        },
+        "Downtrend": {
+            "technical": 0.3,
+            "vision": 0.3,
+            "sentiment": 0.2,
+            "derivatives": 0.1,
+            "onchain": 0.1,
+            "echo": 0.0
+        },
+        "Sideways": {
+            "technical": 0.2,
+            "vision": 0.3,
+            "sentiment": 0.3,
+            "derivatives": 0.1,
+            "onchain": 0.1,
+            "echo": 0.0
+        }
+    },
     "strategy": {
         "name": "ConfluenceStrategy",
         "params": {
-            "confluence_threshold": 0.1
+            "confluence_threshold": 0.2,
+            "rsi_len": 14,
+            "sma_len": 50,
+            "bband_len": 20,
+            "confluence_n_signals": 2,
+            "abyssal_vision_mode": "core",
+            "weights": {
+                "technical": 0.3,
+                "vision": 0.3,
+                "sentiment": 0.2,
+                "derivatives": 0.1,
+                "onchain": 0.1,
+                "echo": 0.0
+            },
+            "fng_aggression_factor": 0.1
         }
     },
-    "asset_mapping": {
-        "bitcoin": {
-            "mexc": "BTCUSDT",
-            "bybit": "BTCUSDT",
-            "kraken": "XBT/USD",
-            "stocktwits": "BTC.X"
-        },
-        "ethereum": {
-            "mexc": "ETHUSDT",
-            "bybit": "ETHUSDT",
-            "kraken": "ETH/USD",
-            "stocktwits": "ETH.X"
-        },
-        "solana": {
-            "mexc": "SOLUSDT",
-            "bybit": "SOLUSDT",
-            "kraken": "SOL/USD",
-            "stocktwits": "SOL.X"
-        }
-    },
-    "weights": {
-        "Uptrend": {
-            "technical": 0.6479233329184716,
-            "sentiment": 0.7036677317296702,
-            "derivatives": 0.7910359204310621,
-            "onchain": 0.1,
-            "volatility": 3.0,
-            "echo": 3.0,
-            "microstructure": 2.6741871265056756,
-            "ecosystem": 0.1,
-            "vision": 0.6707026204285236,
-            "llm": 0.1,
-            "satellite": 2.339340315457865,
-            "whale_alert": 2.510432437081577
-        },
-        "Downtrend": {
-            "technical": 1.06,
-            "sentiment": 1.105,
-            "derivatives": 0.455,
-            "onchain": 0.53,
-            "volatility": 0.909,
-            "echo": 0.731,
-            "microstructure": 1.908,
-            "ecosystem": 1.06,
-            "vision": 1.272,
-            "llm": 1.59,
-            "satellite": 0.1,
-            "whale_alert": 0.1
-        },
-        "Sideways": {
-            "technical": 0.811,
-            "sentiment": 1.223,
-            "derivatives": 0.258,
-            "onchain": 0.223,
-            "volatility": 0.769,
-            "echo": 0.808,
-            "microstructure": 2.111,
-            "ecosystem": 1.171,
-            "vision": 1.171,
-            "llm": 0.974,
-            "satellite": 0.1,
-            "whale_alert": 0.1
-        }
-    },
-    "whale_alert": {
-        "enabled": true,
-        "min_value_usd": 500000,
-        "fetch_interval_seconds": 3600,
-        "shadow_threshold": 3.0,
-        "volatility_sensitivity": 0.5
-    },
-    "satellite": {
-        "fetch_interval_seconds": 14400,
-        "z_score_threshold": 2.0
-    },
-    "ecosystem": {
-        "context_assets": [
-            "ETHUSDT",
-            "SOLUSDT",
-            "^GSPC",
-            "DX-Y.NYB"
-        ],
-        "correlation_threshold": 0.7,
-        "divergence_threshold": -0.5,
-        "history_limit": 100,
-        "history_interval": "1h"
-    },
-    "microstructure": {
-        "std_dev_multiplier": 2.5,
-        "proximity_percent": 0.05,
-        "voi_change_threshold": 0.05
-    },
-    "volatility_min_threshold_pct": 0.5,
-    "volatility_max_threshold_pct": 5.0,
-    "atr_length": 14,
-    "sentiment": {
-        "sources": [
-            "newsapi"
-        ],
-        "llm_sentiment_enabled": true,
-        "news_fetch_interval_seconds": 900,
-        "fusion_weights": {
-            "newsapi": 0.4,
-            "stocktwits": 0.6
-        },
-        "frenzy_threshold": 2.98,
-        "frenzy_multiplier": 2.51,
-        "baseline_window": 200,
-        "extreme_threshold": 0.5,
-        "newsapi": {
-            "query": "{asset_name} OR {asset_cashtag}"
-        },
-        "stocktwits": {
-            "limit": 30
-        }
-    },
-    "use_dynamic_risk": true,
-    "sl_atr_multiplier": 2.0,
-    "tp_atr_multiplier": 4.0,
-    "stop_loss_pct": 0.02,
-    "take_profit_pct": 0.04,
-    "long_term_sma_period": 200,
-    "threshold_pct": 0.05,
-    "optimized_parameters": {
-        "Uptrend": {
-            "rsi_len": 16,
-            "sma_len": 79,
-            "bband_len": 13,
-            "confluence_n_signals": 1
-        },
-        "Downtrend": {
-            "rsi_len": 9,
-            "sma_len": 29,
-            "bband_len": 10,
-            "confluence_n_signals": 2
-        },
-        "Sideways": {
-            "rsi_len": 15,
-            "sma_len": 35,
-            "bband_len": 19,
-            "confluence_n_signals": 1
-        }
-    }
+    "last_parameter_optimization_timestamp": 1769969044.96873
 }

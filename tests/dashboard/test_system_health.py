@@ -11,8 +11,15 @@ TEST_DB = "data/test_system_health.db"
 @pytest.fixture
 def setup_test_db():
     # Setup
+    import logging
+    import time
+    logging.shutdown()
+    time.sleep(0.1)
     if os.path.exists(TEST_DB):
-        os.remove(TEST_DB)
+        try:
+            os.remove(TEST_DB)
+        except Exception:
+            pass
 
     initialize_database(TEST_DB)
 
@@ -25,8 +32,15 @@ def setup_test_db():
 
     # Teardown
     src.dashboard.data.DB_FILE = orig_dashboard_db
+    import logging
+    logging.shutdown()
+    import time
+    time.sleep(0.1)
     if os.path.exists(TEST_DB):
-        os.remove(TEST_DB)
+        try:
+            os.remove(TEST_DB)
+        except Exception:
+            pass
 
 def test_save_and_get_system_metrics(setup_test_db):
     db_file = setup_test_db

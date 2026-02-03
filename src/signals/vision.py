@@ -1,155 +1,99 @@
 import logging
+import mplfinance as mpf
 import pandas as pd
-import numpy as np
+import io
+import base64
+import requests
+import matplotlib.pyplot as plt
+from src.signals.llm_analysis import LLMAnalyzer
 
 logger = logging.getLogger(__name__)
 
-def find_extrema(series, window=5):
+class VisualCortex:
     """
-    Finds local peaks and valleys in a series.
-    A peak is a point higher than its neighbors within the 'window'.
+    The Visual Cortex of the bot. 
+    Generates charts from market data and uses a Vision-LLM (Llava) to detect patterns.
     """
-    peaks = []
-    valleys = []
+    def __init__(self, llm_analyzer: LLMAnalyzer):
+        self.llm = llm_analyzer
+        self.vision_model = "moondream"
 
-    for i in range(window, len(series) - window):
-        subset = series.iloc[i - window : i + window + 1]
-        current_val = series.iloc[i]
+    def analyze_pattern(self, df: pd.DataFrame, symbol: str) -> dict:
+        """
+        Generates a candlestick chart and sends it to the vision model.
+        Returns a dict with pattern, signal, confidence and reasoning.
+        """
+        if df.empty or len(df) < 20:
+            return {"pattern": "Insufficient Data", "signal": "NEUTRAL", "signal_value": 0, "confidence": 0, "reasoning": "Not enough candles."}
 
-        # Check for peak
-        if current_val == subset.max():
-            # Avoid duplicate consecutive peaks at same level (plateaus)
-            if not peaks or peaks[-1][1] != current_val or i - peaks[-1][0] > window:
-                peaks.append((i, current_val))
+        # 1. Generate Chart (last 60 candles)
+        plot_df = df.tail(60).copy()
+        
+        # Ensure column names are correct for mplfinance
+        plot_df.columns = [c.capitalize() for t in [plot_df.columns] for c in t]
+        if 'Timestamp' in plot_df.columns:
+            plot_df.set_index(pd.to_datetime(plot_df['Timestamp'], unit='ms'), inplace=True)
 
-        # Check for valley
-        if current_val == subset.min():
-            if not valleys or valleys[-1][1] != current_val or i - valleys[-1][0] > window:
-                valleys.append((i, current_val))
+        # Create plot without showing it
+        mc = mpf.make_marketcolors(up='g', down='r', inherit=True)
+        s  = mpf.make_mpf_style(marketcolors=mc)
+        
+        # Plot to a buffer
+        # 2. Encode to Base64 with reduced size to avoid model collapse
+        buf = io.BytesIO()
+        mpf.plot(plot_df, type='candle', style=s, volume=True, 
+                 title=f"\n{symbol} Analysis", savefig=dict(fname=buf, format='png', dpi=70))
+        buf.seek(0)
+        img_b64 = base64.b64encode(buf.read()).decode('utf-8')
+        plt.close('all') # Cleanup memory
 
-    return peaks, valleys
+        # Simple prompt optimized for Moondream (QA style works better than complex JSON instructions)
+        prompt = f"Describe the trend in this candlestick chart for {symbol}. Is it going up (bullish), down (bearish), or sideways?"
 
-def detect_double_top_bottom(peaks, valleys, tolerance=0.01):
-    """
-    Detects Double Top or Double Bottom patterns.
-    """
-    signal = 0
+        try:
+            payload = {
+                "model": self.vision_model,
+                "prompt": prompt,
+                "images": [img_b64],
+                "stream": False
+            }
+            
+            url = "http://localhost:11434/api/generate"
+            logger.debug(f"Sending vision request to {url} with model {self.vision_model}")
+            
+            response = requests.post(url, json=payload, timeout=120)
+            
+            if response.status_code == 404:
+                logger.warning(f"Visual Cortex: Model {self.vision_model} not found.")
+                return {"pattern": "Model Missing", "signal": "NEUTRAL", "signal_value": 0, "confidence": 0}
+            
+            response.raise_for_status()
+            raw_text = response.json().get("response", "").strip()
+            logger.debug(f"DEBUG: Moondream Output: {raw_text}")
+            
+            # Manual parsing of Moondream's natural language response
+            signal = "NEUTRAL"
+            confidence = 0.5
+            lower_text = raw_text.lower()
+            
+            if "up" in lower_text or "bullish" in lower_text or "rising" in lower_text:
+                signal = "BULLISH"
+                confidence = 0.8
+            elif "down" in lower_text or "bearish" in lower_text or "falling" in lower_text:
+                signal = "BEARISH"
+                confidence = 0.8
+            
+            analysis = {
+                "pattern": "Trend Analysis", 
+                "signal": signal, 
+                "signal_value": 1 if signal == "BULLISH" else (-1 if signal == "BEARISH" else 0),
+                "confidence": confidence, 
+                "reasoning": raw_text
+            }
+            
+            logger.info(f"👁️ Visual Result: {analysis.get('signal')} - {raw_text[:50]}...")
+            return analysis
 
-    # Double Top
-    if len(peaks) >= 2:
-        p1 = peaks[-2][1]
-        p2 = peaks[-1][1]
-        if abs(p1 - p2) / p1 < tolerance:
-            logger.info(f"Vision Sense: Double Top detected ({p1:.2f}, {p2:.2f})")
-            signal = -1
-
-    # Double Bottom
-    if len(valleys) >= 2:
-        v1 = valleys[-2][1]
-        v2 = valleys[-1][1]
-        if abs(v1 - v2) / v1 < tolerance:
-            logger.info(f"Vision Sense: Double Bottom detected ({v1:.2f}, {v2:.2f})")
-            signal = 1
-
-    return signal
-
-def detect_head_and_shoulders(peaks, valleys, tolerance=0.01):
-    """
-    Detects Head and Shoulders (H&S) or Inverse H&S.
-    H&S: Shoulder1 < Head > Shoulder2
-    Inverse H&S: Shoulder1 > Head < Shoulder2
-    """
-    signal = 0
-
-    # Head and Shoulders (Bearish)
-    if len(peaks) >= 3:
-        s1 = peaks[-3][1]
-        head = peaks[-2][1]
-        s2 = peaks[-1][1]
-
-        if head > s1 and head > s2:
-            # Check if shoulders are roughly at the same level
-            if abs(s1 - s2) / s1 < tolerance:
-                logger.info(f"Vision Sense: Head and Shoulders detected (S1:{s1:.2f}, H:{head:.2f}, S2:{s2:.2f})")
-                signal = -1
-
-    # Inverse Head and Shoulders (Bullish)
-    if len(valleys) >= 3:
-        s1 = valleys[-3][1]
-        head = valleys[-2][1]
-        s2 = valleys[-1][1]
-
-        if head < s1 and head < s2:
-            if abs(s1 - s2) / s1 < tolerance:
-                logger.info(f"Vision Sense: Inverse Head and Shoulders detected (S1:{s1:.2f}, H:{head:.2f}, S2:{s2:.2f})")
-                signal = 1
-
-    return signal
-
-def detect_triangles(peaks, valleys, lookback=5):
-    """
-    Detects if the price is forming a triangle (converging or descending/ascending).
-    """
-    if len(peaks) < 3 or len(valleys) < 3:
-        return 0
-
-    recent_peak_indices = [p[0] for p in peaks[-lookback:]]
-    recent_peak_values = [p[1] for p in peaks[-lookback:]]
-
-    recent_valley_indices = [v[0] for v in valleys[-lookback:]]
-    recent_valley_values = [v[1] for v in valleys[-lookback:]]
-
-    # Check peak trend (Resistance)
-    peak_slope = np.polyfit(recent_peak_indices, recent_peak_values, 1)[0]
-    # Check valley trend (Support)
-    valley_slope = np.polyfit(recent_valley_indices, recent_valley_values, 1)[0]
-
-    # Symmetrical Triangle (Converging)
-    if peak_slope < 0 and valley_slope > 0:
-        # Volatility is compressing, breakout could be either way.
-        # But for now we mark it as neutral or look for the previous trend.
-        return 0
-
-    # Ascending Triangle (Bullish) - Flat top, rising bottoms
-    if abs(peak_slope) < 0.001 and valley_slope > 0.01:
-        logger.info("Vision Sense: Ascending Triangle detected.")
-        return 1
-
-    # Descending Triangle (Bearish) - Flat bottom, falling tops
-    if abs(valley_slope) < 0.001 and peak_slope < -0.01:
-        logger.info("Vision Sense: Descending Triangle detected.")
-        return -1
-
-    return 0
-
-def get_vision_signal(context, window: int = 5, tolerance: float = 0.01) -> int:
-    """
-    Analyzes the 'visual' patterns of the price chart.
-    Returns: 1 (Bullish), -1 (Bearish), 0 (Neutral)
-    """
-    try:
-        df = context.price_df
-        if len(df) < 50:
-            return 0
-
-        close = df['close']
-        peaks, valleys = find_extrema(close, window=window)
-
-        # We combine signals. Priorities can be set.
-        hs_signal = detect_head_and_shoulders(peaks, valleys, tolerance=tolerance)
-        dtb_signal = detect_double_top_bottom(peaks, valleys, tolerance=tolerance)
-
-        tri_signal = detect_triangles(peaks, valleys, lookback=window)
-
-        # Confluence of vision signals
-        if hs_signal != 0:
-            return hs_signal
-        if dtb_signal != 0:
-            return dtb_signal
-        if tri_signal != 0:
-            return tri_signal
-
-        return 0
-    except Exception as e:
-        logger.error(f"Error in Vision Sense: {e}")
-        return 0
+        except Exception as e:
+            logger.error(f"Visual Cortex analysis failed: {e}")
+            return {"pattern": "Error", "signal": "NEUTRAL", "signal_value": 0, "confidence": 0, "reasoning": str(e)}

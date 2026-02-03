@@ -37,7 +37,14 @@ class TestWhaleOptimization(unittest.TestCase):
         self.df.ta.atr = MagicMock()
 
     def tearDown(self):
-        shutil.rmtree(self.test_dir)
+        import time
+        import logging
+        logging.shutdown()
+        time.sleep(0.1)
+        try:
+            shutil.rmtree(self.test_dir)
+        except Exception:
+            pass
 
     def test_parameter_generation(self):
         """Verify that optimizer generates the new whale parameters."""
@@ -60,14 +67,13 @@ class TestWhaleOptimization(unittest.TestCase):
     @patch('src.backtesting.engine.LLMMock')
     @patch('src.backtesting.engine.detect_market_regime', return_value="Sideways")
     @patch('src.backtesting.engine.get_normalized_atr', return_value=1.0)
-    @patch('src.backtesting.engine.get_vision_signal', return_value=0)
     @patch('src.backtesting.engine.get_technical_signal', return_value=0)
     @patch('src.backtesting.engine.get_volatility_signal', return_value=1)
     @patch('src.backtesting.engine.get_fear_greed_signal', return_value=0)
     @patch('src.backtesting.engine.calculate_position_size', return_value=0)
     @patch('src.backtesting.engine.record_trade')
     @patch('src.backtesting.engine.os.remove')
-    def test_backtest_execution(self, mock_remove, mock_record, mock_pos, mock_fg, mock_vol, mock_tech, mock_vis, mock_atr, mock_regime, mock_llm, mock_echo, mock_broker, mock_exists, mock_read_csv):
+    def test_backtest_execution(self, mock_remove, mock_record, mock_pos, mock_fg, mock_vol, mock_tech, mock_atr, mock_regime, mock_llm, mock_echo, mock_broker, mock_exists, mock_read_csv):
 
         # Setup mocks
         def exists_side_effect(path):

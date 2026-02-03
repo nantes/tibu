@@ -53,6 +53,8 @@ def _create_tables(conn):
             outcome TEXT,
             entry_price REAL,
             quantity REAL,
+            stop_loss REAL,
+            take_profit REAL,
             market_regime TEXT,
             technical REAL,
             sentiment REAL,
@@ -71,6 +73,21 @@ def _create_tables(conn):
             pnl_percent REAL
         )
     """)
+    
+    # Simple migration: Check if columns exist, if not add them.
+    # We do this inside _create_tables or separate? _create_tables is called by initialize_db.
+    # Let's add it here to ensure it runs.
+    try:
+        cursor.execute("SELECT stop_loss FROM trade_log LIMIT 1")
+    except sqlite3.OperationalError:
+        logger.info("Migrating DB: Adding 'stop_loss' column to trade_log table.")
+        cursor.execute("ALTER TABLE trade_log ADD COLUMN stop_loss REAL")
+
+    try:
+        cursor.execute("SELECT take_profit FROM trade_log LIMIT 1")
+    except sqlite3.OperationalError:
+        logger.info("Migrating DB: Adding 'take_profit' column to trade_log table.")
+        cursor.execute("ALTER TABLE trade_log ADD COLUMN take_profit REAL")
 
     # Trade Signatures Table for the Echo Sense
     cursor.execute("""
@@ -190,17 +207,23 @@ def initialize_database(db_path: str = DB_FILE, connection: sqlite3.Connection =
     Can use a provided connection or create a new one.
     """
     logger.debug(f"Executing {__name__}.initialize_database...")
+    
+    # Ensure the data directory exists
+    if db_path != ":memory:":
+        db_dir = os.path.dirname(db_path)
+        if db_dir:
+            os.makedirs(db_dir, exist_ok=True)
+
     if connection:
         _create_tables(connection)
     else:
-        # Ensure the data directory exists, but skip for in-memory databases
-        if db_path != ":memory:":
-            db_dir = os.path.dirname(db_path)
-            if db_dir:
-                os.makedirs(db_dir, exist_ok=True)
-
-        with sqlite3.connect(db_path) as conn:
+        conn = sqlite3.connect(db_path)
+        try:
+            # We explicitly call create tables to ensure schema exists
             _create_tables(conn)
+        finally:
+            conn.close()
+            
     logger.debug(f"{__name__}.initialize_database completed.")
 
 def save_timeseries_data(symbol: str, data: dict, vader_score: float, fear_greed_history: list = None, db_file: str = DB_FILE):
@@ -223,9 +246,16 @@ def save_timeseries_data(symbol: str, data: dict, vader_score: float, fear_greed
     # Convert all timeseries data to pandas DataFrames
     dfs = {}
     for key, value in data.items():
-        if isinstance(value, list) and value:
+        if isinstance(value, list) and value and isinstance(value[0], dict):
             df = pd.DataFrame(value)
-            df['datetime'] = pd.to_datetime(df['datetime'])
+            if 'datetime' in df.columns:
+                df['datetime'] = pd.to_datetime(df['datetime'])
+            elif 'timestamp' in df.columns:
+                df['datetime'] = pd.to_datetime(df['timestamp'])
+                df.drop(columns=['timestamp'], inplace=True)
+            else:
+                logger.warning(f"DB Manager: Metric '{key}' has no time column. Skipping.")
+                continue
             df.set_index('datetime', inplace=True)
             # Rename 'value' column to the metric name for clarity after merging
             if 'value' in df.columns:
@@ -314,13 +344,16 @@ def save_timeseries_data(symbol: str, data: dict, vader_score: float, fear_greed
 
     final_df = merged_df[db_columns]
 
-    with sqlite3.connect(db_file) as conn:
+    conn = sqlite3.connect(db_file)
+    try:
         cursor = conn.cursor()
         for _, row in final_df.iterrows():
             cursor.execute("""
                 INSERT OR IGNORE INTO market_data VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, tuple(row))
         conn.commit()
+    finally:
+        conn.close()
     logger.info(f"DB Manager: Saved {len(final_df)} rows of timeseries data for {symbol}.")
     logger.debug(f"{__name__}.save_timeseries_data completed.")
 
@@ -331,7 +364,8 @@ def update_latest_price(timestamp: int, symbol: str, price: float, db_file: str 
     This function will create a new row with the live price, leaving other metrics null.
     """
     logger.debug(f"Executing {__name__}.update_latest_price...")
-    with sqlite3.connect(db_file) as conn:
+    conn = sqlite3.connect(db_file)
+    try:
         cursor = conn.cursor()
         cursor.execute("""
             INSERT OR IGNORE INTO market_data (timestamp, symbol, open, high, low, close)
@@ -339,6 +373,8 @@ def update_latest_price(timestamp: int, symbol: str, price: float, db_file: str 
         """, (timestamp, symbol, price, price, price, price))
         conn.commit()
         logger.debug(f"DB Manager: Inserted new light-cycle price for {symbol} at {price}.")
+    finally:
+        conn.close()
     logger.debug(f"{__name__}.update_latest_price completed.")
 
 
@@ -348,10 +384,13 @@ def get_historical_fused_sentiment(db_file: str = DB_FILE) -> pd.Series:
     and returns it as a pandas Series.
     """
     logger.debug(f"Executing {__name__}.get_historical_fused_sentiment...")
-    with sqlite3.connect(db_file) as conn:
+    conn = sqlite3.connect(db_file)
+    try:
         # Query for the raw sentiment scores
         query = "SELECT sentiment_santiment, sentiment_vader FROM market_data"
         df = pd.read_sql_query(query, conn)
+    finally:
+        conn.close()
 
     # Get fusion weights from config
     config_manager = ConfigManager()
@@ -382,7 +421,8 @@ def save_llm_analysis_log(session_id: str, symbol: str, trace_data: list, db_fil
 
     timestamp = int(time.time())
 
-    with sqlite3.connect(db_file) as conn:
+    conn = sqlite3.connect(db_file)
+    try:
         cursor = conn.cursor()
         for step in trace_data:
             role = step.get('role', 'unknown')
@@ -398,6 +438,8 @@ def save_llm_analysis_log(session_id: str, symbol: str, trace_data: list, db_fil
             """, (session_id, timestamp, symbol, role, provider, model, output_json, execution_time))
 
         conn.commit()
+    finally:
+        conn.close()
     logger.debug(f"Saved {len(trace_data)} LLM log entries for session {session_id}.")
 
 
@@ -410,13 +452,16 @@ def save_strategy_parameters(regime: str, params: dict, score: float, db_file: s
     timestamp = int(time.time())
     params_json = json.dumps(params, ensure_ascii=False)
 
-    with sqlite3.connect(db_file) as conn:
+    conn = sqlite3.connect(db_file)
+    try:
         cursor = conn.cursor()
         cursor.execute("""
             INSERT INTO strategy_parameter_history (timestamp, regime, parameters_json, score)
             VALUES (?, ?, ?, ?)
         """, (timestamp, regime, params_json, score))
         conn.commit()
+    finally:
+        conn.close()
     logger.debug(f"Saved optimized parameters for {regime} (Score: {score}).")
 
 
@@ -425,16 +470,18 @@ def save_system_metrics(cpu_percent: float, memory_mb: float, context: str, exec
     Saves system performance metrics to the database.
     """
     timestamp = int(time.time())
+    conn = sqlite3.connect(db_file)
     try:
-        with sqlite3.connect(db_file) as conn:
-            cursor = conn.cursor()
-            cursor.execute("""
-                INSERT INTO system_metrics (timestamp, cpu_percent, memory_mb, context, execution_time)
-                VALUES (?, ?, ?, ?, ?)
-            """, (timestamp, cpu_percent, memory_mb, context, execution_time))
-            conn.commit()
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO system_metrics (timestamp, cpu_percent, memory_mb, context, execution_time)
+            VALUES (?, ?, ?, ?, ?)
+        """, (timestamp, cpu_percent, memory_mb, context, execution_time))
+        conn.commit()
     except Exception as e:
         logger.error(f"Error saving system metrics: {e}")
+    finally:
+        conn.close()
 
 
 def save_neural_memory(content: str, source: str = "NEURAL_LINK", is_pinned: bool = False, db_file: str = DB_FILE):
@@ -444,17 +491,19 @@ def save_neural_memory(content: str, source: str = "NEURAL_LINK", is_pinned: boo
     logger.debug(f"Executing {__name__}.save_neural_memory...")
     timestamp = int(time.time())
     pinned_val = 1 if is_pinned else 0
+    conn = sqlite3.connect(db_file)
     try:
-        with sqlite3.connect(db_file) as conn:
-            cursor = conn.cursor()
-            cursor.execute("""
-                INSERT INTO neural_memory (timestamp, content, source, is_pinned)
-                VALUES (?, ?, ?, ?)
-            """, (timestamp, content, source, pinned_val))
-            conn.commit()
-            logger.info(f"🧠 Neural Memory Saved (Pinned={is_pinned}): New thought persisted.")
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO neural_memory (timestamp, content, source, is_pinned)
+            VALUES (?, ?, ?, ?)
+        """, (timestamp, content, source, pinned_val))
+        conn.commit()
+        logger.info(f"🧠 Neural Memory Saved (Pinned={is_pinned}): New thought persisted.")
     except Exception as e:
         logger.error(f"Error saving neural memory: {e}")
+    finally:
+        conn.close()
 
 
 def get_recent_neural_memories(limit: int = 5, db_file: str = DB_FILE) -> list:
@@ -465,40 +514,42 @@ def get_recent_neural_memories(limit: int = 5, db_file: str = DB_FILE) -> list:
     2. Fetch top N unpinned memories (recent).
     3. Merge and sort by timestamp.
     """
+    conn = sqlite3.connect(db_file)
     try:
-        with sqlite3.connect(db_file) as conn:
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
 
-            # Fetch Pinned
-            cursor.execute("""
-                SELECT timestamp, content, source, is_pinned
-                FROM neural_memory
-                WHERE is_pinned = 1
-                ORDER BY timestamp ASC
-            """)
-            pinned_rows = [dict(row) for row in cursor.fetchall()]
+        # Fetch Pinned
+        cursor.execute("""
+            SELECT timestamp, content, source, is_pinned
+            FROM neural_memory
+            WHERE is_pinned = 1
+            ORDER BY timestamp ASC
+        """)
+        pinned_rows = [dict(row) for row in cursor.fetchall()]
 
-            # Fetch Recent Unpinned (Handle NULLs from migration)
-            cursor.execute("""
-                SELECT timestamp, content, source, is_pinned
-                FROM neural_memory
-                WHERE (is_pinned = 0 OR is_pinned IS NULL)
-                ORDER BY timestamp DESC
-                LIMIT ?
-            """, (limit,))
-            recent_rows = [dict(row) for row in cursor.fetchall()]
+        # Fetch Recent Unpinned (Handle NULLs from migration)
+        cursor.execute("""
+            SELECT timestamp, content, source, is_pinned
+            FROM neural_memory
+            WHERE (is_pinned = 0 OR is_pinned IS NULL)
+            ORDER BY timestamp DESC
+            LIMIT ?
+        """, (limit,))
+        recent_rows = [dict(row) for row in cursor.fetchall()]
 
-            # Combine
-            all_memories = pinned_rows + recent_rows
+        # Combine
+        all_memories = pinned_rows + recent_rows
 
-            # Sort chronologically (Oldest first for context flow)
-            all_memories.sort(key=lambda x: x['timestamp'])
+        # Sort chronologically (Oldest first for context flow)
+        all_memories.sort(key=lambda x: x['timestamp'])
 
-            return all_memories
+        return all_memories
     except Exception as e:
         logger.error(f"Error retrieving neural memories: {e}")
         return []
+    finally:
+        conn.close()
 
 
 def get_latest_neural_memory(db_file: str = DB_FILE) -> dict:
